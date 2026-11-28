@@ -3,6 +3,7 @@ package com.example.car
 import android.app.Presentation
 import android.graphics.Paint
 import android.graphics.Rect
+import android.os.SystemClock
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.view.View
@@ -58,6 +59,11 @@ internal class CarMapSurfaceRenderer(
     private var hasCenteredOnFix = false
     private var lastCameraLocation: Pair<Double, Double>? = null
     private var lastCameraHeading = 0
+    private var smoothedLocation: Pair<Double, Double>? = null
+    private var smoothedHeading: Double? = null
+    private var lastValidFixElapsedRealtime = 0L
+    private var wasGpsAvailable = false
+    private var surfaceCallbackRegistered = false
     private var currentStyleIsDark: Boolean? = null
     private var visibleArea: Rect? = null
     private var stableArea: Rect? = null
@@ -67,7 +73,30 @@ internal class CarMapSurfaceRenderer(
     }
 
     override fun onCreate(owner: LifecycleOwner) {
-        runCatching { carContext.getCarService(AppManager::class.java).setSurfaceCallback(this) }
+        registerSurfaceCallback()
+    }
+
+    override fun onStart(owner: LifecycleOwner) {
+        registerSurfaceCallback()
+    }
+
+    override fun onStop(owner: LifecycleOwner) {
+        unregisterSurfaceCallback()
+        releaseSurfaceResources(releaseHostSurface = false)
+    }
+
+    private fun registerSurfaceCallback() {
+        if (surfaceCallbackRegistered) return
+        runCatching {
+            carContext.getCarService(AppManager::class.java).setSurfaceCallback(this)
+            surfaceCallbackRegistered = true
+        }
+    }
+
+    private fun unregisterSurfaceCallback() {
+        if (!surfaceCallbackRegistered) return
+        runCatching { carContext.getCarService(AppManager::class.java).setSurfaceCallback(null) }
+        surfaceCallbackRegistered = false
     }
 
     fun update(snapshot: CarNavigationSnapshot) {
@@ -187,37 +216,72 @@ internal class CarMapSurfaceRenderer(
             routeFeature?.let { FeatureCollection.fromFeatures(arrayOf(it)) } ?: emptyFeatureCollection()
         )
 
-        val location = latestSnapshot.currentLocation
-        if (location != null && latestSnapshot.gpsAvailable &&
-            location.first.isFinite() && location.first in -90.0..90.0 &&
-            location.second.isFinite() && location.second in -180.0..180.0
-        ) {
+        val rawLocation = latestSnapshot.currentLocation?.takeIf { (lat, lon) ->
+            lat.isFinite() && lat in -90.0..90.0 && lon.isFinite() && lon in -180.0..180.0
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (latestSnapshot.gpsAvailable && rawLocation != null) {
+            val previousSmooth = smoothedLocation
+            val alpha = if (previousSmooth == null) 1.0 else 0.38
+            val filteredLocation = previousSmooth?.let {
+                (it.first + (rawLocation.first - it.first) * alpha) to
+                    (it.second + (rawLocation.second - it.second) * alpha)
+            } ?: rawLocation
+            smoothedLocation = filteredLocation
+            val previousHeading = smoothedHeading
+            val headingDelta = previousHeading?.let {
+                ((latestSnapshot.headingDegrees - it + 540.0) % 360.0) - 180.0
+            }
+            val filteredHeading = if (previousHeading == null) latestSnapshot.headingDegrees.toDouble()
+                else (previousHeading + headingDelta!! * 0.32 + 360.0) % 360.0
+            smoothedHeading = filteredHeading
+            lastValidFixElapsedRealtime = now
+            val recovered = !wasGpsAvailable
+            wasGpsAvailable = true
+
             position?.setGeoJson(
                 FeatureCollection.fromFeatures(
-                    arrayOf(Feature.fromGeometry(Point.fromLngLat(location.second, location.first)))
+                    arrayOf(Feature.fromGeometry(Point.fromLngLat(filteredLocation.second, filteredLocation.first)))
                 )
             )
             val previous = lastCameraLocation
-            val movedEnough = previous == null || distanceMeters(previous, location) >= 8.0
-            val headingChanged = abs(((latestSnapshot.headingDegrees - lastCameraHeading + 540) % 360) - 180) >= 8
-            if (latestSnapshot.gpsAvailable && (previous == null || movedEnough || headingChanged)) {
+            val movedEnough = previous == null || distanceMeters(previous, filteredLocation) >= 2.5
+            val headingChanged = abs(((filteredHeading - lastCameraHeading + 540.0) % 360.0) - 180.0) >= 3.0
+            if (recovered) hasCenteredOnFix = false
+            if (previous == null || movedEnough || headingChanged) {
                 val camera = CameraPosition.Builder()
-                    .target(LatLng(location.first, location.second))
+                    .target(LatLng(filteredLocation.first, filteredLocation.second))
                     .zoom(16.2)
-                    .bearing(latestSnapshot.headingDegrees.toDouble())
+                    .bearing(filteredHeading)
                     .tilt(42.0)
                     .build()
                 if (!hasCenteredOnFix) {
                     activeMap.moveCamera(CameraUpdateFactory.newCameraPosition(camera))
                     hasCenteredOnFix = true
                 } else {
-                    activeMap.animateCamera(CameraUpdateFactory.newCameraPosition(camera), 650)
+                    activeMap.animateCamera(CameraUpdateFactory.newCameraPosition(camera), 420)
                 }
-                lastCameraLocation = location
-                lastCameraHeading = latestSnapshot.headingDegrees
+                lastCameraLocation = filteredLocation
+                lastCameraHeading = filteredHeading.toInt()
             }
         } else {
-            position?.setGeoJson(emptyFeatureCollection())
+            wasGpsAvailable = false
+            val withinGpsGracePeriod = lastValidFixElapsedRealtime > 0L &&
+                now - lastValidFixElapsedRealtime <= GPS_FIX_GRACE_PERIOD_MS
+            val retained = smoothedLocation.takeIf { withinGpsGracePeriod }
+            if (retained != null) {
+                position?.setGeoJson(
+                    FeatureCollection.fromFeatures(
+                        arrayOf(Feature.fromGeometry(Point.fromLngLat(retained.second, retained.first)))
+                    )
+                )
+            } else {
+                position?.setGeoJson(emptyFeatureCollection())
+                smoothedLocation = null
+                smoothedHeading = null
+                hasCenteredOnFix = false
+                lastCameraLocation = null
+            }
         }
     }
 
@@ -248,7 +312,7 @@ internal class CarMapSurfaceRenderer(
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
-        runCatching { carContext.getCarService(AppManager::class.java).setSurfaceCallback(null) }
+        unregisterSurfaceCallback()
         releaseSurfaceResources(releaseHostSurface = true)
         owner.lifecycle.removeObserver(this)
     }
@@ -271,6 +335,10 @@ internal class CarMapSurfaceRenderer(
         surfaceContainer = null
         hasCenteredOnFix = false
         lastCameraLocation = null
+        smoothedLocation = null
+        smoothedHeading = null
+        lastValidFixElapsedRealtime = 0L
+        wasGpsAvailable = false
         currentStyleIsDark = null
         visibleArea = null
         stableArea = null
