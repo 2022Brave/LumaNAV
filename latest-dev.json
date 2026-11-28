@@ -1,11 +1,11 @@
 {
-  "versionCode": 179590382,
-  "versionName": "1.0.179590382",
-  "displayVersion": "1.0 · Build #452",
-  "apkSizeBytes": 79420655,
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-46195254411/LumaNAV-dev-1.0.179590382.apk",
-  "notes": "# What's New in This Update\n\n- Route Android Auto destination intents through the existing search flow\n\n- Handle Android Auto navigation intents and host configuration changes\n\n- Bridge Android Auto navigation intents to phone routing\n\n- Respect Android Auto theme and safe map area\n\n- Calculate APK size in OTA manifest publishing step\n\n- Publish APK size and readable build number in OTA manifest\n\n- Display compact update version and APK size in prompt\n\n- Show concise build labels and OTA download size\n\n- Fix Android Auto branch development OTA publishing\n\n- Avoid plotting stale GPS fallback on car map",
-  "commit": "94cf1f00a24d22fdc6c3dc1f2df626df722c448c",
+  "versionCode": 179590503,
+  "versionName": "1.0.179590503",
+  "displayVersion": "1.0 · Build #456",
+  "apkSizeBytes": 79420755,
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-46196969114/LumaNAV-dev-1.0.179590503.apk",
+  "notes": "# What's New in This Update\n\n- Declare Android Auto navigation notification permission and stop receiver\n\n- Add stop action receiver for car navigation notification\n\n- Add Android Auto turn-by-turn notification controller\n\n- Publish live turn-by-turn notification updates for Android Auto\n\n- Route Android Auto destination intents through the existing search flow\n\n- Handle Android Auto navigation intents and host configuration changes\n\n- Bridge Android Auto navigation intents to phone routing\n\n- Respect Android Auto theme and safe map area\n\n- Calculate APK size in OTA manifest publishing step\n\n- Publish APK size and readable build number in OTA manifest",
+  "commit": "7eeb21251371da1d5ea9faf7e67a168dc92904f7",
   "channel": "development",
-  "buildNumber": "452"
+  "buildNumber": "456"
 }
