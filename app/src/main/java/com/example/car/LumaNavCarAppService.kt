@@ -75,6 +75,7 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
     private val voiceGuidance = CarNavigationVoiceGuidance(carContext)
     private var hostNavigationStarted = false
     private var autoDriveEnabled = false
+    private var simulationCompleted = false
     private var simulationJob: Job? = null
     private var latestSnapshot = CarNavigationBridge.snapshot.value
     private var simulationIndex = 0
@@ -89,6 +90,7 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
 
             override fun onAutoDriveEnabled() {
                 autoDriveEnabled = true
+                simulationCompleted = false
                 startAutoDriveWhenRouteReady()
             }
         })
@@ -113,7 +115,7 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
     }
 
     private fun startAutoDriveWhenRouteReady() {
-        if (simulationJob?.isActive == true) return
+        if (simulationCompleted || simulationJob?.isActive == true) return
         val route = latestSnapshot.routePoints
         if (!latestSnapshot.isNavigating || route.size < 2) return
         simulationIndex = 0
@@ -131,7 +133,7 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
                 if (simulationIndex >= points.lastIndex) break
                 delay(1_500L)
             }
-            autoDriveEnabled = false
+            simulationCompleted = true
             simulationJob = null
         }
     }
@@ -163,6 +165,7 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
 
     private fun stopAutoDrive() {
         autoDriveEnabled = false
+        simulationCompleted = false
         simulationJob?.cancel()
         simulationJob = null
         simulationIndex = 0
