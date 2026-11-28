@@ -19,6 +19,7 @@ class CarNavigationVoiceGuidance(context: Context) : TextToSpeech.OnInitListener
     private var tts: TextToSpeech? = null
     private var ready = false
     private var lastInstructionKey: String? = null
+    private var lastDistanceBandMeters: Int? = null
     private var focusRequest: AudioFocusRequest? = null
 
     init {
@@ -41,17 +42,32 @@ class CarNavigationVoiceGuidance(context: Context) : TextToSpeech.OnInitListener
     fun onNavigationSnapshot(state: CarNavigationSnapshot) {
         if (!state.isNavigating) {
             lastInstructionKey = null
+            lastDistanceBandMeters = null
             stop()
             return
         }
         val instruction = state.nextTurnInstruction.trim()
-        if (instruction.isBlank() || instruction == "No active navigation") return
-        val key = "${instruction.lowercase(Locale.ROOT)}|${state.nextTurnRoad.lowercase(Locale.ROOT)}"
-        if (key == lastInstructionKey) return
-        lastInstructionKey = key
-        if (!ready) return
+        if (instruction.isBlank() || instruction == "No active navigation" || !ready) return
 
+        val key = "${instruction.lowercase(Locale.ROOT)}|${state.nextTurnRoad.lowercase(Locale.ROOT)}"
         val distance = state.nextTurnDistance.takeIf { it.isNotBlank() && it != "--" }
+        val distanceMeters = distance?.let(::distanceLabelToMeters)
+        val distanceBand = distanceMeters?.let {
+            when {
+                it >= 1_000 -> 1_000
+                it >= 300 -> 300
+                it >= 100 -> 100
+                else -> 0
+            }
+        }
+
+        val isNewInstruction = key != lastInstructionKey
+        val shouldAnnounceDistanceMilestone = !isNewInstruction &&
+            distanceBand != null &&
+            lastDistanceBandMeters != null &&
+            distanceBand < lastDistanceBandMeters!!
+
+        if (!isNewInstruction && !shouldAnnounceDistanceMilestone) return
         val spoken = buildString {
             if (distance != null) {
                 append("In ")
@@ -65,7 +81,21 @@ class CarNavigationVoiceGuidance(context: Context) : TextToSpeech.OnInitListener
             }
         }
         if (!requestFocus()) return
+        lastInstructionKey = key
+        if (isNewInstruction) lastDistanceBandMeters = distanceBand
+        else if (distanceBand != null) lastDistanceBandMeters = distanceBand
         tts?.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "lumanav_turn_guidance")
+    }
+
+    private fun distanceLabelToMeters(label: String): Int? {
+        val amount = Regex("""\\d+(?:[.,]\\d+)?""")
+            .find(label)?.value?.replace(',', '.')?.toDoubleOrNull() ?: return null
+        val meters = when {
+            label.contains("km", ignoreCase = true) -> amount * 1_000.0
+            label.contains("m", ignoreCase = true) -> amount
+            else -> return null
+        }
+        return meters.takeIf { it.isFinite() && it >= 0.0 }?.toInt()
     }
 
     private fun requestFocus(): Boolean {

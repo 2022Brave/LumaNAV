@@ -240,7 +240,8 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
         if (state.isNavigating) {
             val turnDistance = parseTurnDistance(state.nextTurnDistance)
             if (turnDistance != null && state.nextTurnInstruction.isNotBlank()) {
-                val stepBuilder = Step.Builder(state.nextTurnInstruction)
+                val maneuverLabel = maneuverPrefix(state.nextTurnInstruction)
+                val stepBuilder = Step.Builder(maneuverLabel + state.nextTurnInstruction)
                 if (state.nextTurnRoad.isNotBlank()) stepBuilder.setRoad(state.nextTurnRoad)
                 builder.setNavigationInfo(
                     RoutingInfo.Builder()
@@ -262,6 +263,19 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
         }
 
         return builder.build()
+    }
+
+    private fun maneuverPrefix(instruction: String): String {
+        val text = instruction.lowercase(Locale.ROOT)
+        return when {
+            "u-turn" in text || "uturn" in text -> "↶ "
+            "roundabout" in text -> "⟳ "
+            "keep left" in text || "slight left" in text || "turn left" in text || "left onto" in text -> "↰ "
+            "keep right" in text || "slight right" in text || "turn right" in text || "right onto" in text -> "↱ "
+            "exit" in text -> "↗ "
+            "merge" in text -> "⇢ "
+            else -> "↑ "
+        }
     }
 
     private fun parseTurnDistance(label: String): Distance? {

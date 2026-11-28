@@ -1083,15 +1083,34 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             return
         }
         if (routeJob?.isActive == true) return
+        val preservingActiveRoute = _mapsPulse.value.isNavigating &&
+            _mapsPulse.value.routePolylineGeo.size >= 2
         routeJob = viewModelScope.launch {
-            _mapsPulse.update { it.copy(isNavigating = false, navigationSourceLabel = "Calculating route", destinationSearchMessage = "Calculating a driving route…") }
+            _mapsPulse.update {
+                it.copy(
+                    isNavigating = preservingActiveRoute,
+                    navigationSourceLabel = if (preservingActiveRoute) "Rerouting · keeping current route active" else "Calculating route",
+                    destinationSearchMessage = if (preservingActiveRoute) "You appear to be off route. Finding a better route…" else "Calculating a driving route…"
+                )
+            }
             try {
                 val liveRoute = destinationSearchRepo.fetchDrivingRoute(
                     startLat = currentGeo.first, startLon = currentGeo.second,
                     endLat = endLat, endLon = endLon, destinationFallbackName = candidate.name
                 )
                 if (liveRoute == null || liveRoute.polylinePoints.size < 2) {
-                    _mapsPulse.update { it.copy(isNavigating = false, navigationSourceLabel = "Route unavailable", mapsServiceState = ServiceAvailabilityState.API_UNAVAILABLE, destinationSearchMessage = "The routing service did not return a drivable route. Check your internet connection and try again.") }
+                    _mapsPulse.update {
+                        it.copy(
+                            isNavigating = preservingActiveRoute,
+                            navigationSourceLabel = if (preservingActiveRoute) "Reroute unavailable · previous route retained" else "Route unavailable",
+                            mapsServiceState = ServiceAvailabilityState.API_UNAVAILABLE,
+                            destinationSearchMessage = if (preservingActiveRoute) {
+                                "A new route could not be calculated. Continue on the displayed route and LumaNAV will try again when appropriate."
+                            } else {
+                                "The routing service did not return a drivable route. Check your internet connection and try again."
+                            }
+                        )
+                    }
                     return@launch
                 }
                 // Valhalla may report route length in metres despite the requested kilometre units.
