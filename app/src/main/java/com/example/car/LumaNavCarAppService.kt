@@ -131,6 +131,8 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
                 if (simulationIndex >= points.lastIndex) break
                 delay(1_500L)
             }
+            autoDriveEnabled = false
+            simulationJob = null
         }
     }
 
