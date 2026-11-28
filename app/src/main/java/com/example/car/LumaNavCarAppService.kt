@@ -22,6 +22,8 @@ import androidx.car.app.navigation.model.Destination
 import androidx.car.app.navigation.model.TravelEstimate
 import androidx.car.app.navigation.model.Trip
 import androidx.car.app.validation.HostValidator
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -68,12 +70,14 @@ private class LumaNavCarSession : Session() {
 private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) {
     private val navigationManager = carContext.getCarService(NavigationManager::class.java)
     private val mapRenderer = CarMapSurfaceRenderer(carContext, lifecycle)
+    private val voiceGuidance = CarNavigationVoiceGuidance(carContext)
     private var hostNavigationStarted = false
 
     init {
         navigationManager.setNavigationManagerCallback(object : NavigationManagerCallback {
             override fun onStopNavigation() {
-                // The phone ViewModel remains the authority and performs the actual state change.
+                // Stop spoken guidance immediately; the phone ViewModel remains the state authority.
+                voiceGuidance.stop()
                 CarNavigationBridge.requestStopNavigation()
             }
 
@@ -82,11 +86,19 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
             }
         })
 
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner) {
+                voiceGuidance.release()
+                CarNavigationNotificationController.clear(carContext)
+            }
+        })
+
         lifecycleScope.launch {
             CarNavigationBridge.snapshot.collect { state ->
                 mapRenderer.update(state)
                 syncNavigationManager(state)
                 CarNavigationNotificationController.update(carContext, state)
+                voiceGuidance.onNavigationSnapshot(state)
                 invalidate()
             }
         }
