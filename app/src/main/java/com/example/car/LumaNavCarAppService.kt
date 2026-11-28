@@ -84,10 +84,11 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
 
         lifecycleScope.launch {
             CarNavigationBridge.snapshot.collect { state ->
-                    mapRenderer.update(state)
-                    syncNavigationManager(state)
-                    invalidate()
-                }
+                mapRenderer.update(state)
+                syncNavigationManager(state)
+                CarNavigationNotificationController.update(carContext, state)
+                invalidate()
+            }
         }
     }
 
@@ -138,6 +139,7 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
 
     override fun onGetTemplate(): Template {
         val state = CarNavigationBridge.snapshot.value
+        CarNavigationNotificationController.update(carContext, state)
         val actionStrip = ActionStrip.Builder()
             .addAction(
                 Action.Builder()
