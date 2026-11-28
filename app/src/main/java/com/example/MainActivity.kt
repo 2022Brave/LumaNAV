@@ -192,6 +192,7 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
     val scope = rememberCoroutineScope()
     var dismissedUpdateVersion by remember { mutableStateOf<String?>(null) }
     var askedInitialLocation by remember { mutableStateOf(false) }
+    var askedNotificationPermission by remember { mutableStateOf(false) }
     var isMapsFullscreen by remember { mutableStateOf(false) }
 
     LaunchedEffect(activeModule) {
@@ -203,6 +204,10 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
     ) {
         viewModel.refreshPermissionsAndGps()
     }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { /* Notifications are optional; navigation remains usable if declined. */ }
 
     // Automatically refresh GPS, Google Maps Sync, and MediaSession when returning from Settings or Maps
     DisposableEffect(lifecycleOwner) {
@@ -219,6 +224,19 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
         if (!showBootSplash && !permissions.locationGranted && !askedInitialLocation) {
             askedInitialLocation = true
             startupLocationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+    }
+
+    LaunchedEffect(showBootSplash, askedNotificationPermission) {
+        if (!showBootSplash && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !askedNotificationPermission
+        ) {
+            askedNotificationPermission = true
+            if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
         }
     }
 
