@@ -2,6 +2,7 @@ package com.example.car
 
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.res.Configuration
 import androidx.car.app.CarAppService
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
@@ -44,7 +45,23 @@ class LumaNavCarAppService : CarAppService() {
 }
 
 private class LumaNavCarSession : Session() {
-    override fun onCreateScreen(intent: Intent): Screen = LumaNavCarHomeScreen(carContext)
+    private var homeScreen: LumaNavCarHomeScreen? = null
+
+    override fun onCreateScreen(intent: Intent): Screen =
+        LumaNavCarHomeScreen(carContext).also {
+            homeScreen = it
+            it.handleNavigationIntent(intent)
+        }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        homeScreen?.handleNavigationIntent(intent)
+    }
+
+    override fun onCarConfigurationChanged(newConfiguration: Configuration) {
+        super.onCarConfigurationChanged(newConfiguration)
+        homeScreen?.onCarConfigurationChanged()
+    }
 }
 
 /** Live phone-navigation status plus Android Auto cluster/HUD trip synchronization. */
@@ -72,6 +89,17 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
                     invalidate()
                 }
         }
+    }
+
+    fun handleNavigationIntent(intent: Intent) {
+        if (intent.action == CarContext.ACTION_NAVIGATE || intent.action == Intent.ACTION_VIEW || intent.action == Intent.ACTION_SEND) {
+            CarNavigationBridge.requestNavigationIntent(intent.dataString ?: intent.getStringExtra(Intent.EXTRA_TEXT))
+        }
+    }
+
+    fun onCarConfigurationChanged() {
+        mapRenderer.onCarConfigurationChanged()
+        invalidate()
     }
 
     private fun syncNavigationManager(state: CarNavigationSnapshot) {
