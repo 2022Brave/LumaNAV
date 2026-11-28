@@ -26,6 +26,8 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import java.util.Locale
 import java.util.TimeZone
 
@@ -72,22 +74,28 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
     private val mapRenderer = CarMapSurfaceRenderer(carContext, lifecycle)
     private val voiceGuidance = CarNavigationVoiceGuidance(carContext)
     private var hostNavigationStarted = false
+    private var autoDriveEnabled = false
+    private var simulationJob: Job? = null
+    private var latestSnapshot = CarNavigationBridge.snapshot.value
+    private var simulationIndex = 0
 
     init {
         navigationManager.setNavigationManagerCallback(object : NavigationManagerCallback {
             override fun onStopNavigation() {
-                // Stop spoken guidance immediately; the phone ViewModel remains the state authority.
                 voiceGuidance.stop()
+                stopAutoDrive()
                 CarNavigationBridge.requestStopNavigation()
             }
 
             override fun onAutoDriveEnabled() {
-                // Simulation mode intentionally does not fabricate a route or GPS position.
+                autoDriveEnabled = true
+                startAutoDriveWhenRouteReady()
             }
         })
 
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onDestroy(owner: LifecycleOwner) {
+                stopAutoDrive()
                 voiceGuidance.release()
                 CarNavigationNotificationController.clear(carContext)
             }
@@ -102,6 +110,60 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
                 invalidate()
             }
         }
+    }
+
+    private fun startAutoDriveWhenRouteReady() {
+        if (simulationJob?.isActive == true) return
+        val route = latestSnapshot.routePoints
+        if (!latestSnapshot.isNavigating || route.size < 2) return
+        simulationIndex = 0
+        simulationJob = lifecycleScope.launch {
+            while (autoDriveEnabled && latestSnapshot.isNavigating) {
+                val points = latestSnapshot.routePoints
+                if (points.size < 2) break
+                simulationIndex = (simulationIndex + 1).coerceAtMost(points.lastIndex)
+                val simulated = simulatedSnapshot(latestSnapshot)
+                mapRenderer.update(simulated)
+                syncNavigationManager(simulated)
+                CarNavigationNotificationController.update(carContext, simulated)
+                voiceGuidance.onNavigationSnapshot(simulated)
+                invalidate()
+                if (simulationIndex >= points.lastIndex) break
+                delay(1_500L)
+            }
+        }
+    }
+
+    private fun simulatedSnapshot(state: CarNavigationSnapshot): CarNavigationSnapshot {
+        if (!autoDriveEnabled || !state.isNavigating || state.routePoints.size < 2) return state
+        val points = state.routePoints
+        val index = simulationIndex.coerceIn(0, points.lastIndex)
+        val position = points[index]
+        val previous = points[(index - 1).coerceAtLeast(0)]
+        val heading = bearingDegrees(previous.first, previous.second, position.first, position.second)
+        return state.copy(
+            currentLocation = position,
+            gpsAvailable = true,
+            headingDegrees = heading,
+            locationLabel = "Android Auto simulation"
+        )
+    }
+
+    private fun bearingDegrees(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Int {
+        val a = Math.toRadians(lat1)
+        val b = Math.toRadians(lat2)
+        val dLon = Math.toRadians(lon2 - lon1)
+        val y = kotlin.math.sin(dLon) * kotlin.math.cos(b)
+        val x = kotlin.math.cos(a) * kotlin.math.sin(b) -
+            kotlin.math.sin(a) * kotlin.math.cos(b) * kotlin.math.cos(dLon)
+        return ((Math.toDegrees(kotlin.math.atan2(y, x)) + 360.0) % 360.0).toInt()
+    }
+
+    private fun stopAutoDrive() {
+        autoDriveEnabled = false
+        simulationJob?.cancel()
+        simulationJob = null
+        simulationIndex = 0
     }
 
     fun handleNavigationIntent(intent: Intent) {
