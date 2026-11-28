@@ -363,5 +363,6 @@ internal class CarMapSurfaceRenderer(
         const val ROUTE_LAYER_ID = "lumanav-car-route-line"
         const val POSITION_SOURCE_ID = "lumanav-car-position"
         const val POSITION_LAYER_ID = "lumanav-car-position-dot"
+        const val GPS_FIX_GRACE_PERIOD_MS = 10_000L
     }
 }
