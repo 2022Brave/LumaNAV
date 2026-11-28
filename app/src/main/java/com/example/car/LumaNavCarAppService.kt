@@ -291,7 +291,7 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
                 val query = searchText.trim()
                 if (query.isEmpty()) return
                 showSearchScreen = false
-                val destinationUri = Uri.parse("geo:0,0?q=\u0024{Uri.encode(query)}")
+                val destinationUri = Uri.parse("geo:0,0?q=${Uri.encode(query)}")
                 CarNavigationBridge.requestNavigationIntent(destinationUri.toString())
                 invalidate()
             }
