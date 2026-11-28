@@ -2,6 +2,7 @@ package com.example.viewmodel
 
 import android.app.Application
 import android.content.Intent
+import android.net.Uri
 import android.graphics.Bitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -342,6 +343,11 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 )
             }.collect { snapshot ->
                 CarNavigationBridge.publish(snapshot)
+            }
+        }
+        viewModelScope.launch {
+            CarNavigationBridge.navigationIntents.collect { uri ->
+                handleExternalMapsIntent(Intent(Intent.ACTION_VIEW, Uri.parse(uri)))
             }
         }
         viewModelScope.launch {
