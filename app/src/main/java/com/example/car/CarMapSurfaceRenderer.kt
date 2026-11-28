@@ -2,6 +2,7 @@ package com.example.car
 
 import android.app.Presentation
 import android.graphics.Paint
+import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.view.View
@@ -57,6 +58,9 @@ internal class CarMapSurfaceRenderer(
     private var hasCenteredOnFix = false
     private var lastCameraLocation: Pair<Double, Double>? = null
     private var lastCameraHeading = 0
+    private var currentStyleIsDark: Boolean? = null
+    private var visibleArea: Rect? = null
+    private var stableArea: Rect? = null
 
     init {
         lifecycle.addObserver(this)
@@ -104,41 +108,68 @@ internal class CarMapSurfaceRenderer(
                 mapLibreMap.uiSettings.isCompassEnabled = false
                 mapLibreMap.uiSettings.isRotateGesturesEnabled = true
                 mapLibreMap.uiSettings.isTiltGesturesEnabled = false
-                mapLibreMap.setStyle(Style.Builder().fromUri(DARK_STYLE_URI)) { style ->
-                    style.addSource(GeoJsonSource(ROUTE_SOURCE_ID, emptyFeatureCollection()))
-                    style.addLayer(
-                        LineLayer(ROUTE_LAYER_ID, ROUTE_SOURCE_ID).withProperties(
-                            lineColor("#00D9F5"),
-                            lineWidth(6f),
-                            lineCap(Property.LINE_CAP_ROUND),
-                            lineJoin(Property.LINE_JOIN_ROUND)
-                        )
-                    )
-                    style.addSource(GeoJsonSource(POSITION_SOURCE_ID, emptyFeatureCollection()))
-                    style.addLayer(
-                        CircleLayer(POSITION_LAYER_ID, POSITION_SOURCE_ID).withProperties(
-                            circleRadius(8f),
-                            circleColor("#00D9F5"),
-                            circleStrokeColor("#FFFFFF"),
-                            circleStrokeWidth(2f)
-                        )
-                    )
-                    routeSource = style.getSourceAs(ROUTE_SOURCE_ID)
-                    positionSource = style.getSourceAs(POSITION_SOURCE_ID)
-                    mapLibreMap.moveCamera(
-                        CameraUpdateFactory.newCameraPosition(
-                            CameraPosition.Builder()
-                                .target(LatLng(22.5, 78.9))
-                                .zoom(4.3)
-                                .build()
-                        )
-                    )
-                    renderSnapshot()
-                }
+                loadMapStyle(mapLibreMap, carContext.isDarkMode)
+
             }
         } catch (error: Exception) {
             releaseSurfaceResources(releaseHostSurface = true)
         }
+    }
+
+    /** Reload the basemap when Android Auto changes its host-controlled day/night mode. */
+    fun onCarConfigurationChanged() {
+        val activeMap = map ?: return
+        val dark = carContext.isDarkMode
+        if (currentStyleIsDark != dark) loadMapStyle(activeMap, dark)
+    }
+
+    private fun loadMapStyle(activeMap: MapLibreMap, dark: Boolean) {
+        currentStyleIsDark = dark
+        val styleUri = if (dark) DARK_STYLE_URI else LIGHT_STYLE_URI
+        activeMap.setStyle(Style.Builder().fromUri(styleUri)) { style ->
+            style.addSource(GeoJsonSource(ROUTE_SOURCE_ID, emptyFeatureCollection()))
+            style.addLayer(
+                LineLayer(ROUTE_LAYER_ID, ROUTE_SOURCE_ID).withProperties(
+                    lineColor("#00D9F5"),
+                    lineWidth(6f),
+                    lineCap(Property.LINE_CAP_ROUND),
+                    lineJoin(Property.LINE_JOIN_ROUND)
+                )
+            )
+            style.addSource(GeoJsonSource(POSITION_SOURCE_ID, emptyFeatureCollection()))
+            style.addLayer(
+                CircleLayer(POSITION_LAYER_ID, POSITION_SOURCE_ID).withProperties(
+                    circleRadius(8f),
+                    circleColor("#00D9F5"),
+                    circleStrokeColor(if (dark) "#FFFFFF" else "#10202A"),
+                    circleStrokeWidth(2f)
+                )
+            )
+            routeSource = style.getSourceAs(ROUTE_SOURCE_ID)
+            positionSource = style.getSourceAs(POSITION_SOURCE_ID)
+            applyMapPadding()
+            if (!hasCenteredOnFix) {
+                activeMap.moveCamera(
+                    CameraUpdateFactory.newCameraPosition(
+                        CameraPosition.Builder()
+                            .target(LatLng(22.5, 78.9))
+                            .zoom(4.3)
+                            .build()
+                    )
+                )
+            }
+            renderSnapshot()
+        }
+    }
+
+    private fun applyMapPadding() {
+        val container = surfaceContainer ?: return
+        val area = stableArea?.takeUnless { it.isEmpty } ?: visibleArea?.takeUnless { it.isEmpty }
+        val left = area?.left?.coerceIn(0, container.width) ?: 0
+        val top = area?.top?.coerceIn(0, container.height) ?: 0
+        val right = area?.let { (container.width - it.right).coerceIn(0, container.width) } ?: 0
+        val bottom = area?.let { (container.height - it.bottom).coerceIn(0, container.height) } ?: 0
+        map?.setPadding(left, top, right, bottom)
     }
 
     private fun renderSnapshot() {
@@ -190,8 +221,15 @@ internal class CarMapSurfaceRenderer(
         }
     }
 
-    override fun onVisibleAreaChanged(visibleArea: android.graphics.Rect) = Unit
-    override fun onStableAreaChanged(stableArea: android.graphics.Rect) = Unit
+    override fun onVisibleAreaChanged(visibleArea: Rect) {
+        this.visibleArea = Rect(visibleArea)
+        applyMapPadding()
+    }
+
+    override fun onStableAreaChanged(stableArea: Rect) {
+        this.stableArea = Rect(stableArea)
+        applyMapPadding()
+    }
 
     override fun onScroll(distanceX: Float, distanceY: Float) {
         map?.scrollBy(-distanceX, -distanceY, 0)
@@ -233,6 +271,9 @@ internal class CarMapSurfaceRenderer(
         surfaceContainer = null
         hasCenteredOnFix = false
         lastCameraLocation = null
+        currentStyleIsDark = null
+        visibleArea = null
+        stableArea = null
     }
 
     private fun distanceMeters(a: Pair<Double, Double>, b: Pair<Double, Double>): Double {
@@ -249,6 +290,7 @@ internal class CarMapSurfaceRenderer(
 
     private companion object {
         const val DARK_STYLE_URI = "https://tiles.openfreemap.org/styles/dark"
+        const val LIGHT_STYLE_URI = "https://tiles.openfreemap.org/styles/bright"
         const val ROUTE_SOURCE_ID = "lumanav-car-route"
         const val ROUTE_LAYER_ID = "lumanav-car-route-line"
         const val POSITION_SOURCE_ID = "lumanav-car-position"
