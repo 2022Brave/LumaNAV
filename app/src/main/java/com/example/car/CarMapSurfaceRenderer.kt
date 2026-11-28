@@ -248,7 +248,7 @@ internal class CarMapSurfaceRenderer(
             val movedEnough = previous == null || distanceMeters(previous, filteredLocation) >= 2.5
             val headingChanged = abs(((filteredHeading - lastCameraHeading + 540.0) % 360.0) - 180.0) >= 3.0
             if (recovered) hasCenteredOnFix = false
-            if (previous == null || movedEnough || headingChanged) {
+            if (!hasCenteredOnFix || previous == null || movedEnough || headingChanged) {
                 val camera = CameraPosition.Builder()
                     .target(LatLng(filteredLocation.first, filteredLocation.second))
                     .zoom(16.2)

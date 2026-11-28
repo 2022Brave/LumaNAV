@@ -273,8 +273,8 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
         val text = instruction.lowercase(Locale.ROOT).replace('-', ' ').replace('_', ' ').trim()
         return when {
             "u turn" in text || "uturn" in text -> Maneuver.TYPE_U_TURN_LEFT
-            "roundabout" in text && ("exit" in text || "leave" in text) -> Maneuver.TYPE_ROUNDABOUT_EXIT_CW
-            "roundabout" in text -> Maneuver.TYPE_ROUNDABOUT_ENTER_CW
+            "roundabout" in text && ("exit" in text || "leave" in text) -> Maneuver.TYPE_ROUNDABOUT_EXIT_CCW
+            "roundabout" in text -> Maneuver.TYPE_ROUNDABOUT_ENTER_CCW
             "sharp left" in text -> Maneuver.TYPE_TURN_SHARP_LEFT
             "sharp right" in text -> Maneuver.TYPE_TURN_SHARP_RIGHT
             "slight left" in text -> Maneuver.TYPE_TURN_SLIGHT_LEFT
