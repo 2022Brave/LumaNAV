@@ -36,6 +36,8 @@ object CarNavigationBridge {
     val snapshot: StateFlow<CarNavigationSnapshot> = _snapshot.asStateFlow()
 
     private val _stopNavigationRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val _navigationIntents = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val navigationIntents: SharedFlow<String> = _navigationIntents.asSharedFlow()
     val stopNavigationRequests: SharedFlow<Unit> = _stopNavigationRequests.asSharedFlow()
 
     fun publish(snapshot: CarNavigationSnapshot) {
@@ -44,5 +46,9 @@ object CarNavigationBridge {
 
     fun requestStopNavigation() {
         _stopNavigationRequests.tryEmit(Unit)
+    }
+
+    fun requestNavigationIntent(uri: String?) {
+        if (!uri.isNullOrBlank()) _navigationIntents.tryEmit(uri)
     }
 }
