@@ -15,6 +15,7 @@ import androidx.car.app.model.Distance
 import androidx.car.app.navigation.model.NavigationTemplate
 import androidx.car.app.navigation.model.RoutingInfo
 import androidx.car.app.navigation.model.Step
+import androidx.car.app.navigation.model.Maneuver
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.NavigationManager
 import androidx.car.app.navigation.NavigationManagerCallback
@@ -240,8 +241,11 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
         if (state.isNavigating) {
             val turnDistance = parseTurnDistance(state.nextTurnDistance)
             if (turnDistance != null && state.nextTurnInstruction.isNotBlank()) {
-                val maneuverLabel = maneuverPrefix(state.nextTurnInstruction)
-                val stepBuilder = Step.Builder(maneuverLabel + state.nextTurnInstruction)
+                val maneuverType = maneuverTypeForInstruction(state.nextTurnInstruction)
+                val stepBuilder = Step.Builder(state.nextTurnInstruction)
+                if (maneuverType != Maneuver.TYPE_UNKNOWN) {
+                    stepBuilder.setManeuver(Maneuver.Builder(maneuverType).build())
+                }
                 if (state.nextTurnRoad.isNotBlank()) stepBuilder.setRoad(state.nextTurnRoad)
                 builder.setNavigationInfo(
                     RoutingInfo.Builder()
@@ -265,16 +269,29 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
         return builder.build()
     }
 
-    private fun maneuverPrefix(instruction: String): String {
-        val text = instruction.lowercase(Locale.ROOT)
+    private fun maneuverTypeForInstruction(instruction: String): Int {
+        val text = instruction.lowercase(Locale.ROOT).replace('-', ' ').replace('_', ' ').trim()
         return when {
-            "u-turn" in text || "uturn" in text -> "↶ "
-            "roundabout" in text -> "⟳ "
-            "keep left" in text || "slight left" in text || "turn left" in text || "left onto" in text -> "↰ "
-            "keep right" in text || "slight right" in text || "turn right" in text || "right onto" in text -> "↱ "
-            "exit" in text -> "↗ "
-            "merge" in text -> "⇢ "
-            else -> "↑ "
+            "u turn" in text || "uturn" in text -> Maneuver.TYPE_U_TURN_LEFT
+            "roundabout" in text && ("exit" in text || "leave" in text) -> Maneuver.TYPE_ROUNDABOUT_EXIT_CW
+            "roundabout" in text -> Maneuver.TYPE_ROUNDABOUT_ENTER_CW
+            "sharp left" in text -> Maneuver.TYPE_TURN_SHARP_LEFT
+            "sharp right" in text -> Maneuver.TYPE_TURN_SHARP_RIGHT
+            "slight left" in text -> Maneuver.TYPE_TURN_SLIGHT_LEFT
+            "slight right" in text -> Maneuver.TYPE_TURN_SLIGHT_RIGHT
+            "keep left" in text || "bear left" in text -> Maneuver.TYPE_KEEP_LEFT
+            "keep right" in text || "bear right" in text -> Maneuver.TYPE_KEEP_RIGHT
+            "fork left" in text -> Maneuver.TYPE_FORK_LEFT
+            "fork right" in text -> Maneuver.TYPE_FORK_RIGHT
+            "merge left" in text -> Maneuver.TYPE_MERGE_LEFT
+            "merge right" in text -> Maneuver.TYPE_MERGE_RIGHT
+            "exit left" in text || "off ramp left" in text -> Maneuver.TYPE_OFF_RAMP_NORMAL_LEFT
+            "exit right" in text || "off ramp right" in text -> Maneuver.TYPE_OFF_RAMP_NORMAL_RIGHT
+            "turn left" in text || "left onto" in text || text.startsWith("left") -> Maneuver.TYPE_TURN_NORMAL_LEFT
+            "turn right" in text || "right onto" in text || text.startsWith("right") -> Maneuver.TYPE_TURN_NORMAL_RIGHT
+            "straight" in text || "continue" in text || "head" in text -> Maneuver.TYPE_STRAIGHT
+            "arrive" in text || "destination" in text -> Maneuver.TYPE_DESTINATION
+            else -> Maneuver.TYPE_UNKNOWN
         }
     }
 
