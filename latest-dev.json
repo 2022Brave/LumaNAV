@@ -1,11 +1,11 @@
 {
-  "versionCode": 179590503,
-  "versionName": "1.0.179590503",
-  "displayVersion": "1.0 · Build #456",
-  "apkSizeBytes": 79420755,
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-46196969114/LumaNAV-dev-1.0.179590503.apk",
-  "notes": "# What's New in This Update\n\n- Declare Android Auto navigation notification permission and stop receiver\n\n- Add stop action receiver for car navigation notification\n\n- Add Android Auto turn-by-turn notification controller\n\n- Publish live turn-by-turn notification updates for Android Auto\n\n- Route Android Auto destination intents through the existing search flow\n\n- Handle Android Auto navigation intents and host configuration changes\n\n- Bridge Android Auto navigation intents to phone routing\n\n- Respect Android Auto theme and safe map area\n\n- Calculate APK size in OTA manifest publishing step\n\n- Publish APK size and readable build number in OTA manifest",
-  "commit": "7eeb21251371da1d5ea9faf7e67a168dc92904f7",
+  "versionCode": 179590560,
+  "versionName": "1.0.179590560",
+  "displayVersion": "1.0 · Build #462",
+  "apkSizeBytes": 79437139,
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-46197754761/LumaNAV-dev-1.0.179590560.apk",
+  "notes": "# What's New in This Update\n\n- Keep Auto Drive mode active for the car session after simulated route completion\n\n- Stop Auto Drive simulation cleanly at route completion\n\n- Implement route-polyline Auto Drive simulation for Android Auto validation\n\n- Request notification permission after app startup on Android 13+\n\n- Connect car screen lifecycle to spoken turn guidance\n\n- Add Android Auto voice guidance with transient audio ducking\n\n- Declare Android Auto navigation notification permission and stop receiver\n\n- Add stop action receiver for car navigation notification\n\n- Add Android Auto turn-by-turn notification controller\n\n- Publish live turn-by-turn notification updates for Android Auto",
+  "commit": "b177933110515e7f8db9c8cdc8110d9b2e96110c",
   "channel": "development",
-  "buildNumber": "456"
+  "buildNumber": "462"
 }
