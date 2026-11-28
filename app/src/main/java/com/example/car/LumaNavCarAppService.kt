@@ -1,6 +1,7 @@
 package com.example.car
 
 import android.content.Intent
+import android.net.Uri
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import androidx.car.app.CarAppService
@@ -17,6 +18,7 @@ import androidx.car.app.navigation.model.RoutingInfo
 import androidx.car.app.navigation.model.Step
 import androidx.car.app.navigation.model.Maneuver
 import androidx.car.app.model.Template
+import androidx.car.app.model.SearchTemplate
 import androidx.car.app.navigation.NavigationManager
 import androidx.car.app.navigation.NavigationManagerCallback
 import androidx.car.app.navigation.model.Destination
@@ -80,6 +82,7 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
     private var simulationJob: Job? = null
     private var latestSnapshot = CarNavigationBridge.snapshot.value
     private var simulationIndex = 0
+    private var showSearchScreen = false
 
     init {
         navigationManager.setNavigationManagerCallback(object : NavigationManagerCallback {
@@ -220,7 +223,18 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
     override fun onGetTemplate(): Template {
         val state = CarNavigationBridge.snapshot.value
         CarNavigationNotificationController.update(carContext, state)
+        if (showSearchScreen || !state.isNavigating) return buildSearchTemplate(state)
+
         val actionStrip = ActionStrip.Builder()
+            .addAction(
+                Action.Builder()
+                    .setTitle("Search")
+                    .setOnClickListener {
+                        showSearchScreen = true
+                        invalidate()
+                    }
+                    .build()
+            )
             .addAction(
                 Action.Builder()
                     .setTitle("Stop")
@@ -266,6 +280,42 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
             builder.setDestinationTravelEstimate(estimate)
         }
 
+        return builder.build()
+    }
+
+    private fun buildSearchTemplate(state: CarNavigationSnapshot): Template {
+        val callback = object : SearchTemplate.SearchCallback {
+            override fun onSearchTextChanged(searchText: String) = Unit
+
+            override fun onSearchSubmitted(searchText: String) {
+                val query = searchText.trim()
+                if (query.isEmpty()) return
+                showSearchScreen = false
+                val destinationUri = Uri.parse("geo:0,0?q=\u0024{Uri.encode(query)}")
+                CarNavigationBridge.requestNavigationIntent(destinationUri.toString())
+                invalidate()
+            }
+        }
+        val builder = SearchTemplate.Builder(callback)
+            .setSearchHint("Search destination")
+            .setHeaderAction(Action.APP_ICON)
+            .setShowKeyboardByDefault(false)
+
+        if (state.isNavigating) {
+            builder.setActionStrip(
+                ActionStrip.Builder()
+                    .addAction(
+                        Action.Builder()
+                            .setTitle("Resume")
+                            .setOnClickListener {
+                                showSearchScreen = false
+                                invalidate()
+                            }
+                            .build()
+                    )
+                    .build()
+            )
+        }
         return builder.build()
     }
 
