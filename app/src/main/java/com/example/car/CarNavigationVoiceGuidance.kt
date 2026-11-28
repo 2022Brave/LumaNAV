@@ -88,7 +88,7 @@ class CarNavigationVoiceGuidance(context: Context) : TextToSpeech.OnInitListener
     }
 
     private fun distanceLabelToMeters(label: String): Int? {
-        val amount = Regex("""\\d+(?:[.,]\\d+)?""")
+        val amount = Regex("""\d+(?:[.,]\d+)?""")
             .find(label)?.value?.replace(',', '.')?.toDoubleOrNull() ?: return null
         val meters = when {
             label.contains("km", ignoreCase = true) -> amount * 1_000.0
