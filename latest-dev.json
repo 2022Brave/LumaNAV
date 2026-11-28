@@ -1,11 +1,11 @@
 {
-  "versionCode": 179590683,
-  "versionName": "1.0.179590683",
-  "displayVersion": "1.0 · Build #464",
+  "versionCode": 179590869,
+  "versionName": "1.0.179590869",
+  "displayVersion": "1.0 · Build #468",
   "apkSizeBytes": 79437143,
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-46199407533/LumaNAV-dev-1.0.179590683.apk",
-  "notes": "# What's New in This Update\n\n- Fix distance parsing for voice guidance milestones\n\n- Improve turn guidance milestones and resilient rerouting\n\n- Keep Auto Drive mode active for the car session after simulated route completion\n\n- Stop Auto Drive simulation cleanly at route completion\n\n- Implement route-polyline Auto Drive simulation for Android Auto validation\n\n- Request notification permission after app startup on Android 13+\n\n- Connect car screen lifecycle to spoken turn guidance\n\n- Add Android Auto voice guidance with transient audio ducking\n\n- Declare Android Auto navigation notification permission and stop receiver\n\n- Add stop action receiver for car navigation notification",
-  "commit": "d314bd1cfd39dd3ab679961f902856c28ada4881",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-46201984824/LumaNAV-dev-1.0.179590869.apk",
+  "notes": "# What's New in This Update\n\n- Fix missing GPS recovery grace period constant\n\n- Tune roundabout icons and force camera recenter after GPS recovery\n\n- Smooth car map tracking and recover Android Auto surface lifecycle\n\n- Use native Android Auto maneuver icons\n\n- Fix distance parsing for voice guidance milestones\n\n- Improve turn guidance milestones and resilient rerouting\n\n- Keep Auto Drive mode active for the car session after simulated route completion\n\n- Stop Auto Drive simulation cleanly at route completion\n\n- Implement route-polyline Auto Drive simulation for Android Auto validation\n\n- Request notification permission after app startup on Android 13+",
+  "commit": "5a442b65b330228b9fd7d740bad9c7a978a8e164",
   "channel": "development",
-  "buildNumber": "464"
+  "buildNumber": "468"
 }
