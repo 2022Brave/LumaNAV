@@ -1,11 +1,11 @@
 {
-  "versionCode": 179590940,
-  "versionName": "1.0.179590940",
-  "displayVersion": "1.0 · Build #470",
-  "apkSizeBytes": 79437143,
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-46202917446/LumaNAV-dev-1.0.179590940.apk",
-  "notes": "# What's New in This Update\n\n- Correct Android Auto destination search URI encoding\n\n- Add native Android Auto destination search\n\n- Fix missing GPS recovery grace period constant\n\n- Tune roundabout icons and force camera recenter after GPS recovery\n\n- Smooth car map tracking and recover Android Auto surface lifecycle\n\n- Use native Android Auto maneuver icons\n\n- Fix distance parsing for voice guidance milestones\n\n- Improve turn guidance milestones and resilient rerouting\n\n- Keep Auto Drive mode active for the car session after simulated route completion\n\n- Stop Auto Drive simulation cleanly at route completion",
-  "commit": "38bf41a1e2db2ba3d41a5717414c365f496baf9e",
+  "versionCode": 179592915,
+  "versionName": "1.0.179592915",
+  "displayVersion": "1.0 · Build #473",
+  "apkSizeBytes": 79437183,
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-46228099670/LumaNAV-dev-1.0.179592915.apk",
+  "notes": "# What's New in This Update\n\n- Add tests for Android Auto geo destination intents\n\n- Harden geo navigation query decoding\n\n- Declare Android Auto geo navigation intent\n\n- Correct Android Auto destination search URI encoding\n\n- Add native Android Auto destination search\n\n- Fix missing GPS recovery grace period constant\n\n- Tune roundabout icons and force camera recenter after GPS recovery\n\n- Smooth car map tracking and recover Android Auto surface lifecycle\n\n- Use native Android Auto maneuver icons\n\n- Fix distance parsing for voice guidance milestones",
+  "commit": "4b97b6d4c1ee3acbdb633fee37907983d724b719",
   "channel": "development",
-  "buildNumber": "470"
+  "buildNumber": "473"
 }
