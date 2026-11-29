@@ -848,8 +848,9 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     fun togglePlayPause() {
         val state = _mediaState.value
         if (state.isExternalSessionActive) {
+            // Mirror the external player's confirmed state; do not optimistically lie
+            // when its transport command is rejected or routed to another session.
             mediaSessionBridge.dispatchTransportPlayPause(state.isPlaying)
-            _mediaState.update { it.copy(isPlaying = !state.isPlaying) }
             return
         }
         val nextPlaying = !state.isPlaying

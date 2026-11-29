@@ -130,6 +130,13 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
 
         lifecycleScope.launch {
             CarNavigationBridge.snapshot.collect { state ->
+                // Keep the simulation's source snapshot current. Without this assignment,
+                // Auto Drive starts against the empty constructor snapshot and never sees
+                // a route that arrives later.
+                latestSnapshot = state
+                if (autoDriveEnabled && !simulationCompleted) {
+                    startAutoDriveWhenRouteReady()
+                }
                 mapRenderer.update(state)
                 syncNavigationManager(state)
                 CarNavigationNotificationController.update(carContext, state)

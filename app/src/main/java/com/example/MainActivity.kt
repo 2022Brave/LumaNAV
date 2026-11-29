@@ -30,6 +30,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,12 +43,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.MusicNote
@@ -55,8 +58,10 @@ import androidx.compose.material.icons.outlined.Navigation
 import androidx.compose.material.icons.outlined.Nightlight
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -259,41 +264,93 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
         }
 
         if (updateState.updateAvailable && dismissedUpdateVersion != updateState.latestVersion) {
-            AlertDialog(
+            Dialog(
                 onDismissRequest = { dismissedUpdateVersion = updateState.latestVersion },
-                containerColor = Color(0xFF0A0D12),
-                titleContentColor = GlassWhite,
-                textContentColor = TextSecondary,
-                title = { Text("LumaNAV update available · ${updateState.latestDisplayVersion ?: "New version"}") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        updateState.apkSizeBytes?.let { bytes ->
-                            Text("Download size · ${"%.1f".format(bytes / (1024.0 * 1024.0))} MB", style = MaterialTheme.typography.labelMedium)
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(0.92f).heightIn(max = 640.dp),
+                    color = Color(0xF20A0D12),
+                    shape = RoundedCornerShape(28.dp),
+                    border = BorderStroke(1.dp, Color(0x6638DDF5))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(22.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("LUMANAV  ·  SOFTWARE UPDATE", color = Color(0xFF48DDF5), style = MaterialTheme.typography.labelSmall)
+                            Text("A better drive is ready", color = GlassWhite, style = MaterialTheme.typography.headlineSmall)
+                            Text(
+                                "Version ${updateState.latestDisplayVersion ?: "New version"}",
+                                color = TextSecondary,
+                                style = MaterialTheme.typography.titleMedium
+                            )
                         }
-                        Text(updateState.releaseNotes, style = MaterialTheme.typography.bodySmall)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color(0xFF151B25),
+                            shape = RoundedCornerShape(18.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("WHAT'S NEW", color = GlassWhite, style = MaterialTheme.typography.labelLarge)
+                                    updateState.apkSizeBytes?.let { bytes ->
+                                        Text(
+                                            "${"%.1f".format(bytes / (1024.0 * 1024.0))} MB",
+                                            color = Color(0xFF48DDF5),
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    }
+                                }
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().heightIn(max = 210.dp).verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    updateState.releaseNotes.lineSequence().map { it.trim() }
+                                        .filter { it.isNotBlank() && it.removePrefix("#").trim() != "What's New in This Update" }
+                                        .forEach { line ->
+                                            val clean = line.removePrefix("#").trim()
+                                            val bullet = clean.startsWith("- ") || clean.startsWith("* ") || clean.startsWith("• ")
+                                            Text(
+                                                text = if (bullet) "•  ${clean.drop(2).trim()}" else clean,
+                                                color = if (bullet) GlassWhite else TextSecondary,
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                        }
+                                }
+                            }
+                        }
                         if (updateState.downloading) {
                             LinearProgressIndicator(
                                 progress = { updateState.downloadProgress / 100f },
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            Text("${updateState.downloadProgress}% downloaded")
+                            Text("${updateState.downloadProgress}% downloaded", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                        }
+                        Button(
+                            onClick = { UpdateManager.downloadAndInstall(context.applicationContext) },
+                            enabled = !updateState.downloading,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (updateState.downloading) "Downloading…" else "Download & Install")
+                        }
+                        TextButton(
+                            onClick = { dismissedUpdateVersion = updateState.latestVersion },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Remind me later", color = TextSecondary)
                         }
                     }
-                },
-                confirmButton = {
-                    Button(
-                        onClick = { UpdateManager.downloadAndInstall(context.applicationContext) },
-                        enabled = !updateState.downloading
-                    ) {
-                        Text(if (updateState.downloading) "Downloading…" else "Download & Install")
-                    }
-                },
-                dismissButton = {
-                    Button(onClick = { dismissedUpdateVersion = updateState.latestVersion }) {
-                        Text("Later")
-                    }
                 }
-            )
+            }
         }
 
         if (activeModule == AuvionyxModule.AOD) {

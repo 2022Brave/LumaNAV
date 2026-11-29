@@ -211,7 +211,7 @@ fun MapsScreen(
                     }
                 }
             }
-            Row(
+            if (isLandscapeWide || !searchActive) Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -817,8 +817,14 @@ fun MapsScreen(
                             }
                         }
                     } else {
-                    Row(
+                    Surface(
                         modifier = Modifier.fillMaxWidth(),
+                        color = Color(0xF50A1019),
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(1.dp, accent.copy(alpha = 0.62f))
+                    ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -859,6 +865,40 @@ fun MapsScreen(
                             Icon(Icons.Outlined.Search, contentDescription = "Search", tint = accent)
                         }
                     }
+                    }
+                    }
+                    if (searchActive) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                onClick = { showSavedPlaces = true },
+                                color = Color(0xF50A1019),
+                                shape = RoundedCornerShape(50),
+                                border = BorderStroke(1.dp, accent.copy(alpha = 0.55f))
+                            ) {
+                                Text("SAVED · ${mapsPulse.savedPlaces.size}", color = accent, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+                            }
+                            listOf("HOME", "WORK").forEach { quickPlace ->
+                                Surface(
+                                    onClick = {
+                                        val saved = mapsPulse.savedPlaces.firstOrNull { place ->
+                                            place.name.equals(quickPlace, ignoreCase = true) ||
+                                                place.category.equals(quickPlace, ignoreCase = true)
+                                        }
+                                        if (saved != null) onConfirmDestination(saved.toDestinationCandidate())
+                                        else showSavedPlaces = true
+                                    },
+                                    color = Color(0xF50A1019),
+                                    shape = RoundedCornerShape(50),
+                                    border = BorderStroke(1.dp, GlassWhite.copy(alpha = 0.22f))
+                                ) {
+                                    Text(quickPlace, color = GlassWhite, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+                                }
+                            }
+                        }
                     }
                     if (searchActive && mapsPulse.destinationCandidates.isNotEmpty()) {
                         Surface(

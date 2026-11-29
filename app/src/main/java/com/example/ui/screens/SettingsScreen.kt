@@ -87,11 +87,12 @@ fun SettingsScreen(
     val context = LocalContext.current
     val accent = LocalAuvionyxPalette.current.accentPrimary
 
-    var appearanceExpanded by remember { mutableStateOf(true) }
-    var dashboardExpanded by remember { mutableStateOf(true) }
+    // Keep the initial settings view calm; expand only the section being changed.
+    var appearanceExpanded by remember { mutableStateOf(false) }
+    var dashboardExpanded by remember { mutableStateOf(false) }
     var mapsMediaExpanded by remember { mutableStateOf(false) }
     var launcherSyncExpanded by remember { mutableStateOf(false) }
-    var permissionsExpanded by remember { mutableStateOf(true) }
+    var permissionsExpanded by remember { mutableStateOf(false) }
 
     val locLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -111,7 +112,7 @@ fun SettingsScreen(
                 Column {
                     Text("LumaNAV Settings", style = MaterialTheme.typography.headlineMedium, color = GlassWhite)
                     Text(
-                        "Personalisation, Dashboard Designer & Native Capability Status",
+                        "Make your cockpit feel right",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
@@ -129,14 +130,6 @@ fun SettingsScreen(
                 expanded = appearanceExpanded,
                 onToggle = { appearanceExpanded = !appearanceExpanded }
             ) {
-                SettingsToggleRow(
-                    title = "Official Default Palette Lock",
-                    subtitle = "Pure #000000 AMOLED black with Electric Cyan #00D9F5",
-                    checked = !settings.useAdaptiveAlbumColors,
-                    testTag = "settings_official_theme_toggle",
-                    onCheckedChange = { locked -> onSetAdaptiveAlbumColors(!locked) }
-                )
-                Spacer(Modifier.height(10.dp))
                 Spacer(Modifier.height(10.dp))
                 SettingsToggleRow(
                     title = "Daylight High-Contrast",
@@ -376,7 +369,7 @@ fun SettingsScreen(
                 onToggle = { permissionsExpanded = !permissionsExpanded }
             ) {
                 PermissionRow(
-                    title = "Precise GPS Location (ACCESS_FINE_LOCATION)",
+                    title = "Location access",
                     granted = permissions.locationGranted,
                     testTag = "perm_request_location",
                     onRequest = { locLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION) }
@@ -394,7 +387,7 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "If this switch is greyed out on ColorOS/Android, it is likely blocked because LumaNAV was sideloaded. Open App Info → tap ⋮ (top-right) → Allow restricted settings. Then return here and enable LumaNAV under Notification access. This is an Android security restriction, not an app bug.",
+                    text = "If Android blocks notification access for a sideloaded build, allow restricted settings in App Info, then enable LumaNAV under Notification access.",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextMuted,
                     modifier = Modifier.fillMaxWidth()
@@ -503,6 +496,7 @@ private fun PermissionRow(
 private fun SoftwareUpdatesCard() {
     val context = LocalContext.current
     val update by UpdateManager.state.collectAsState()
+    var showReleaseNotes by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (update.latestVersion == null && !update.checking) {
             UpdateManager.check(context.applicationContext)
@@ -520,32 +514,40 @@ private fun SoftwareUpdatesCard() {
                 Text("Latest release · $it", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
             }
             if (update.releaseNotes.isNotBlank()) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = Color(0x66101822),
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, LocalAuvionyxPalette.current.accentPrimary.copy(alpha = 0.28f))
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                Text(
+                    text = if (showReleaseNotes) "Hide release notes" else "View release notes",
+                    color = LocalAuvionyxPalette.current.accentPrimary,
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.clickable { showReleaseNotes = !showReleaseNotes }
+                )
+                if (showReleaseNotes) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Color(0x66101822),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, LocalAuvionyxPalette.current.accentPrimary.copy(alpha = 0.28f))
                     ) {
-                        Text("What's New in This Update", color = GlassWhite, style = MaterialTheme.typography.titleMedium)
                         Column(
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 190.dp).verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            update.releaseNotes.lineSequence().map { it.trim() }
-                                .filter { it.isNotBlank() && it.removePrefix("#").trim() != "What's New in This Update" }
-                                .forEach { line ->
-                                    val cleanLine = line.removePrefix("#").trim()
-                                    val isBullet = cleanLine.startsWith("- ") || cleanLine.startsWith("* ") || cleanLine.startsWith("• ")
-                                    Text(
-                                        text = if (isBullet) "•  " + cleanLine.drop(2).trim() else cleanLine,
-                                        color = if (isBullet) GlassWhite else TextSecondary,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
+                            Text("What's New in This Update", color = GlassWhite, style = MaterialTheme.typography.titleMedium)
+                            Column(
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 190.dp).verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                update.releaseNotes.lineSequence().map { it.trim() }
+                                    .filter { it.isNotBlank() && it.removePrefix("#").trim() != "What's New in This Update" }
+                                    .forEach { line ->
+                                        val cleanLine = line.removePrefix("#").trim()
+                                        val isBullet = cleanLine.startsWith("- ") || cleanLine.startsWith("* ") || cleanLine.startsWith("• ")
+                                        Text(
+                                            text = if (isBullet) "•  " + cleanLine.drop(2).trim() else cleanLine,
+                                            color = if (isBullet) GlassWhite else TextSecondary,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
+                            }
                         }
                     }
                 }

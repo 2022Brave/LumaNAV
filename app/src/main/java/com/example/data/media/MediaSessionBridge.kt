@@ -5,8 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
+import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
+import android.view.KeyEvent
 import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
@@ -198,28 +200,48 @@ class MediaSessionBridge(private val context: Context) {
         }
     }
 
-    fun dispatchTransportPlayPause(currentlyPlaying: Boolean): Boolean {
-        val external = getActiveExternalController() ?: return false
+    /** Route to the active media session first, then fall back to Android media keys. */
+    private fun dispatchMediaKey(keyCode: Int): Boolean {
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
         return runCatching {
-            if (currentlyPlaying) external.transportControls.pause() else external.transportControls.play()
+            audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+            audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
             true
         }.getOrDefault(false)
+    }
+
+    fun dispatchTransportPlayPause(currentlyPlaying: Boolean): Boolean {
+        val external = getActiveExternalController()
+        if (external != null) {
+            val actions = external.playbackState?.actions ?: 0L
+            val requiredAction = if (currentlyPlaying) PlaybackState.ACTION_PAUSE else PlaybackState.ACTION_PLAY
+            if (actions and requiredAction != 0L) {
+                val dispatched = runCatching {
+                    if (currentlyPlaying) external.transportControls.pause() else external.transportControls.play()
+                    true
+                }.getOrDefault(false)
+                if (dispatched) return true
+            }
+        }
+        return dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
     }
 
     fun dispatchTransportNext(): Boolean {
-        val external = getActiveExternalController() ?: return false
-        return runCatching {
-            external.transportControls.skipToNext()
-            true
-        }.getOrDefault(false)
+        val external = getActiveExternalController()
+        if (external != null && (external.playbackState?.actions ?: 0L) and PlaybackState.ACTION_SKIP_TO_NEXT != 0L) {
+            val dispatched = runCatching { external.transportControls.skipToNext(); true }.getOrDefault(false)
+            if (dispatched) return true
+        }
+        return dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
     }
 
     fun dispatchTransportPrevious(): Boolean {
-        val external = getActiveExternalController() ?: return false
-        return runCatching {
-            external.transportControls.skipToPrevious()
-            true
-        }.getOrDefault(false)
+        val external = getActiveExternalController()
+        if (external != null && (external.playbackState?.actions ?: 0L) and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L) {
+            val dispatched = runCatching { external.transportControls.skipToPrevious(); true }.getOrDefault(false)
+            if (dispatched) return true
+        }
+        return dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
     }
 
     fun dispatchSeek(positionMs: Long): Boolean {
