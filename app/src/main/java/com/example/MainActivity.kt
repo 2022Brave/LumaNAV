@@ -87,7 +87,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.UpdateManager
 import com.example.core.configureAppCheck
 import com.example.data.model.AuvionyxModule
@@ -140,7 +139,7 @@ class MainActivity : ComponentActivity() {
         requestHighestSupportedRefreshRate()
 
         setContent {
-            val viewModel: AuvionyxViewModel = viewModel()
+            val viewModel: AuvionyxViewModel = (application as LumaNavApplication).navigationViewModel
             appViewModel = viewModel
             LaunchedEffect(Unit) {
                 viewModel.handleExternalMapsIntent(intent)
