@@ -5,6 +5,7 @@ import android.net.Uri
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import androidx.car.app.CarAppService
+import com.example.LumaNavApplication
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.Session
@@ -54,15 +55,22 @@ class LumaNavCarAppService : CarAppService() {
 private class LumaNavCarSession : Session() {
     private var homeScreen: LumaNavCarHomeScreen? = null
 
-    override fun onCreateScreen(intent: Intent): Screen =
-        LumaNavCarHomeScreen(carContext).also {
+    override fun onCreateScreen(intent: Intent): Screen {
+        ensureNavigationRuntime()
+        return LumaNavCarHomeScreen(carContext).also {
             homeScreen = it
             it.handleNavigationIntent(intent)
         }
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        ensureNavigationRuntime()
         homeScreen?.handleNavigationIntent(intent)
+    }
+
+    private fun ensureNavigationRuntime() {
+        (carContext.applicationContext as LumaNavApplication).navigationViewModel
     }
 
     override fun onCarConfigurationChanged(newConfiguration: Configuration) {
