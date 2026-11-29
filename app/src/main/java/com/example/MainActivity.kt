@@ -109,7 +109,6 @@ import com.example.viewmodel.AuvionyxViewModel
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    private var appViewModel: AuvionyxViewModel? = null
 
     @Suppress("DEPRECATION")
     private fun requestHighestSupportedRefreshRate() {
@@ -140,7 +139,6 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val viewModel: AuvionyxViewModel = (application as LumaNavApplication).navigationViewModel
-            appViewModel = viewModel
             LaunchedEffect(Unit) {
                 viewModel.handleExternalMapsIntent(intent)
             }
@@ -151,7 +149,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        appViewModel?.handleExternalMapsIntent(intent)
+        (application as LumaNavApplication).navigationViewModel.handleExternalMapsIntent(intent)
     }
 }
 

@@ -35,6 +35,19 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 import java.util.TimeZone
 
+/** Queue car navigation intents even when the car screen has not been created yet. */
+private fun enqueueCarNavigationIntent(intent: Intent) {
+    if (intent.action == CarContext.ACTION_NAVIGATE ||
+        intent.action == Intent.ACTION_VIEW ||
+        intent.action == Intent.ACTION_SEND
+    ) {
+        CarNavigationBridge.requestNavigationIntent(
+            intent.dataString ?: intent.getStringExtra(Intent.EXTRA_TEXT)
+        )
+    }
+}
+
+
 /**
  * Android Auto entry point. Navigation logic and location tracking remain phone-owned;
  * the car host receives driver-optimized templates and standardized trip metadata.
@@ -57,16 +70,16 @@ private class LumaNavCarSession : Session() {
 
     override fun onCreateScreen(intent: Intent): Screen {
         ensureNavigationRuntime()
+        enqueueCarNavigationIntent(intent)
         return LumaNavCarHomeScreen(carContext).also {
             homeScreen = it
-            it.handleNavigationIntent(intent)
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         ensureNavigationRuntime()
-        homeScreen?.handleNavigationIntent(intent)
+        enqueueCarNavigationIntent(intent)
     }
 
     private fun ensureNavigationRuntime() {
@@ -181,12 +194,6 @@ private class LumaNavCarHomeScreen(carContext: CarContext) : Screen(carContext) 
         simulationJob?.cancel()
         simulationJob = null
         simulationIndex = 0
-    }
-
-    fun handleNavigationIntent(intent: Intent) {
-        if (intent.action == CarContext.ACTION_NAVIGATE || intent.action == Intent.ACTION_VIEW || intent.action == Intent.ACTION_SEND) {
-            CarNavigationBridge.requestNavigationIntent(intent.dataString ?: intent.getStringExtra(Intent.EXTRA_TEXT))
-        }
     }
 
     fun onCarConfigurationChanged() {
