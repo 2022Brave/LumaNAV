@@ -583,33 +583,27 @@ class DestinationSearchRepository(private val context: Context) {
             }
         }
 
+        private fun extractIntentQuery(uri: Uri, dataString: String): String? {
+            if (uri.isHierarchical) return uri.getQueryParameter("q")
+            val rawQuery = dataString.substringAfter("q=", "").substringBefore("&")
+            if (rawQuery.isBlank()) return null
+            return runCatching { URLDecoder.decode(rawQuery, "UTF-8") }
+                .getOrDefault(Uri.decode(rawQuery))
+        }
+
         fun parseExternalMapsIntent(dataString: String?, sharedText: String?): ExternalMapsTarget? {
             if (!dataString.isNullOrBlank()) {
                 val uri = runCatching { Uri.parse(dataString) }.getOrNull()
                 if (uri != null) {
                     val scheme = uri.scheme?.lowercase(Locale.ROOT)
                     if (scheme == "google.navigation") {
-                        val rawQ = if (uri.isHierarchical) {
-                            uri.getQueryParameter("q")
-                        } else {
-                            dataString.substringAfter("q=", "").substringBefore("&")
-                        }
-                        if (!rawQ.isNullOrBlank()) {
-                            val decoded = runCatching { URLDecoder.decode(rawQ, "UTF-8") }.getOrDefault(Uri.decode(rawQ))
-                            return parseCoordOrQuery(decoded)
-                        }
+                        val query = extractIntentQuery(uri, dataString)
+                        if (!query.isNullOrBlank()) return parseCoordOrQuery(query)
                     }
                     if (scheme == "geo") {
                         val ssp = uri.schemeSpecificPart.orEmpty()
-                        val rawQueryQ = if (uri.isHierarchical) {
-                            uri.getQueryParameter("q")
-                        } else {
-                            ssp.substringAfter("q=", "").substringBefore("&")
-                        }
-                        if (!rawQueryQ.isNullOrBlank()) {
-                            val decoded = runCatching { URLDecoder.decode(rawQueryQ, "UTF-8") }.getOrDefault(Uri.decode(rawQueryQ))
-                            return parseCoordOrQuery(decoded)
-                        }
+                        val query = extractIntentQuery(uri, dataString)
+                        if (!query.isNullOrBlank()) return parseCoordOrQuery(query)
                         val coordPart = ssp.substringBefore("?")
                         parseCoordPair(coordPart)?.let { (lat, lon) ->
                             return ExternalMapsTarget(
