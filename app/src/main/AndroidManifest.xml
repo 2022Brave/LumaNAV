@@ -54,6 +54,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Android Auto navigation handoff: geo: coordinates or place query -->
+            <intent-filter>
+                <action android:name="androidx.car.app.action.NAVIGATE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="geo" />
+            </intent-filter>
+
             <!-- Accept Google Maps shared destinations & geo/navigation links -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
