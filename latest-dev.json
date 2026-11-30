@@ -1,11 +1,11 @@
 {
-  "versionCode": 179598003,
-  "versionName": "1.0.179598003",
-  "displayVersion": "1.0 · Build #484",
+  "versionCode": 179599767,
+  "versionName": "1.0.179599767",
+  "displayVersion": "1.0 · Build #485",
   "apkSizeBytes": 79453591,
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-46300282423/LumaNAV-dev-1.0.179598003.apk",
-  "notes": "# What's New in This Update\n\n- Polish media controls, settings, map search and OTA update UI\n\n- Harden Android Auto navigation intent delivery\n\n- Test queued Android Auto navigation commands\n\n- Add process-wide navigation ViewModel owner\n\n- Queue Android Auto commands until navigation runtime is ready\n\n- Initialize navigation runtime for car-first launches\n\n- Share navigation ViewModel with Android Auto\n\n- Register process-wide navigation runtime\n\n- Add tests for Android Auto geo destination intents\n\n- Harden geo navigation query decoding",
-  "commit": "6ddea56fba8ab6656fc0eef9e7a4167db098d555",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-46327656678/LumaNAV-dev-1.0.179599767.apk",
+  "notes": "# What's New in This Update\n\n- Improve external media session command routing\n\n- Polish media controls, settings, map search and OTA update UI\n\n- Harden Android Auto navigation intent delivery\n\n- Test queued Android Auto navigation commands\n\n- Add process-wide navigation ViewModel owner\n\n- Queue Android Auto commands until navigation runtime is ready\n\n- Initialize navigation runtime for car-first launches\n\n- Share navigation ViewModel with Android Auto\n\n- Register process-wide navigation runtime\n\n- Add tests for Android Auto geo destination intents",
+  "commit": "edf7b31611d6fa103b857102cbbae6a8ac0e8205",
   "channel": "development",
-  "buildNumber": "484"
+  "buildNumber": "485"
 }
