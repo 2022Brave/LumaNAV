@@ -506,12 +506,54 @@ private fun SoftwareUpdatesCard() {
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(16.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Software Updates", color = GlassWhite, style = MaterialTheme.typography.titleLarge)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Software Updates", color = GlassWhite, style = MaterialTheme.typography.titleLarge)
+                    Text("LumaNAV release channel", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                }
+                Surface(
+                    color = (if (update.updateAvailable) LocalAuvionyxPalette.current.accentPrimary else TextMuted).copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(
+                        1.dp,
+                        (if (update.updateAvailable) LocalAuvionyxPalette.current.accentPrimary else TextMuted).copy(alpha = 0.38f)
+                    )
+                ) {
+                    Text(
+                        text = when {
+                            update.checking -> "CHECKING"
+                            update.downloading -> "DOWNLOADING"
+                            update.updateAvailable -> "UPDATE READY"
+                            else -> "CURRENT"
+                        },
+                        color = if (update.updateAvailable) LocalAuvionyxPalette.current.accentPrimary else TextSecondary,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
             Text(update.statusMessage, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-            Text("Installed version · ${update.currentVersion}", color = GlassWhite, style = MaterialTheme.typography.bodyMedium)
-            update.latestVersion?.let {
-                Text("Latest release · $it", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Installed · ${update.currentVersion}", color = GlassWhite, style = MaterialTheme.typography.bodySmall)
+                update.apkSizeBytes?.let { bytes ->
+                    Text(
+                        "Update · " + String.format(java.util.Locale.US, "%.1f", bytes / 1_048_576f) + " MB",
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            }
+            update.latestDisplayVersion?.let {
+                Text("Latest · $it", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
             }
             if (update.releaseNotes.isNotBlank()) {
                 Text(
@@ -565,6 +607,13 @@ private fun SoftwareUpdatesCard() {
                     else UpdateManager.check(context.applicationContext, force = true)
                 },
                 enabled = !update.checking && !update.downloading,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = LocalAuvionyxPalette.current.accentPrimary,
+                    contentColor = Color(0xFF001116),
+                    disabledContainerColor = GlassWhite.copy(alpha = 0.10f),
+                    disabledContentColor = TextMuted
+                ),
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(

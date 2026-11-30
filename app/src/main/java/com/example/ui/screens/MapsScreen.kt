@@ -819,9 +819,9 @@ fun MapsScreen(
                     } else {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        color = Color(0xF50A1019),
+                        color = Color(0xFF070B12),
                         shape = RoundedCornerShape(20.dp),
-                        border = BorderStroke(1.dp, accent.copy(alpha = 0.62f))
+                        border = BorderStroke(1.dp, accent.copy(alpha = 0.72f))
                     ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
@@ -875,9 +875,9 @@ fun MapsScreen(
                         ) {
                             Surface(
                                 onClick = { showSavedPlaces = true },
-                                color = Color(0xF50A1019),
+                                color = Color(0xFF080D15),
                                 shape = RoundedCornerShape(50),
-                                border = BorderStroke(1.dp, accent.copy(alpha = 0.55f))
+                                border = BorderStroke(1.dp, accent.copy(alpha = 0.68f))
                             ) {
                                 Text("SAVED · ${mapsPulse.savedPlaces.size}", color = accent, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
                             }
@@ -891,9 +891,9 @@ fun MapsScreen(
                                         if (saved != null) onConfirmDestination(saved.toDestinationCandidate())
                                         else showSavedPlaces = true
                                     },
-                                    color = Color(0xF50A1019),
+                                    color = Color(0xFF080D15),
                                     shape = RoundedCornerShape(50),
-                                    border = BorderStroke(1.dp, GlassWhite.copy(alpha = 0.22f))
+                                    border = BorderStroke(1.dp, GlassWhite.copy(alpha = 0.30f))
                                 ) {
                                     Text(quickPlace, color = GlassWhite, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
                                 }
