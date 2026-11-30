@@ -51,6 +51,7 @@ data class ExternalMediaSnapshot(
 class MediaSessionBridge(private val context: Context) {
 
     private val appLabelCache = ConcurrentHashMap<String, String>()
+    @Volatile private var lastExternalPackageName: String? = null
     private var localSession: MediaSession? = null
 
     init {
@@ -71,7 +72,7 @@ class MediaSessionBridge(private val context: Context) {
         return enabled.contains(context.packageName)
     }
 
-    fun getActiveExternalController(): MediaController? {
+    fun getActiveExternalController(preferredPackage: String? = lastExternalPackageName): MediaController? {
         if (!hasNotificationListenerAccess()) return null
         return runCatching {
             val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
@@ -79,9 +80,10 @@ class MediaSessionBridge(private val context: Context) {
                 ComponentName(context, AuvionyxNotificationListener::class.java)
             )?.filter { it.packageName != context.packageName }.orEmpty()
 
-            // Prefer a playing session, then a paused session with real metadata and
-            // transport state. Do not let an unrelated stale/empty session win selection.
-            controllers.firstOrNull {
+            // Keep transport commands attached to the same app whose metadata is shown.
+            // Android can reorder active sessions between polling and a button tap.
+            controllers.firstOrNull { it.packageName == preferredPackage }
+                ?: controllers.firstOrNull {
                 it.playbackState?.state == PlaybackState.STATE_PLAYING ||
                     it.playbackState?.state == PlaybackState.STATE_BUFFERING
             } ?: controllers.firstOrNull {
@@ -95,6 +97,7 @@ class MediaSessionBridge(private val context: Context) {
 
     fun getExternalMediaSnapshot(): ExternalMediaSnapshot? {
         val controller = getActiveExternalController() ?: return null
+        lastExternalPackageName = controller.packageName
         val metadata = controller.metadata
         val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)?.trim().orEmpty()
         if (title.isBlank()) return null
