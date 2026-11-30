@@ -79,9 +79,16 @@ class MediaSessionBridge(private val context: Context) {
                 ComponentName(context, AuvionyxNotificationListener::class.java)
             )?.filter { it.packageName != context.packageName }.orEmpty()
 
-            // Prefer currently playing controller, else most recent external session
+            // Prefer a playing session, then a paused session with real metadata and
+            // transport state. Do not let an unrelated stale/empty session win selection.
             controllers.firstOrNull {
-                it.playbackState?.state == PlaybackState.STATE_PLAYING
+                it.playbackState?.state == PlaybackState.STATE_PLAYING ||
+                    it.playbackState?.state == PlaybackState.STATE_BUFFERING
+            } ?: controllers.firstOrNull {
+                !it.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank() &&
+                    it.playbackState != null
+            } ?: controllers.firstOrNull {
+                !it.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank()
             } ?: controllers.firstOrNull()
         }.getOrNull()
     }
@@ -213,23 +220,43 @@ class MediaSessionBridge(private val context: Context) {
     fun dispatchTransportPlayPause(currentlyPlaying: Boolean): Boolean {
         val external = getActiveExternalController()
         if (external != null) {
+            // Use the controller's freshest state instead of the UI's one-second-old mirror.
+            val state = external.playbackState?.state
+            val actuallyPlaying = state == PlaybackState.STATE_PLAYING ||
+                state == PlaybackState.STATE_BUFFERING
             val actions = external.playbackState?.actions ?: 0L
-            val requiredAction = if (currentlyPlaying) PlaybackState.ACTION_PAUSE else PlaybackState.ACTION_PLAY
-            if (actions and requiredAction != 0L) {
-                val dispatched = runCatching {
-                    if (currentlyPlaying) external.transportControls.pause() else external.transportControls.play()
-                    true
-                }.getOrDefault(false)
-                if (dispatched) return true
+            val requiredAction = if (actuallyPlaying) PlaybackState.ACTION_PAUSE else PlaybackState.ACTION_PLAY
+
+            // Action flags are hints, not a hard gate: several players omit them while
+            // still accepting TransportControls commands.
+            val dispatched = runCatching {
+                if (actuallyPlaying) external.transportControls.pause()
+                else external.transportControls.play()
+                true
+            }.getOrDefault(false)
+            if (dispatched && (actions and requiredAction != 0L || actions == 0L)) return true
+
+            // Some players publish only ACTION_PLAY_PAUSE and handle media-button events.
+            if (actions and PlaybackState.ACTION_PLAY_PAUSE != 0L) {
+                return dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
             }
+            if (dispatched) return true
         }
         return dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
     }
 
     fun dispatchTransportNext(): Boolean {
         val external = getActiveExternalController()
-        if (external != null && (external.playbackState?.actions ?: 0L) and PlaybackState.ACTION_SKIP_TO_NEXT != 0L) {
-            val dispatched = runCatching { external.transportControls.skipToNext(); true }.getOrDefault(false)
+        if (external != null) {
+            val actions = external.playbackState?.actions ?: 0L
+            // Do not suppress a command just because the player omitted its action bit.
+            val dispatched = runCatching {
+                external.transportControls.skipToNext()
+                true
+            }.getOrDefault(false)
+            if (dispatched && (actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L || actions == 0L)) {
+                return true
+            }
             if (dispatched) return true
         }
         return dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
@@ -237,8 +264,16 @@ class MediaSessionBridge(private val context: Context) {
 
     fun dispatchTransportPrevious(): Boolean {
         val external = getActiveExternalController()
-        if (external != null && (external.playbackState?.actions ?: 0L) and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L) {
-            val dispatched = runCatching { external.transportControls.skipToPrevious(); true }.getOrDefault(false)
+        if (external != null) {
+            val actions = external.playbackState?.actions ?: 0L
+            // Do not suppress a command just because the player omitted its action bit.
+            val dispatched = runCatching {
+                external.transportControls.skipToPrevious()
+                true
+            }.getOrDefault(false)
+            if (dispatched && (actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L || actions == 0L)) {
+                return true
+            }
             if (dispatched) return true
         }
         return dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
