@@ -1,11 +1,9 @@
 {
-  "versionCode": 179605417,
-  "versionName": "1.0.179605417",
-  "displayVersion": "1.0 · Build #489",
-  "apkSizeBytes": 79453623,
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-46455929899/LumaNAV-v1.0.apk",
-  "notes": "# What's New in This Update\n\n- Declare minimum Android Car App API level\n\n- Improve media transport routing and cockpit UI polish\n\n- Use branded LumaNAV v1.0 APK filename\n\n- Pin media transport to displayed external player\n\n- Improve external media session command routing\n\n- Polish media controls, settings, map search and OTA update UI\n\n- Harden Android Auto navigation intent delivery\n\n- Test queued Android Auto navigation commands\n\n- Add process-wide navigation ViewModel owner\n\n- Queue Android Auto commands until navigation runtime is ready",
-  "commit": "c6eb36c6c63d0d42d99b121aae2333597f84f73e",
+  "versionCode": 179631195,
+  "versionName": "1.0.179631195",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-47139706357/LumaNAV-dev-1.0.179631195.apk",
+  "notes": "# What's New in This Update\n\n- Fix external media transport routing\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest",
+  "commit": "917f4563b7d16fee130a0b74584772062f5e0202",
   "channel": "development",
-  "buildNumber": "489"
+  "buildNumber": "490"
 }
