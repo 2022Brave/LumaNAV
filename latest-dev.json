@@ -1,9 +1,9 @@
 {
-  "versionCode": 179631195,
-  "versionName": "1.0.179631195",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-47139706357/LumaNAV-dev-1.0.179631195.apk",
-  "notes": "# What's New in This Update\n\n- Fix external media transport routing\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest",
-  "commit": "917f4563b7d16fee130a0b74584772062f5e0202",
+  "versionCode": 179631281,
+  "versionName": "1.0.179631281",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-47142527969/LumaNAV-dev-1.0.179631281.apk",
+  "notes": "# What's New in This Update\n\n- Route media controls through Android active session\n\n- Fix external media transport routing\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest\n\n- Mirror Android Auto development OTA manifest",
+  "commit": "e09bd67c694637d27d7e334cc641cd6d9ecd3a18",
   "channel": "development",
-  "buildNumber": "490"
+  "buildNumber": "491"
 }
