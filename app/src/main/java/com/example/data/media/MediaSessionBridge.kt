@@ -3,6 +3,7 @@ package com.example.data.media
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
 import android.media.MediaMetadata
@@ -55,8 +56,9 @@ class MediaSessionBridge(private val context: Context) {
 
     init {
         runCatching {
-            localSession = MediaSession(context, "AuvionyxMediaSession").apply {
-                isActive = true
+            localSession = MediaSession(context, "LumaNAVMediaSession").apply {
+                // Do not compete with external players for system media-key routing.
+                isActive = false
             }
         }
     }
@@ -91,35 +93,31 @@ class MediaSessionBridge(private val context: Context) {
                 !it.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank()
             } ?: controllers.firstOrNull()
             selectedExternalController = selected
+            if (selected != null) {
+                // An always-active local session can steal global media keys from the
+                // external player even while its metadata is displayed in LumaNAV.
+                localSession?.isActive = false
+            }
             selected
         }.getOrNull()
     }
 
-    private fun dispatchMediaButton(controller: MediaController, keyCode: Int): Boolean {
-        val down = controller.dispatchMediaButtonEvent(
-            KeyEvent(KeyEvent.ACTION_DOWN, keyCode)
-        )
-        val up = controller.dispatchMediaButtonEvent(
-            KeyEvent(KeyEvent.ACTION_UP, keyCode)
-        )
-        return down || up
+    private fun dispatchSystemMediaKey(keyCode: Int): Boolean {
+        return runCatching {
+            val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                ?: return false
+            audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+            audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+            true
+        }.getOrDefault(false)
     }
 
-    private inline fun dispatchTransport(
-        action: Long,
-        keyCode: Int,
-        command: (MediaController) -> Unit
-    ): Boolean {
-        val controller = selectedExternalController ?: getActiveExternalController() ?: return false
-        return runCatching {
-            val supportedActions = controller.playbackState?.actions ?: 0L
-            if (supportedActions and action != 0L) {
-                command(controller)
-                true
-            } else {
-                dispatchMediaButton(controller, keyCode)
-            }
-        }.getOrDefault(false)
+    private fun dispatchTransport(keyCode: Int): Boolean {
+        // Refresh the active-session list before sending. AudioManager routes media
+        // keys through Android's current media-session owner, like headset controls.
+        val controller = getActiveExternalController() ?: return false
+        if (controller.packageName == context.packageName) return false
+        return dispatchSystemMediaKey(keyCode)
     }
 
     fun getExternalMediaSnapshot(): ExternalMediaSnapshot? {
@@ -220,6 +218,7 @@ class MediaSessionBridge(private val context: Context) {
                 .putString(MediaMetadata.METADATA_KEY_ALBUM, track.album)
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, track.durationSec * 1000L)
                 .build()
+            session.isActive = true
             session.setMetadata(metadata)
 
             val stateCode = if (isPlaying) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
@@ -243,21 +242,15 @@ class MediaSessionBridge(private val context: Context) {
             PlaybackState.STATE_BUFFERING
         )
         val shouldPause = isActuallyPlaying || currentlyPlaying
-        val action = if (shouldPause) PlaybackState.ACTION_PAUSE else PlaybackState.ACTION_PLAY
-        return dispatchTransport(action, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
-            if (shouldPause) it.transportControls.pause() else it.transportControls.play()
-        }
+        val keyCode = if (shouldPause) KeyEvent.KEYCODE_MEDIA_PAUSE else KeyEvent.KEYCODE_MEDIA_PLAY
+        return dispatchTransport(keyCode)
     }
 
-    fun dispatchTransportNext(): Boolean = dispatchTransport(
-        PlaybackState.ACTION_SKIP_TO_NEXT,
-        KeyEvent.KEYCODE_MEDIA_NEXT
-    ) { it.transportControls.skipToNext() }
+    fun dispatchTransportNext(): Boolean =
+        dispatchTransport(KeyEvent.KEYCODE_MEDIA_NEXT)
 
-    fun dispatchTransportPrevious(): Boolean = dispatchTransport(
-        PlaybackState.ACTION_SKIP_TO_PREVIOUS,
-        KeyEvent.KEYCODE_MEDIA_PREVIOUS
-    ) { it.transportControls.skipToPrevious() }
+    fun dispatchTransportPrevious(): Boolean =
+        dispatchTransport(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
 
     fun dispatchSeek(positionMs: Long): Boolean {
         val controller = selectedExternalController ?: getActiveExternalController() ?: return false
