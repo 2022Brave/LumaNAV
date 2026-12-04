@@ -182,15 +182,15 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
     val showBootSplash by viewModel.showBootSplash.collectAsStateWithLifecycle()
     val activeModule by viewModel.activeModule.collectAsStateWithLifecycle()
     val mediaState by viewModel.mediaState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     LaunchedEffect(mediaState.currentTrack.title, mediaState.isPlaying, mediaState.externalTitle, mediaState.externalPositionSec) {
-        LumaNavWidgetProvider.requestRefresh(LocalContext.current)
+        LumaNavWidgetProvider.requestRefresh(context)
     }
     val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
     val mapsPulse by viewModel.mapsPulse.collectAsStateWithLifecycle()
     val permissions by viewModel.permissions.collectAsStateWithLifecycle()
     val updateState by UpdateManager.state.collectAsStateWithLifecycle()
 
-    val context = LocalContext.current
     val activity = context as? ComponentActivity
     val isHudMode = activeModule == AuvionyxModule.HUD
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
