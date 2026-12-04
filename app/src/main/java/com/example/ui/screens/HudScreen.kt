@@ -39,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableFloatStateOf
@@ -137,12 +138,12 @@ fun HudScreen(
         delay(4_000L)
         toolbarVisible = false
     }
+    val calibratedSpeedKmh = (telemetry.speedKmh *
+        (1f + hudConfig.speedometerMatchPercent.coerceIn(0f, 10f) / 100f)).toInt()
     val overspeedActive = settings.overspeedThresholdKmh > 0 &&
         calibratedSpeedKmh > settings.overspeedThresholdKmh
     val hudAccent = if (overspeedActive) Color(0xFFFF2A4B)
         else ElectricCyan.copy(alpha = glowIntensity.coerceIn(0.25f, 1f))
-    val calibratedSpeedKmh = (telemetry.speedKmh *
-        (1f + hudConfig.speedometerMatchPercent.coerceIn(0f, 10f) / 100f)).toInt()
     val speedDisplay = if (settings.useMetricUnits) calibratedSpeedKmh
         else (calibratedSpeedKmh * 0.621371f).toInt()
     val unitLabel = if (settings.useMetricUnits) "KM/H" else "MPH"
@@ -394,13 +395,15 @@ private fun ArcGaugeHudLayout(
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp)
         ) {
-            if (maxHeight > maxWidth) {
+            val availableWidth = maxWidth
+            val availableHeight = maxHeight
+            if (availableHeight > availableWidth) {
                 Column(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    val gaugeSize = minOf(maxWidth * 0.58f, maxHeight * 0.34f)
+                    val gaugeSize = minOf(availableWidth * 0.58f, availableHeight * 0.34f)
                     Box(
                         modifier = Modifier.size(gaugeSize).aspectRatio(1f),
                         contentAlignment = Alignment.Center
