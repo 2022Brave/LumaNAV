@@ -180,6 +180,19 @@ fun HudScreen(
                     )
                 }
                 Surface(
+                    onClick = { onSelectModule(AuvionyxModule.DRIVE) },
+                    color = Color(0x66101722),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, hudAccent.copy(alpha = 0.42f))
+                ) {
+                    Text(
+                        text = "✕ EXIT",
+                        color = GlassWhite,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
+                }
+                Surface(
                     onClick = {
                         val nextStyle = when (hudConfig.cockpitStyle) {
                             com.example.data.model.HudCockpitStyle.DIGITAL_MINIMAL -> com.example.data.model.HudCockpitStyle.ARC_GAUGE

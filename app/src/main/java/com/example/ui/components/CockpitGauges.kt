@@ -685,85 +685,33 @@ fun CockpitMediaPlayerCard(
             } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
-                        onClick = onToggleShuffle,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .photonLuminousTouch(pressScale = 0.90f)
-                            .testTag("active_media_shuffle")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Shuffle,
-                            contentDescription = "Shuffle",
-                            tint = if (isShuffle) accent else GlassWhite.copy(alpha = 0.72f),
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    IconButton(
                         onClick = onPrevTrack,
-                        modifier = Modifier
-                            .clip(CircleShape)
+                        modifier = Modifier.size(44.dp).clip(CircleShape)
                             .photonLuminousTouch(pressScale = 0.90f)
                             .testTag("active_media_prev")
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.SkipPrevious,
-                            contentDescription = "Previous track",
-                            tint = GlassWhite,
-                            modifier = Modifier.size(26.dp)
-                        )
+                        Icon(Icons.Outlined.SkipPrevious, contentDescription = "Previous track",
+                            tint = GlassWhite, modifier = Modifier.size(26.dp))
                     }
                     GlowPlayPauseOrb(
                         isPlaying = isPlaying,
                         accent = accent,
                         onClick = onPlayPause,
                         testTag = "active_media_play_pause",
-                        size = 54.dp
+                        size = 48.dp
                     )
                     IconButton(
                         onClick = onNextTrack,
-                        modifier = Modifier
-                            .clip(CircleShape)
+                        modifier = Modifier.size(44.dp).clip(CircleShape)
                             .photonLuminousTouch(pressScale = 0.90f)
                             .testTag("active_media_next")
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.SkipNext,
-                            contentDescription = "Next track",
-                            tint = GlassWhite,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-                    if (showRepeat) IconButton(
-                        onClick = onToggleRepeat,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .photonLuminousTouch(pressScale = 0.90f)
-                            .testTag("active_media_repeat")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Repeat,
-                            contentDescription = "Repeat",
-                            tint = if (isRepeat) accent else GlassWhite.copy(alpha = 0.72f),
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = onToggleFavorite,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .photonLuminousTouch(pressScale = 0.90f)
-                            .testTag("active_media_fav")
-                    ) {
-                        Icon(
-                            imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                            contentDescription = "Favorite",
-                            tint = if (isFavorite) accent else GlassWhite.copy(alpha = 0.72f),
-                            modifier = Modifier.size(20.dp)
-                        )
+                        Icon(Icons.Outlined.SkipNext, contentDescription = "Next track",
+                            tint = GlassWhite, modifier = Modifier.size(26.dp))
                     }
                 }
             }
