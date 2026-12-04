@@ -375,22 +375,11 @@ private fun LandscapeCockpitSurface(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         if (settings.dashboardRatio != DashboardSplitRatio.FULL_MUSIC) {
-                            ActiveSpeedometerCard(
-                                speedValue = resolved.speedDisplay,
-                                maxSpeed = resolved.maxSpeed,
-                                unitLabel = resolved.unitLabel,
-                                speedLimitValue = resolved.speedLimitDisplay,
-                                headingCardinal = resolved.headingCardinal,
-                                isLiveGps = telemetry.isLiveGpsActive,
-                                onClick = { onSelectModule(AuvionyxModule.HUD) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(0.45f)
-                                    .sharedBounds(
-                                        sharedContentState = rememberSharedContentState(key = "cockpit_speedometer"),
-                                        animatedVisibilityScope = this@AnimatedContent,
-                                        boundsTransform = { _, _ -> LumaMotion.LaminarBoundsSpec }
-                                    )
+                            LandscapeTelemetryPager(
+                                telemetry = telemetry,
+                                currentLocation = mapsPulse.currentLatLon,
+                                onOpenHud = { onSelectModule(AuvionyxModule.HUD) },
+                                modifier = Modifier.fillMaxWidth().weight(0.45f)
                             )
                         }
 
