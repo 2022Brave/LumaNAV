@@ -42,7 +42,13 @@ class LumaNavWidgetProvider : AppWidgetProvider() {
         private fun updateWidget(context: Context, manager: AppWidgetManager, id: Int) {
             val views = RemoteViews(context.packageName, R.layout.lumanav_widget)
             val snapshot = runCatching {
-                MediaSessionBridge(context.applicationContext).getExternalMediaSnapshot()
+                MediaSessionBridge(context.applicationContext).let { bridge ->
+                    try {
+                        bridge.getExternalMediaSnapshot()
+                    } finally {
+                        bridge.release()
+                    }
+                }
             }.getOrNull()
 
             views.setTextViewText(
