@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
@@ -550,31 +551,36 @@ fun CockpitMediaPlayerCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (externalArtwork != null) {
-                    Image(
-                        bitmap = externalArtwork.asImageBitmap(),
-                        contentDescription = "Current track album artwork",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(if (compactMode) 58.dp else artworkSize)
-                            .clip(RoundedCornerShape(14.dp))
-                    )
-                } else if (isPlaying) {
-                    Box(
-                        modifier = Modifier.size(if (compactMode) 58.dp else artworkSize)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Brush.radialGradient(listOf(track.adaptiveColor.copy(alpha = 0.48f), Color.Black))),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Outlined.MusicNote, contentDescription = null, tint = track.adaptiveColor, modifier = Modifier.size(28.dp))
+                Crossfade(
+                    targetState = externalArtwork,
+                    animationSpec = tween(350),
+                    label = "cockpitAlbumArtCrossfade"
+                ) { artwork ->
+                    if (artwork != null) {
+                        Image(
+                            bitmap = artwork.asImageBitmap(),
+                            contentDescription = "Current track album artwork",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(if (compactMode) 58.dp else artworkSize)
+                                .clip(RoundedCornerShape(14.dp))
+                        )
+                    } else if (isPlaying) {
+                        Box(
+                            modifier = Modifier.size(if (compactMode) 58.dp else artworkSize)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Brush.radialGradient(listOf(track.adaptiveColor.copy(alpha = 0.48f), Color.Black))),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Outlined.MusicNote, contentDescription = null, tint = track.adaptiveColor, modifier = Modifier.size(28.dp))
+                        }
+                    } else {
+                        AlbumArtworkArt(
+                            artVariant = track.artVariant,
+                            accentColor = track.adaptiveColor,
+                            cornerRadius = 14.dp,
+                            modifier = Modifier.size(if (compactMode) 58.dp else artworkSize)
+                        )
                     }
-                } else {
-                    AlbumArtworkArt(
-                        artVariant = track.artVariant,
-                        accentColor = track.adaptiveColor,
-                        cornerRadius = 14.dp,
-                        modifier = Modifier.size(if (compactMode) 58.dp else artworkSize)
-                    )
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {

@@ -9,6 +9,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -389,57 +391,128 @@ private fun ArcGaugeHudLayout(
                 Brush.radialGradient(colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.94f)))
             )
         )
-        Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(20.dp)
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp)
         ) {
-            Box(Modifier.weight(0.38f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                HudSpeedometerGauge(speed, maxSpeed, unitLabel, accent)
-            }
-            Column(
-                modifier = Modifier.weight(0.62f).fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
+            if (maxHeight > maxWidth) {
                 Column(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        ArcGaugeMetric("TOP SPEED", "--", unitLabel, accent, Modifier.weight(1f).fillMaxHeight())
-                        ArcGaugeMetric("AVG SPEED", "--", unitLabel, accent, Modifier.weight(1f).fillMaxHeight())
-                    }
-                    Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        ArcGaugeMetric("TRIP DIST", "--", "km", accent, Modifier.weight(1f).fillMaxHeight())
-                        ArcGaugeMetric("HEADING", "${telemetry.headingCardinal} ${headingDegrees}°", "", accent, Modifier.weight(1f).fillMaxHeight())
-                    }
-                }
-                Surface(
-                    modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-                    color = accent.copy(alpha = 0.13f),
-                    shape = RoundedCornerShape(18.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    val gaugeSize = minOf(maxWidth * 0.58f, maxHeight * 0.34f)
+                    Box(
+                        modifier = Modifier.size(gaugeSize).aspectRatio(1f),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Outlined.Navigation, contentDescription = "Next turn", tint = accent, modifier = Modifier.size(34.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (routePoints.size >= 2) telemetry.nextTurnDistanceLabel else "READY",
-                                color = accent,
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                            Text(
-                                text = if (routePoints.size >= 2) telemetry.nextTurnInstruction else "NO ACTIVE ROUTE",
-                                color = GlassWhite,
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        HudSpeedometerGauge(speed, maxSpeed, unitLabel, accent)
                     }
+                    ArcGaugeTelemetryPanel(
+                        telemetry = telemetry,
+                        headingDegrees = headingDegrees,
+                        routePoints = routePoints,
+                        accent = accent,
+                        modifier = Modifier.fillMaxWidth().weight(1f)
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
+                    Box(Modifier.weight(0.38f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                        HudSpeedometerGauge(speed, maxSpeed, unitLabel, accent)
+                    }
+                    ArcGaugeTelemetryPanel(
+                        telemetry = telemetry,
+                        headingDegrees = headingDegrees,
+                        routePoints = routePoints,
+                        accent = accent,
+                        modifier = Modifier.weight(0.62f).fillMaxHeight()
+                    )
+                }
+            }
+        }
+    }
+}
+@Composable
+private fun ArcGaugeTelemetryPanel(
+    telemetry: VehicleTelemetry,
+    headingDegrees: Int,
+    routePoints: List<Pair<Double, Double>>,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    val distanceValue = telemetry.remainingDistanceKm.takeIf { it > 0f }?.let {
+        String.format(java.util.Locale.getDefault(), "%.1f", it)
+    } ?: "--"
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                ArcGaugeMetric("TOP SPEED", "--", "km/h", accent, Modifier.weight(1f).fillMaxHeight())
+                ArcGaugeMetric("AVG SPEED", "--", "km/h", accent, Modifier.weight(1f).fillMaxHeight())
+            }
+            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                ArcGaugeMetric("TRIP DIST", distanceValue, "km", accent, Modifier.weight(1f).fillMaxHeight())
+                ArcGaugeMetric("HEADING", "${telemetry.headingCardinal} ${headingDegrees}°", "", accent, Modifier.weight(1f).fillMaxHeight())
+            }
+        }
+        val turnMeters = telemetry.nextTurnDistanceLabel
+            .replace(",", "")
+            .filter { it.isDigit() || it == '.' }
+            .toFloatOrNull()
+            ?.let { if (telemetry.nextTurnDistanceLabel.contains("km", ignoreCase = true)) it * 1000f else it }
+        val pulseEnabled = routePoints.size >= 2 && turnMeters != null && turnMeters < 200f
+        val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "hudTurnPulse")
+            .animateFloat(
+                initialValue = 1f,
+                targetValue = 1.10f,
+                animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                    animation = androidx.compose.animation.core.tween(750),
+                    repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+                ),
+                label = "hudTurnArrowScale"
+            ).value
+        Surface(
+            modifier = Modifier.fillMaxWidth().wrapContentHeight(),
+            color = accent.copy(alpha = 0.13f),
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    Icons.Outlined.Navigation,
+                    contentDescription = "Next turn",
+                    tint = accent,
+                    modifier = Modifier.size(32.dp).graphicsLayer {
+                        val scale = if (pulseEnabled) pulse else 1f
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (routePoints.size >= 2) telemetry.nextTurnDistanceLabel else "READY",
+                        color = accent,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Text(
+                        text = if (routePoints.size >= 2) telemetry.nextTurnInstruction else "NO ACTIVE ROUTE",
+                        color = GlassWhite,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -595,6 +668,11 @@ private fun HudSpeedometerGauge(
 ) {
     val boxSize = if (compact) 114.dp else 188.dp
     val fontSize = if (compact) 34.sp else 56.sp
+    val speedGlow by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = 0.20f + (speed.toFloat() / maxSpeed.coerceAtLeast(1)).coerceIn(0f, 1f) * 0.48f,
+        animationSpec = androidx.compose.animation.core.tween(420),
+        label = "speedReactiveArcGlow"
+    )
     Box(
         modifier = Modifier
             .testTag("hud_speedometer")
@@ -622,7 +700,7 @@ private fun HudSpeedometerGauge(
                 style = Stroke(width = stroke, cap = StrokeCap.Round)
             )
             drawArc(
-                color = accent.copy(alpha = 0.24f),
+                color = accent.copy(alpha = speedGlow),
                 startAngle = startAngle,
                 sweepAngle = sweepTotal * fraction,
                 useCenter = false,
