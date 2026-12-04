@@ -15,6 +15,7 @@ import com.example.data.maps.RouteMatcher
 import com.example.data.media.MediaSessionBridge
 import com.example.data.media.MediaSessionBridgeStatus
 import com.example.data.model.AodStyle
+import com.example.data.model.AutomotiveThemePreset
 import com.example.data.model.AuvionyxModule
 import com.example.data.model.AuvionyxSampleData
 import com.example.data.model.DashboardSplitRatio
@@ -1153,6 +1154,14 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
 
     fun setOptionalCarLauncher(enabled: Boolean) {
         viewModelScope.launch { prefsRepo.setOptionalCarLauncher(enabled) }
+    }
+
+    fun setAutomotiveThemePreset(preset: AutomotiveThemePreset) {
+        viewModelScope.launch { prefsRepo.setAutomotiveThemePreset(preset) }
+    }
+
+    fun setOverspeedThreshold(kmh: Int) {
+        viewModelScope.launch { prefsRepo.setOverspeedThreshold(kmh) }
     }
 
     // Auvionyx Voice Control

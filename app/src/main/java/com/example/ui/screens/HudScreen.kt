@@ -135,7 +135,10 @@ fun HudScreen(
         delay(4_000L)
         toolbarVisible = false
     }
-    val hudAccent = ElectricCyan.copy(alpha = glowIntensity.coerceIn(0.25f, 1f))
+    val overspeedActive = settings.overspeedThresholdKmh > 0 &&
+        calibratedSpeedKmh > settings.overspeedThresholdKmh
+    val hudAccent = if (overspeedActive) Color(0xFFFF2A4B)
+        else ElectricCyan.copy(alpha = glowIntensity.coerceIn(0.25f, 1f))
     val calibratedSpeedKmh = (telemetry.speedKmh *
         (1f + hudConfig.speedometerMatchPercent.coerceIn(0f, 10f) / 100f)).toInt()
     val speedDisplay = if (settings.useMetricUnits) calibratedSpeedKmh

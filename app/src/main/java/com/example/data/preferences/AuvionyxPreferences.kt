@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.AodStyle
+import com.example.data.model.AutomotiveThemePreset
 import com.example.data.model.DashboardSplitRatio
 import com.example.data.model.HudAccentChoice
 import com.example.data.model.HudConfig
@@ -38,6 +39,8 @@ data class AuvionyxSettingsState(
     val showTrafficOverlay: Boolean = true,
     val showSatelliteGrid: Boolean = false,
     val optionalCarLauncherEnabled: Boolean = false,
+    val automotiveThemePreset: AutomotiveThemePreset = AutomotiveThemePreset.OEM_ELECTRIC_CYAN,
+    val overspeedThresholdKmh: Int = 0,
 )
 
 class AuvionyxPreferencesRepository(private val context: Context) {
@@ -69,6 +72,8 @@ class AuvionyxPreferencesRepository(private val context: Context) {
         val SATELLITE_GRID = booleanPreferencesKey("satellite_grid")
         val CAR_LAUNCHER = booleanPreferencesKey("car_launcher")
         val SAVED_PLACES = stringPreferencesKey("saved_places")
+        val AUTOMOTIVE_THEME = stringPreferencesKey("automotive_theme")
+        val OVERSPEED_THRESHOLD = androidx.datastore.preferences.core.intPreferencesKey("overspeed_threshold_kmh")
     }
 
     val savedPlacesFlow: Flow<List<SavedPlace>> = context.auvionyxDataStore.data.map { prefs ->
@@ -136,6 +141,12 @@ class AuvionyxPreferencesRepository(private val context: Context) {
             showTrafficOverlay = prefs[Keys.TRAFFIC_OVERLAY] ?: true,
             showSatelliteGrid = prefs[Keys.SATELLITE_GRID] ?: false,
             optionalCarLauncherEnabled = prefs[Keys.CAR_LAUNCHER] ?: false,
+            automotiveThemePreset = prefs[Keys.AUTOMOTIVE_THEME]?.let {
+                runCatching { AutomotiveThemePreset.valueOf(it) }.getOrNull()
+            } ?: AutomotiveThemePreset.OEM_ELECTRIC_CYAN,
+            overspeedThresholdKmh = (prefs[Keys.OVERSPEED_THRESHOLD] ?: 0).let {
+                if (it in setOf(0, 80, 100, 120)) it else 0
+            },
         )
     }
 
@@ -197,6 +208,14 @@ class AuvionyxPreferencesRepository(private val context: Context) {
 
     suspend fun setOptionalCarLauncher(enabled: Boolean) {
         context.auvionyxDataStore.edit { it[Keys.CAR_LAUNCHER] = enabled }
+    }
+
+    suspend fun setAutomotiveThemePreset(preset: AutomotiveThemePreset) {
+        context.auvionyxDataStore.edit { it[Keys.AUTOMOTIVE_THEME] = preset.name }
+    }
+
+    suspend fun setOverspeedThreshold(kmh: Int) {
+        context.auvionyxDataStore.edit { it[Keys.OVERSPEED_THRESHOLD] = kmh.coerceIn(0, 120) }
     }
 
     suspend fun savePlace(place: SavedPlace) {

@@ -41,6 +41,7 @@ val AuvionyxShapes = Shapes(
 fun AuvionyxTheme(
     adaptiveAccentColor: Color? = null,
     useAdaptiveAlbumColors: Boolean = false,
+    presetAccentColor: Color = ElectricCyan,
     reducedMotion: Boolean = false,
     content: @Composable () -> Unit
 ) {
@@ -48,7 +49,7 @@ fun AuvionyxTheme(
     val activePrimary = if (useAdaptiveAlbumColors && adaptiveAccentColor != null) {
         adaptiveAccentColor
     } else {
-        ElectricCyan
+        presetAccentColor
     }
 
     val palette = AuvionyxBrandPalette(

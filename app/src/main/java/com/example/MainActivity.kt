@@ -236,6 +236,7 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
     AuvionyxTheme(
         adaptiveAccentColor = mediaState.currentTrack.adaptiveColor,
         useAdaptiveAlbumColors = settings.useAdaptiveAlbumColors,
+        presetAccentColor = settings.automotiveThemePreset.color,
         reducedMotion = settings.reducedMotion
     ) {
         if (showBootSplash) {
@@ -540,6 +541,8 @@ private fun ModuleContentRouter(
                 permissions = permissions,
                 onRefreshPermissions = { viewModel.refreshPermissionsAndGps() },
                 onSetAdaptiveAlbumColors = { viewModel.setAdaptiveAlbumColors(it) },
+                onSetAutomotiveThemePreset = { viewModel.setAutomotiveThemePreset(it) },
+                onSetOverspeedThreshold = { viewModel.setOverspeedThreshold(it) },
                 onSetDaylightHighContrast = { viewModel.setDaylightHighContrast(it) },
                 onSetReducedMotion = { viewModel.setReducedMotion(it) },
                 onSetDashboardRatio = { viewModel.setDashboardRatio(it) },

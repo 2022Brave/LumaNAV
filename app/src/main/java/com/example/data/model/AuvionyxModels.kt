@@ -23,6 +23,14 @@ enum class DashboardSplitRatio(val label: String, val mapWeight: Float, val medi
     FULL_MUSIC("Full Music", 0.0f, 1.0f)
 }
 
+enum class AutomotiveThemePreset(val label: String, val color: Color) {
+    OEM_ELECTRIC_CYAN("OEM Electric Cyan", Color(0xFF00D9F5)),
+    MOTORSPORT_RED("Motorsport Red", Color(0xFFFF2A4B)),
+    GT_AMBER("GT Amber", Color(0xFFFFB300)),
+    EMERALD_STEALTH("Emerald Stealth", Color(0xFF00E676)),
+    MONOCHROME_ICE("Monochrome Ice", Color(0xFFE2F1FF))
+}
+
 enum class HudLayoutMode(val label: String) {
     MINIMAL("Minimal HUD"),
     NAVIGATION("Navigation HUD"),

@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.core.UpdateManager
 import com.example.data.model.DashboardSplitRatio
+import com.example.data.model.AutomotiveThemePreset
 import com.example.data.model.HudConfig
 import com.example.data.model.HudLayoutMode
 import com.example.data.model.HudCockpitStyle
@@ -73,6 +74,8 @@ fun SettingsScreen(
     permissions: PermissionsSnapshot,
     onRefreshPermissions: () -> Unit,
     onSetAdaptiveAlbumColors: (Boolean) -> Unit,
+    onSetAutomotiveThemePreset: (AutomotiveThemePreset) -> Unit,
+    onSetOverspeedThreshold: (Int) -> Unit,
     onSetDaylightHighContrast: (Boolean) -> Unit,
     onSetReducedMotion: (Boolean) -> Unit,
     onSetDashboardRatio: (DashboardSplitRatio) -> Unit,
@@ -152,6 +155,36 @@ fun SettingsScreen(
                     testTag = "settings_adaptive_album_toggle",
                     onCheckedChange = onSetAdaptiveAlbumColors
                 )
+                Spacer(Modifier.height(10.dp))
+                Text("Automotive Theme", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AutomotiveThemePreset.entries.forEach { preset ->
+                        LiquidGlassLens(
+                            selected = settings.automotiveThemePreset == preset,
+                            onClick = { onSetAutomotiveThemePreset(preset) },
+                            cornerRadius = 12.dp,
+                            modifier = Modifier.height(44.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Surface(
+                                    modifier = Modifier.size(10.dp),
+                                    color = preset.color,
+                                    shape = RoundedCornerShape(50)
+                                ) {}
+                                Text(preset.label, style = MaterialTheme.typography.labelSmall,
+                                    color = if (settings.automotiveThemePreset == preset) GlassWhite else TextSecondary,
+                                    maxLines = 1, softWrap = false)
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
                 SettingsToggleRow(
                     title = "Reduced Motion",
@@ -253,6 +286,31 @@ fun SettingsScreen(
                     steps = 9,
                     modifier = Modifier.fillMaxWidth().testTag("settings_speedometer_calibration")
                 )
+                Text("Overspeed Alert", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
+                Text(
+                    if (settings.overspeedThresholdKmh == 0) "Silent visual alert disabled"
+                    else "Pulse the speed ring above undefined km/h",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(0, 80, 100, 120).forEach { threshold ->
+                        LiquidGlassLens(
+                            selected = settings.overspeedThresholdKmh == threshold,
+                            onClick = { onSetOverspeedThreshold(threshold) },
+                            cornerRadius = 12.dp,
+                            modifier = Modifier.weight(1f).height(42.dp)
+                        ) {
+                            Text(if (threshold == 0) "OFF" else "$threshold",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (settings.overspeedThresholdKmh == threshold) GlassWhite else TextSecondary)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
                 SettingsToggleRow(
                     title = "Lay flat to start HUD",
                     subtitle = "Use the device motion sensor to open HUD when the phone is placed screen-up and flat. Disabled by default.",
