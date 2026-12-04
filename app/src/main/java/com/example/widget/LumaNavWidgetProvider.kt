@@ -1,0 +1,91 @@
+package com.example.widget
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.widget.RemoteViews
+import com.example.MainActivity
+import com.example.R
+import com.example.data.media.MediaSessionBridge
+
+/**
+ * Compact 4x2 launcher widget. Transport actions are routed through MainActivity so they use
+ * the same ViewModel/media-session path as the in-app controls.
+ */
+class LumaNavWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        ids.forEach { updateWidget(context, manager, it) }
+    }
+
+    companion object {
+        const val EXTRA_MODULE = "com.lumanav.widget.MODULE"
+        const val EXTRA_MEDIA_ACTION = "com.lumanav.widget.MEDIA_ACTION"
+        const val ACTION_PLAY_PAUSE = "play_pause"
+        const val ACTION_PREVIOUS = "previous"
+        const val ACTION_NEXT = "next"
+
+        fun requestRefresh(context: Context) {
+            val intent = Intent(context, LumaNavWidgetProvider::class.java).apply {
+                action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                putExtra(
+                    AppWidgetManager.EXTRA_APPWIDGET_IDS,
+                    AppWidgetManager.getInstance(context)
+                        .getAppWidgetIds(ComponentName(context, LumaNavWidgetProvider::class.java))
+                )
+            }
+            context.sendBroadcast(intent)
+        }
+
+        private fun updateWidget(context: Context, manager: AppWidgetManager, id: Int) {
+            val views = RemoteViews(context.packageName, R.layout.lumanav_widget)
+            val snapshot = runCatching {
+                MediaSessionBridge(context.applicationContext).getExternalMediaSnapshot()
+            }.getOrNull()
+
+            views.setTextViewText(
+                R.id.widget_track_title,
+                snapshot?.title?.takeIf { it.isNotBlank() } ?: "Nothing playing"
+            )
+            views.setTextViewText(
+                R.id.widget_track_artist,
+                snapshot?.artist?.takeIf { it.isNotBlank() } ?: "Tap to open LumaNAV Music"
+            )
+            views.setTextViewText(
+                R.id.widget_play_pause,
+                if (snapshot?.isPlaying == true) "Ⅱ" else "▶"
+            )
+
+            bindModule(context, views, R.id.widget_drive, "drive", 101)
+            bindModule(context, views, R.id.widget_maps, "maps", 102)
+            bindModule(context, views, R.id.widget_hud, "hud", 103)
+            bindMedia(context, views, R.id.widget_previous, ACTION_PREVIOUS, 104)
+            bindMedia(context, views, R.id.widget_play_pause, ACTION_PLAY_PAUSE, 105)
+            bindMedia(context, views, R.id.widget_next, ACTION_NEXT, 106)
+            bindModule(context, views, R.id.widget_track_title, "music", 107)
+            manager.updateAppWidget(id, views)
+        }
+
+        private fun bindModule(context: Context, views: RemoteViews, viewId: Int, route: String, requestCode: Int) {
+            val intent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra(EXTRA_MODULE, route)
+            }
+            views.setOnClickPendingIntent(viewId, PendingIntent.getActivity(
+                context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            ))
+        }
+
+        private fun bindMedia(context: Context, views: RemoteViews, viewId: Int, action: String, requestCode: Int) {
+            val intent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra(EXTRA_MEDIA_ACTION, action)
+            }
+            views.setOnClickPendingIntent(viewId, PendingIntent.getActivity(
+                context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            ))
+        }
+    }
+}

@@ -107,6 +107,7 @@ import com.example.ui.theme.LocalAuvionyxMotion
 import com.example.ui.theme.ObsidianBlack
 import com.example.ui.theme.TextSecondary
 import com.example.viewmodel.AuvionyxViewModel
+import com.example.widget.LumaNavWidgetProvider
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -143,6 +144,7 @@ class MainActivity : ComponentActivity() {
             val viewModel: AuvionyxViewModel = viewModel()
             appViewModel = viewModel
             LaunchedEffect(Unit) {
+                handleWidgetIntent(intent, viewModel)
                 viewModel.handleExternalMapsIntent(intent)
             }
             AuvionyxRootApp(viewModel = viewModel)
@@ -152,7 +154,25 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        appViewModel?.handleExternalMapsIntent(intent)
+        appViewModel?.let { viewModel ->
+            handleWidgetIntent(intent, viewModel)
+            viewModel.handleExternalMapsIntent(intent)
+        }
+    }
+
+    private fun handleWidgetIntent(intent: Intent?, viewModel: AuvionyxViewModel) {
+        if (intent == null) return
+        intent.getStringExtra(LumaNavWidgetProvider.EXTRA_MODULE)?.let { route ->
+            AuvionyxModule.entries.firstOrNull { it.route == route }?.let(viewModel::navigateTo)
+            intent.removeExtra(LumaNavWidgetProvider.EXTRA_MODULE)
+        }
+        when (intent.getStringExtra(LumaNavWidgetProvider.EXTRA_MEDIA_ACTION)) {
+            LumaNavWidgetProvider.ACTION_PLAY_PAUSE -> viewModel.togglePlayPause()
+            LumaNavWidgetProvider.ACTION_PREVIOUS -> viewModel.previousTrack()
+            LumaNavWidgetProvider.ACTION_NEXT -> viewModel.nextTrack()
+        }
+        intent.removeExtra(LumaNavWidgetProvider.EXTRA_MEDIA_ACTION)
+        LumaNavWidgetProvider.requestRefresh(this)
     }
 }
 
