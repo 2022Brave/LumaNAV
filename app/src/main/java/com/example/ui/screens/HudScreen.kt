@@ -47,6 +47,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableFloatStateOf
@@ -150,7 +153,14 @@ fun HudScreen(
         (1f + hudConfig.speedometerMatchPercent.coerceIn(0f, 10f) / 100f)).toInt()
     val overspeedActive = settings.overspeedThresholdKmh > 0 &&
         calibratedSpeedKmh > settings.overspeedThresholdKmh
-    val hudAccent = if (overspeedActive) Color(0xFFFF2A4B)
+    val overspeedTransition = rememberInfiniteTransition(label = "hudOverspeedPulse")
+    val overspeedPulse by overspeedTransition.animateFloat(
+        initialValue = 0.38f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(620), RepeatMode.Reverse),
+        label = "hudOverspeedPulseAlpha"
+    )
+    val hudAccent = if (overspeedActive) Color(0xFFFF2A4B).copy(alpha = overspeedPulse)
         else ElectricCyan.copy(alpha = glowIntensity.coerceIn(0.25f, 1f))
     val speedDisplay = if (settings.useMetricUnits) calibratedSpeedKmh
         else (calibratedSpeedKmh * 0.621371f).toInt()
