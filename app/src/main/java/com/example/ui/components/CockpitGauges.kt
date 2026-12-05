@@ -122,9 +122,10 @@ fun ActiveSpeedometerCard(
     headingCardinal: String,
     isLiveGps: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    accentOverride: Color? = null
 ) {
-    val accent = LocalAuvionyxPalette.current.accentPrimary
+    val accent = accentOverride ?: LocalAuvionyxPalette.current.accentPrimary
 
     LiquidGlassCockpitCard(
         modifier = modifier
@@ -185,7 +186,7 @@ fun ActiveSpeedometerCard(
                             val sinA = sin(rad).toFloat()
                             val isLit = i <= activeTickCutoff && speedValue > 0
                             drawLine(
-                                color = if (isLit) ElectricCyan.copy(alpha = 0.85f) else GlassWhite.copy(alpha = 0.22f),
+                                color = if (isLit) accent.copy(alpha = 0.85f) else GlassWhite.copy(alpha = 0.22f),
                                 start = Offset(cx + cosA * innerTickR, cy + sinA * innerTickR),
                                 end = Offset(cx + cosA * outerR, cy + sinA * outerR),
                                 strokeWidth = if (i % 4 == 0) 1.8.dp.toPx() else 1.1.dp.toPx(),
