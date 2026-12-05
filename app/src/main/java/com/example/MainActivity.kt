@@ -491,18 +491,12 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                                     }
                                 )
                             }
-                            AnimatedVisibility(
+                            MusicAwareBottomDock(
                                 visible = !isHudMode && (activeModule != AuvionyxModule.MUSIC || isMusicChromeVisible),
-                                enter = fadeIn(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) +
-                                    slideInVertically(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) { it / 2 },
-                                exit = fadeOut(tween(LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing)) +
-                                    slideOutVertically(tween(LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing)) { it / 2 }
-                            ) {
-                                SmartphoneBottomNavBar(
-                                    activeModule = activeModule,
-                                    onSelectModule = { viewModel.navigateTo(it) }
-                                )
-                            }
+                                activeModule = activeModule,
+                                onSelectModule = { viewModel.navigateTo(it) },
+                                modifier = Modifier.align(Alignment.BottomCenter)
+                            )
                         }
                     }
                 }
@@ -644,6 +638,26 @@ private fun ModuleContentRouter(
 
             AuvionyxModule.AOD -> Unit
         }
+    }
+}
+
+
+@Composable
+private fun MusicAwareBottomDock(
+    visible: Boolean,
+    activeModule: AuvionyxModule,
+    onSelectModule: (AuvionyxModule) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = fadeIn(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) +
+            slideInVertically(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) { it / 2 },
+        exit = fadeOut(tween(LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing)) +
+            slideOutVertically(tween(LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing)) { it / 2 }
+    ) {
+        SmartphoneBottomNavBar(activeModule = activeModule, onSelectModule = onSelectModule)
     }
 }
 
