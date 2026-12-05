@@ -1,9 +1,9 @@
 {
-  "versionCode": 179644418,
-  "versionName": "1.0.179644418",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-47477704168/LumaNAV-dev-1.0.179644418.apk",
-  "notes": "# What's New in This Update\n\n- Fix Music palette import and landscape Drive padding\n\n- Restore landscape Music safe inset and palette animation import\n\n- Add landscape cockpit cutout and bezel safe padding\n\n- Apply Obsidian artwork glass and transport styling to Drive media cards\n\n- Raise portrait route fullscreen control above attribution\n\n- Polish theme and overspeed setting subtitles\n\n- Add AndroidX Palette for album artwork extraction\n\n- Redesign Music screen with Obsidian album palette\n\n- Prevent stale cached development OTA manifests\n\n- Fix development OTA publishing branch",
-  "commit": "b0594790a2631506a2b75f9c4e74c018a5d1ce59",
+  "versionCode": 179644669,
+  "versionName": "1.0.179644669",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-47481333587/LumaNAV-dev-1.0.179644669.apk",
+  "notes": "# What's New in This Update\n\n- Restore Music palette helpers and HUD animation import\n\n- Refine immersive Music HUD and Drive media island\n\n- Fix Music palette import and landscape Drive padding\n\n- Restore landscape Music safe inset and palette animation import\n\n- Add landscape cockpit cutout and bezel safe padding\n\n- Apply Obsidian artwork glass and transport styling to Drive media cards\n\n- Raise portrait route fullscreen control above attribution\n\n- Polish theme and overspeed setting subtitles\n\n- Add AndroidX Palette for album artwork extraction\n\n- Redesign Music screen with Obsidian album palette",
+  "commit": "f50260f08abe61d9e0974599339058da344d2307",
   "channel": "development",
-  "buildNumber": "509"
+  "buildNumber": "511"
 }
