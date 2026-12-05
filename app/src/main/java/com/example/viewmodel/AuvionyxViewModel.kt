@@ -36,6 +36,8 @@ import com.example.data.preferences.AuvionyxPreferencesRepository
 import com.example.data.preferences.AuvionyxSettingsState
 import com.example.data.sensor.GpsReadingPolicy
 import com.example.data.sensor.TelemetryProvider
+import com.example.data.trip.TripLogger
+import com.example.data.trip.TripRecord
 import com.example.data.voice.AuvionyxVoiceEngine
 import com.example.data.voice.NativeVoiceBridgeStatus
 import com.example.data.voice.ParsedVoiceCommand
@@ -220,6 +222,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     private val destinationSearchRepo = DestinationSearchRepository(application)
     private val offRouteGuard = OffRouteGuard()
     private val mediaSessionBridge = MediaSessionBridge(application)
+    private val tripLogger = TripLogger(application)
+    private var previousModule = AuvionyxModule.DRIVE
 
     val settings: StateFlow<AuvionyxSettingsState> = prefsRepo.settingsFlow
         .stateIn(
@@ -241,6 +245,9 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
 
     private val _telemetry = MutableStateFlow(VehicleTelemetry())
     val telemetry: StateFlow<VehicleTelemetry> = _telemetry.asStateFlow()
+
+    private val _tripHistory = MutableStateFlow(tripLogger.snapshot().history)
+    val tripHistory: StateFlow<List<TripRecord>> = _tripHistory.asStateFlow()
 
     private val _mapsPulse = MutableStateFlow(MapsAndPulseState())
     val mapsPulse: StateFlow<MapsAndPulseState> = _mapsPulse.asStateFlow()
@@ -330,7 +337,24 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun navigateTo(module: AuvionyxModule) {
+        val current = _activeModule.value
+        if (current != module) previousModule = current
         _activeModule.value = module
+    }
+
+    fun navigateToPreviousModule() {
+        val target = previousModule.takeIf { it != AuvionyxModule.HUD && it != AuvionyxModule.AOD }
+            ?: AuvionyxModule.DRIVE
+        previousModule = AuvionyxModule.DRIVE
+        _activeModule.value = target
+    }
+
+    fun deleteTrip(id: String) {
+        _tripHistory.value = tripLogger.deleteTrip(id)
+    }
+
+    fun clearTripHistory() {
+        _tripHistory.value = tripLogger.clearHistory()
     }
 
     private fun observeLiveGoogleMapsNotifications() {
@@ -568,6 +592,23 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                 isLiveGpsActive = isFreshLiveFix,
                                 isLocationFallback = !isFreshLiveFix,
                                 currentLocationLabel = if (isFreshLiveFix) current.currentLocationLabel else "GPS pending"
+                            )
+                        }
+                        val tripSnapshot = tripLogger.onLocation(
+                            speedKmh = if (isFreshLiveFix) reading.speedKmh else 0,
+                            latitude = reading.latitude,
+                            longitude = reading.longitude,
+                            isFreshLiveFix = isFreshLiveFix
+                        )
+                        _tripHistory.value = tripSnapshot.history
+                        _telemetry.update { current ->
+                            current.copy(
+                                altitudeMeters = reading.altitudeMeters?.toFloat(),
+                                tripDistanceKm = tripSnapshot.distanceKm,
+                                tripDurationSeconds = tripSnapshot.durationSeconds,
+                                tripAverageSpeedKmh = tripSnapshot.averageSpeedKmh,
+                                tripTopSpeedKmh = tripSnapshot.topSpeedKmh,
+                                isTripActive = tripSnapshot.isActive
                             )
                         }
                         _mapsPulse.update { state ->
@@ -1830,6 +1871,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     }
 
     override fun onCleared() {
+        tripLogger.finalizeActiveTrip()
+        _tripHistory.value = tripLogger.snapshot().history
         super.onCleared()
         voiceEngine.release()
         mediaSessionBridge.release()
