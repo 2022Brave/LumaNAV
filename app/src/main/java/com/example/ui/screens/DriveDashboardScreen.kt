@@ -352,7 +352,7 @@ private fun LandscapeCockpitSurface(
                 nextTurnRoad = resolved.nextTurnRoad,
                 onClick = { onSelectModule(AuvionyxModule.MAPS) },
                 modifier = Modifier.align(Alignment.BottomCenter)
-                    .displayCutoutPadding().padding(start = 16.dp, end = 16.dp, bottom = 22.dp)
+                    .displayCutoutPadding().padding(end = 340.dp, bottom = 22.dp)
             )
         } else {
             LandscapeTelemetryPager(
@@ -360,9 +360,9 @@ private fun LandscapeCockpitSurface(
                 currentLocation = mapsPulse.currentLatLon,
                 onOpenHud = { onSelectModule(AuvionyxModule.HUD) },
                 overspeedThresholdKmh = settings.overspeedThresholdKmh,
-                modifier = Modifier.align(Alignment.TopStart)
-                    .displayCutoutPadding().padding(start = 16.dp, top = 14.dp)
-                    .width(310.dp).height(224.dp)
+                modifier = Modifier.align(Alignment.BottomStart)
+                    .displayCutoutPadding().padding(start = 16.dp, bottom = 16.dp)
+                    .width(256.dp).height(156.dp)
             )
         }
 
@@ -371,7 +371,7 @@ private fun LandscapeCockpitSurface(
                 .displayCutoutPadding()
                 .padding(end = 16.dp, bottom = 16.dp)
                 .width(320.dp)
-                .height(if (mediaIslandExpanded) 252.dp else 88.dp)
+                .height(if (mediaIslandExpanded) 252.dp else 68.dp)
                 .animateContentSize(
                     animationSpec = tween(
                         durationMillis = if (LocalAuvionyxMotion.current.reducedMotion) 0 else 420,
@@ -383,34 +383,105 @@ private fun LandscapeCockpitSurface(
             border = BorderStroke(1.dp, track.adaptiveColor.copy(alpha = 0.42f))
         ) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.08f))) {
-                CockpitMediaPlayerCard(
-                    track = track,
-                    source = mediaState.activeSessionSource,
-                    isPlaying = mediaState.isPlaying,
-                    isShuffle = mediaState.isShuffle,
-                    isFavorite = isFavorite,
-                    positionSec = mediaState.positionSec,
-                    compactMode = !mediaIslandExpanded,
-                    externalArtwork = mediaState.externalArtwork,
-                    onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) },
-                    onPlayPause = onPlayPause,
-                    onNextTrack = onNextTrack,
-                    onPrevTrack = onPrevTrack,
-                    onToggleShuffle = onToggleShuffle,
-                    onToggleFavorite = { onToggleFavorite(track.id) },
-                    onSeek = onSeek,
-                    modifier = Modifier.fillMaxSize().padding(top = if (mediaIslandExpanded) 22.dp else 0.dp)
-                )
-                Surface(
-                    onClick = { mediaIslandExpanded = !mediaIslandExpanded },
-                    modifier = Modifier.align(Alignment.TopEnd).padding(7.dp).size(30.dp),
-                    color = Color.Black.copy(alpha = 0.48f),
-                    shape = CircleShape,
-                    border = BorderStroke(1.dp, GlassWhite.copy(alpha = 0.20f))
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(if (mediaIslandExpanded) "⌄" else "⌃", color = GlassWhite,
-                            style = MaterialTheme.typography.titleMedium)
+                if (mediaIslandExpanded) {
+                    CockpitMediaPlayerCard(
+                        track = track,
+                        source = mediaState.activeSessionSource,
+                        isPlaying = mediaState.isPlaying,
+                        isShuffle = mediaState.isShuffle,
+                        isFavorite = isFavorite,
+                        positionSec = mediaState.positionSec,
+                        compactMode = false,
+                        externalArtwork = mediaState.externalArtwork,
+                        onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) },
+                        onPlayPause = onPlayPause,
+                        onNextTrack = onNextTrack,
+                        onPrevTrack = onPrevTrack,
+                        onToggleShuffle = onToggleShuffle,
+                        onToggleFavorite = { onToggleFavorite(track.id) },
+                        onSeek = onSeek,
+                        modifier = Modifier.fillMaxSize().padding(top = 22.dp)
+                    )
+                    Surface(
+                        onClick = { mediaIslandExpanded = false },
+                        modifier = Modifier.align(Alignment.TopEnd).padding(7.dp).size(30.dp),
+                        color = Color.Black.copy(alpha = 0.48f),
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, GlassWhite.copy(alpha = 0.20f))
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text("⌄", color = GlassWhite, style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 9.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (mediaState.externalArtwork != null) {
+                            Image(
+                                bitmap = mediaState.externalArtwork.asImageBitmap(),
+                                contentDescription = "Current track album artwork",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(9.dp))
+                            )
+                        } else {
+                            AlbumArtworkArt(track.artVariant, track.adaptiveColor, 9.dp, Modifier.size(36.dp))
+                        }
+                        Text(
+                            text = track.title,
+                            color = GlassWhite,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.weight(1f).basicMarquee()
+                        )
+                        Surface(
+                            onClick = onPrevTrack,
+                            modifier = Modifier.size(30.dp),
+                            color = Color.White.copy(alpha = 0.08f),
+                            shape = CircleShape
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Outlined.SkipPrevious, "Previous track", tint = GlassWhite, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                        Surface(
+                            onClick = onPlayPause,
+                            modifier = Modifier.size(34.dp),
+                            color = Color.White,
+                            shape = CircleShape
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    if (mediaState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                    if (mediaState.isPlaying) "Pause" else "Play",
+                                    tint = Color(0xFF071016),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Surface(
+                            onClick = onNextTrack,
+                            modifier = Modifier.size(30.dp),
+                            color = Color.White.copy(alpha = 0.08f),
+                            shape = CircleShape
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Outlined.SkipNext, "Next track", tint = GlassWhite, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                        Surface(
+                            onClick = { mediaIslandExpanded = true },
+                            modifier = Modifier.size(26.dp),
+                            color = Color.Black.copy(alpha = 0.35f),
+                            shape = CircleShape
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text("⌃", color = GlassWhite, style = MaterialTheme.typography.titleSmall)
+                            }
+                        }
                     }
                 }
             }
@@ -508,7 +579,7 @@ private fun SmartphonePortraitDriveDashboard(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .padding(horizontal = 10.dp).padding(bottom = 80.dp).height(animatedSheetHeight)
                 .clip(RoundedCornerShape(24.dp))
-                .background(if (expanded) Color.Black.copy(alpha = 0.90f) else Color.Black.copy(alpha = 0.42f))
+                .background(Color.Black.copy(alpha = 0.40f))
                 .border(1.dp, track.adaptiveColor.copy(alpha = if (expanded) 0.55f else 0.34f), RoundedCornerShape(24.dp))
                 .pointerInput(totalHeightPx) {
                     detectVerticalDragGestures(
@@ -526,19 +597,6 @@ private fun SmartphonePortraitDriveDashboard(
                     )
                 }
         ) {
-            if (expanded) {
-                if (mediaState.externalArtwork != null) {
-                    Image(bitmap = mediaState.externalArtwork.asImageBitmap(), contentDescription = null,
-                        contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                } else {
-                    AlbumArtworkArt(track.artVariant, track.adaptiveColor, 0.dp, Modifier.fillMaxSize())
-                }
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.28f),
-                    0.35f to Color.Black.copy(alpha = 0.56f),
-                    1f to Color.Black.copy(alpha = 0.96f)
-                )))
-            }
             Box(Modifier.align(Alignment.TopCenter).padding(top = 9.dp).size(width = 36.dp, height = 4.dp)
                 .clip(CircleShape).background(accent.copy(alpha = 0.82f)))
 
@@ -578,7 +636,8 @@ private fun SmartphonePortraitDriveDashboard(
                     onNextTrack = onNextTrack, onPrevTrack = onPrevTrack, onToggleShuffle = onToggleShuffle,
                     onToggleRepeat = onToggleRepeat, onToggleFavorite = { onToggleFavorite(track.id) }, onSeek = onSeek,
                     artworkSize = if (expanded) 104.dp else 66.dp, showRepeat = true,
-                    modifier = Modifier.fillMaxSize().padding(top = 17.dp)
+                    mediaFirstMode = expanded,
+                    modifier = Modifier.fillMaxSize().then(if (expanded) Modifier else Modifier.padding(top = 17.dp))
                 )
             }
         }

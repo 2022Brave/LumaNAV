@@ -516,9 +516,90 @@ fun CockpitMediaPlayerCard(
     onToggleRepeat: () -> Unit = {},
     artworkSize: Dp = 66.dp,
     showRepeat: Boolean = false,
+    mediaFirstMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val accent = LocalAuvionyxPalette.current.accentPrimary
+
+    if (mediaFirstMode) {
+        Box(modifier = modifier.clip(RoundedCornerShape(24.dp))) {
+            Box(
+                Modifier.fillMaxWidth().fillMaxHeight(0.56f).align(Alignment.TopCenter)
+            ) {
+                if (externalArtwork != null) {
+                    Image(
+                        bitmap = externalArtwork.asImageBitmap(),
+                        contentDescription = "Current track album artwork",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    AlbumArtworkArt(track.artVariant, track.adaptiveColor, 0.dp, Modifier.fillMaxSize())
+                }
+            }
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.02f),
+                        0.42f to Color.Black.copy(alpha = 0.24f),
+                        0.58f to Color.Black.copy(alpha = 0.78f),
+                        1f to Color.Black.copy(alpha = 0.98f)
+                    )
+                )
+            )
+            Column(
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = track.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = GlassWhite,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.fillMaxWidth().basicMarquee()
+                    )
+                    Text(
+                        text = track.artist,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.fillMaxWidth().basicMarquee()
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    CockpitWavyProgressBar(positionSec, track.durationSec, isPlaying, track.adaptiveColor, onSeek)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(formatDuration(positionSec), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                        Text(formatDuration(track.durationSec), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = onPrevTrack,
+                        modifier = Modifier.size(44.dp).clip(CircleShape).testTag("active_media_prev")
+                    ) {
+                        Icon(Icons.Outlined.SkipPrevious, "Previous track", tint = GlassWhite, modifier = Modifier.size(26.dp))
+                    }
+                    ObsidianPlayPauseButton(isPlaying, onPlayPause, "active_media_play_pause", 54.dp)
+                    IconButton(
+                        onClick = onNextTrack,
+                        modifier = Modifier.size(44.dp).clip(CircleShape).testTag("active_media_next")
+                    ) {
+                        Icon(Icons.Outlined.SkipNext, "Next track", tint = GlassWhite, modifier = Modifier.size(26.dp))
+                    }
+                }
+            }
+        }
+        return
+    }
 
     Box(modifier = modifier) {
         if (externalArtwork != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

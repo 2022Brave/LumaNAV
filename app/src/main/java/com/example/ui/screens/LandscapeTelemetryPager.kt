@@ -97,13 +97,13 @@ internal fun LandscapeTelemetryPager(
 private fun TelemetryPanel(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         Modifier.fillMaxSize(),
-        color = Color(0xEE080E16),
+        color = Color.Black.copy(alpha = 0.36f),
         shape = RoundedCornerShape(22.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.20f))
+        border = androidx.compose.foundation.BorderStroke(1.dp, GlassWhite.copy(alpha = 0.22f))
     ) {
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+            Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(title, color = GlassWhite, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
             Text(subtitle, color = TextSecondary, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
@@ -114,7 +114,7 @@ private fun TelemetryPanel(title: String, subtitle: String, content: @Composable
 
 @Composable
 private fun ColumnScope.MetricGrid(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp), content = content)
+    Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp), content = content)
 }
 
 @Composable
@@ -134,7 +134,7 @@ private fun ColumnScope.MetricGridRow(
 private fun MetricGridCell(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
         modifier.fillMaxSize().background(Color.White.copy(alpha = 0.035f), RoundedCornerShape(10.dp))
-            .padding(horizontal = 9.dp, vertical = 5.dp),
+            .padding(horizontal = 7.dp, vertical = 3.dp),
         verticalArrangement = Arrangement.Center
     ) {
         Text(label, color = TextSecondary, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)

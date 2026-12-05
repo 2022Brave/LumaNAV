@@ -238,9 +238,9 @@ fun NativeMapLibreView(
         }
     }
 
-    Box(modifier = modifier) {
+    Box(modifier = modifier.background(Color.Black)) {
         AndroidView(
-            modifier = Modifier.matchParentSize(),
+            modifier = Modifier.matchParentSize().background(Color.Black),
             factory = {
             mapView.apply {
                 setBackgroundColor(Color.Black.toArgb())
