@@ -24,7 +24,8 @@ data class LiveGpsReading(
     val longitude: Double,
     val isLastKnown: Boolean = false,
     val ageMillis: Long = 0L,
-    val hasBearing: Boolean = false
+    val hasBearing: Boolean = false,
+    val altitudeMeters: Double? = null
 )
 
 class TelemetryProvider(private val context: Context) {
@@ -107,7 +108,8 @@ class TelemetryProvider(private val context: Context) {
                     longitude = location.longitude,
                     isLastKnown = isLastKnown,
                     ageMillis = ageMillis,
-                    hasBearing = hasBearing
+                    hasBearing = hasBearing,
+                    altitudeMeters = if (location.hasAltitude()) location.altitude else null
                 )
             )
         }

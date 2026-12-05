@@ -167,7 +167,13 @@ data class VehicleTelemetry(
     val weatherCondition: String = "",
     val isLiveGpsActive: Boolean = false,
     val isLocationFallback: Boolean = false,
-    val isLiveWeather: Boolean = false
+    val isLiveWeather: Boolean = false,
+    val altitudeMeters: Float? = null,
+    val tripDistanceKm: Double = 0.0,
+    val tripDurationSeconds: Long = 0L,
+    val tripAverageSpeedKmh: Double = 0.0,
+    val tripTopSpeedKmh: Int = 0,
+    val isTripActive: Boolean = false
 )
 
 object AuvionyxSampleData {
