@@ -1459,6 +1459,73 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         )
     }
 
+    /**
+     * Search a practical stop around the next section of the active route.
+     * Results are presented without replacing the current destination or route.
+     */
+    fun searchPitStop(query: String) {
+        val state = _mapsPulse.value
+        val current = state.currentLatLon
+        val route = state.routePolylineGeo
+        val searchCenter = if (current != null && route.size > 1) {
+            val closestIndex = route.indices.minByOrNull { index ->
+                DestinationSearchRepository.haversineKm(
+                    current.first, current.second, route[index].first, route[index].second
+                )
+            } ?: 0
+            val remainingSegments = route.lastIndex - closestIndex
+            val aheadIndex = (closestIndex + (remainingSegments / 3).coerceAtLeast(1))
+                .coerceAtMost(route.lastIndex)
+            route[aheadIndex]
+        } else {
+            current
+        }
+
+        voiceJob?.cancel()
+        voiceJob = viewModelScope.launch {
+            _mapsPulse.update {
+                it.copy(
+                    destinationQuery = query,
+                    destinationSearchState = null,
+                    destinationSearchMessage = if (route.size > 1) {
+                        "Searching $query around the route ahead…"
+                    } else {
+                        "Searching nearby $query…"
+                    },
+                    destinationCandidates = emptyList()
+                )
+            }
+            when (val outcome = destinationSearchRepo.searchDestination(
+                query = query,
+                nearLat = searchCenter?.first,
+                nearLon = searchCenter?.second
+            )) {
+                is DestinationSearchOutcome.Matches -> {
+                    _mapsPulse.update {
+                        it.copy(
+                            destinationSearchState = outcome.serviceState,
+                            destinationSearchMessage = if (outcome.candidates.isEmpty()) {
+                                "No $query stops found near this route section."
+                            } else {
+                                "${outcome.candidates.size} $query stops found. Select one to navigate to it."
+                            },
+                            destinationCandidates = outcome.candidates
+                        )
+                    }
+                }
+                is DestinationSearchOutcome.Unavailable -> {
+                    _mapsPulse.update {
+                        it.copy(
+                            destinationSearchState = outcome.serviceState,
+                            destinationSearchMessage = outcome.reason,
+                            destinationCandidates = emptyList()
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     private fun performRealDestinationSearch(
         query: String,
         action: VoiceCommandAction,

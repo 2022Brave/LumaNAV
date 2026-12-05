@@ -131,6 +131,7 @@ fun MapsScreen(
     onRemoveSavedPlace: (String) -> Unit,
     onDestinationQueryChange: (String) -> Unit,
     onSearchDestination: (String) -> Unit,
+    onSearchPitStop: (String) -> Unit,
     onClearDestinationSearch: () -> Unit,
     onSelectMarker: (MapPlaceMarker) -> Unit,
     onSelectRoute: (String) -> Unit,
@@ -247,15 +248,28 @@ fun MapsScreen(
                     }
                 }
                 Surface(
-                    onClick = {
-                        onDestinationQueryChange("fuel station")
-                        onSearchDestination("fuel station")
-                    },
+                    onClick = { onSearchPitStop("fuel station") },
                     color = Color(0xFF0E1522),
                     shape = RoundedCornerShape(50),
                     border = BorderStroke(1.dp, GlassWhite.copy(alpha = 0.12f))
                 ) {
                     Text("FUEL", color = GlassWhite, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp))
+                }
+                Surface(
+                    onClick = { onSearchPitStop("coffee shop") },
+                    color = Color(0xFF0E1522),
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, GlassWhite.copy(alpha = 0.12f))
+                ) {
+                    Text("COFFEE", color = GlassWhite, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp))
+                }
+                Surface(
+                    onClick = { onSearchPitStop("parking") },
+                    color = Color(0xFF0E1522),
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, GlassWhite.copy(alpha = 0.12f))
+                ) {
+                    Text("PARKING", color = GlassWhite, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp))
                 }
                 Surface(
                     onClick = {

@@ -572,6 +572,7 @@ private fun ModuleContentRouter(
                 onRemoveSavedPlace = { viewModel.removeSavedDestination(it) },
                 onDestinationQueryChange = { viewModel.updateMapsDestinationQuery(it) },
                 onSearchDestination = { viewModel.searchDestinationFromMaps(it) },
+                onSearchPitStop = { viewModel.searchPitStop(it) },
                 onClearDestinationSearch = { viewModel.clearDestinationSearch() },
                 onSelectMarker = { viewModel.selectMarker(it) },
                 onSelectRoute = { viewModel.selectRoute(it) },
