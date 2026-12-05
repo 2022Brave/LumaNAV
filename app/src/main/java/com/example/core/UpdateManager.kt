@@ -89,9 +89,11 @@ object UpdateManager {
     }
 
     private fun fetchLatestDevelopmentUpdate(): JSONObject {
-        val response = requestGitHubJson(
-            "https://raw.githubusercontent.com/2022Brave/LumaNAV/feature/drive-smart-modules/latest-dev.json"
-        )
+        // Raw GitHub files are CDN-cached. A unique query prevents an old manifest
+        // from making the app report that it is already up to date.
+        val manifestUrl =
+            "https://raw.githubusercontent.com/2022Brave/LumaNAV/feature/drive-smart-modules/latest-dev.json?t=${System.currentTimeMillis()}"
+        val response = requestGitHubJson(manifestUrl)
         if (response.first == HttpURLConnection.HTTP_OK) {
             val manifest = JSONObject(response.second)
             val versionName = manifest.optString("versionName").ifBlank {
@@ -182,6 +184,8 @@ object UpdateManager {
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
             setRequestProperty("User-Agent", "LumaNAV-Android")
+            setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
+            setRequestProperty("Pragma", "no-cache")
         }
         return try {
             val code = connection.responseCode
