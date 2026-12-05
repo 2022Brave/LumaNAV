@@ -380,6 +380,7 @@ private fun LandscapeCockpitSurface(
                                 telemetry = telemetry,
                                 currentLocation = mapsPulse.currentLatLon,
                                 onOpenHud = { onSelectModule(AuvionyxModule.HUD) },
+                                overspeedThresholdKmh = settings.overspeedThresholdKmh,
                                 modifier = Modifier.fillMaxWidth().weight(0.45f)
                             )
                         }
