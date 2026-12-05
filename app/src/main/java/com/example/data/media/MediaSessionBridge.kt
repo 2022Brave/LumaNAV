@@ -3,6 +3,7 @@ package com.example.data.media
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
 import android.media.MediaMetadata
@@ -11,6 +12,8 @@ import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.SystemClock
+import android.view.KeyEvent
+import java.util.concurrent.ConcurrentHashMap
 import com.example.core.AuvionyxNotificationListener
 import com.example.data.model.MediaAppSource
 import com.example.data.model.MediaTrack
@@ -47,12 +50,15 @@ data class ExternalMediaSnapshot(
  */
 class MediaSessionBridge(private val context: Context) {
 
+    private val appLabelCache = ConcurrentHashMap<String, String>()
     private var localSession: MediaSession? = null
+    @Volatile private var selectedExternalController: MediaController? = null
 
     init {
         runCatching {
-            localSession = MediaSession(context, "AuvionyxMediaSession").apply {
-                isActive = true
+            localSession = MediaSession(context, "LumaNAVMediaSession").apply {
+                // Do not compete with external players for system media-key routing.
+                isActive = false
             }
         }
     }
@@ -68,18 +74,50 @@ class MediaSessionBridge(private val context: Context) {
     }
 
     fun getActiveExternalController(): MediaController? {
-        if (!hasNotificationListenerAccess()) return null
+        if (!hasNotificationListenerAccess()) {
+            selectedExternalController = null
+            return null
+        }
         return runCatching {
             val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
             val controllers = manager?.getActiveSessions(
                 ComponentName(context, AuvionyxNotificationListener::class.java)
             )?.filter { it.packageName != context.packageName }.orEmpty()
 
-            // Prefer currently playing controller, else most recent external session
-            controllers.firstOrNull {
-                it.playbackState?.state == PlaybackState.STATE_PLAYING
+            // Keep the same controller for artwork, progress and transport. Prefer an
+            // actively playing session, then a session that actually publishes metadata.
+            val selected = controllers.firstOrNull {
+                it.playbackState?.state == PlaybackState.STATE_PLAYING ||
+                    it.playbackState?.state == PlaybackState.STATE_BUFFERING
+            } ?: controllers.firstOrNull {
+                !it.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank()
             } ?: controllers.firstOrNull()
+            selectedExternalController = selected
+            if (selected != null) {
+                // An always-active local session can steal global media keys from the
+                // external player even while its metadata is displayed in LumaNAV.
+                localSession?.isActive = false
+            }
+            selected
         }.getOrNull()
+    }
+
+    private fun dispatchSystemMediaKey(keyCode: Int): Boolean {
+        return runCatching {
+            val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                ?: return false
+            audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+            audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun dispatchTransport(keyCode: Int): Boolean {
+        // Refresh the active-session list before sending. AudioManager routes media
+        // keys through Android's current media-session owner, like headset controls.
+        val controller = getActiveExternalController() ?: return false
+        if (controller.packageName == context.packageName) return false
+        return dispatchSystemMediaKey(keyCode)
     }
 
     fun getExternalMediaSnapshot(): ExternalMediaSnapshot? {
@@ -110,10 +148,15 @@ class MediaSessionBridge(private val context: Context) {
         val artwork = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
             ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
             ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
-        val appLabel = runCatching {
-            val appInfo = context.packageManager.getApplicationInfo(controller.packageName, 0)
-            context.packageManager.getApplicationLabel(appInfo).toString()
-        }.getOrDefault(controller.packageName)
+        val appLabel = appLabelCache.getOrPut(controller.packageName) {
+            runCatching {
+                val appInfo = context.packageManager.getApplicationInfo(controller.packageName, 0)
+                context.packageManager.getApplicationLabel(appInfo).toString()
+            }.getOrElse {
+                controller.packageName.substringAfterLast('.')
+                    .replaceFirstChar { character -> character.uppercase() }
+            }
+        }
         val artworkAccentArgb = artwork?.let(::sampleArtworkAccent) ?: DEFAULT_ACCENT_ARGB
 
         val source = when {
@@ -175,6 +218,7 @@ class MediaSessionBridge(private val context: Context) {
                 .putString(MediaMetadata.METADATA_KEY_ALBUM, track.album)
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, track.durationSec * 1000L)
                 .build()
+            session.isActive = true
             session.setMetadata(metadata)
 
             val stateCode = if (isPlaying) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
@@ -192,33 +236,28 @@ class MediaSessionBridge(private val context: Context) {
     }
 
     fun dispatchTransportPlayPause(currentlyPlaying: Boolean): Boolean {
-        val external = getActiveExternalController() ?: return false
-        return runCatching {
-            if (currentlyPlaying) external.transportControls.pause() else external.transportControls.play()
-            true
-        }.getOrDefault(false)
+        val controller = selectedExternalController ?: getActiveExternalController() ?: return false
+        val isActuallyPlaying = controller.playbackState?.state in setOf(
+            PlaybackState.STATE_PLAYING,
+            PlaybackState.STATE_BUFFERING
+        )
+        val shouldPause = isActuallyPlaying || currentlyPlaying
+        val keyCode = if (shouldPause) KeyEvent.KEYCODE_MEDIA_PAUSE else KeyEvent.KEYCODE_MEDIA_PLAY
+        return dispatchTransport(keyCode)
     }
 
-    fun dispatchTransportNext(): Boolean {
-        val external = getActiveExternalController() ?: return false
-        return runCatching {
-            external.transportControls.skipToNext()
-            true
-        }.getOrDefault(false)
-    }
+    fun dispatchTransportNext(): Boolean =
+        dispatchTransport(KeyEvent.KEYCODE_MEDIA_NEXT)
 
-    fun dispatchTransportPrevious(): Boolean {
-        val external = getActiveExternalController() ?: return false
-        return runCatching {
-            external.transportControls.skipToPrevious()
-            true
-        }.getOrDefault(false)
-    }
+    fun dispatchTransportPrevious(): Boolean =
+        dispatchTransport(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
 
     fun dispatchSeek(positionMs: Long): Boolean {
-        val external = getActiveExternalController() ?: return false
+        val controller = selectedExternalController ?: getActiveExternalController() ?: return false
         return runCatching {
-            external.transportControls.seekTo(positionMs)
+            val actions = controller.playbackState?.actions ?: 0L
+            if (actions and PlaybackState.ACTION_SEEK_TO == 0L) return false
+            controller.transportControls.seekTo(positionMs)
             true
         }.getOrDefault(false)
     }
