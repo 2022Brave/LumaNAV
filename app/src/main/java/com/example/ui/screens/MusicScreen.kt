@@ -413,3 +413,32 @@ private fun MusicTransport(
     }
 }
 
+
+private data class ObsidianPaletteColors(
+    val dominant: Color = Color(0xFF002B36),
+    val secondary: Color = Color(0xFF000000),
+    val accent: Color = Color(0xFF00D9F5)
+)
+
+@Composable
+private fun MediaSourcePill(
+    state: MediaPlayerState,
+    fallback: String,
+    accent: Color,
+    portrait: Boolean = false
+) {
+    Surface(
+        modifier = if (portrait) Modifier.statusBarsPadding().padding(start = 20.dp, top = 8.dp)
+            else Modifier.padding(start = 20.dp, top = 18.dp),
+        color = Color.Black.copy(alpha = 0.34f),
+        shape = RoundedCornerShape(50),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.24f))
+    ) {
+        Text(
+            text = if (state.isExternalSessionActive) state.externalAppLabel ?: fallback else fallback,
+            color = Color.White.copy(alpha = 0.92f),
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
+        )
+    }
+}

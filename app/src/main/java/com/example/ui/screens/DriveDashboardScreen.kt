@@ -6,7 +6,6 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.Image
@@ -321,7 +320,6 @@ private fun LandscapeCockpitSurface(
     val resolved = resolveCockpitDisplay(settings = settings, telemetry = telemetry, mapsPulse = mapsPulse)
     val track = mediaState.currentTrack
     val isFavorite = track.id in mediaState.favoriteIds
-    var mediaIslandExpanded by remember { mutableStateOf(true) }
 
     SharedTransitionLayout(modifier = modifier.fillMaxSize()) {
         AnimatedContent(
@@ -455,83 +453,35 @@ private fun LandscapeCockpitSurface(
                             )
                     )
 
-                    // Floating translucent media island over the full-bleed map.
-                    Box(
-                        modifier = Modifier.align(Alignment.BottomEnd)
+                    // Right Floating Compact Media Player Card (Prev / Play-Pause / Next)
+                    CockpitMediaPlayerCard(
+                        track = track,
+                        source = mediaState.activeSessionSource,
+                        isPlaying = mediaState.isPlaying,
+                        isShuffle = mediaState.isShuffle,
+                        isFavorite = isFavorite,
+                        positionSec = mediaState.positionSec,
+                        compactMode = true,
+                        externalArtwork = mediaState.externalArtwork,
+                        onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) },
+                        onPlayPause = onPlayPause,
+                        onNextTrack = onNextTrack,
+                        onPrevTrack = onPrevTrack,
+                        onToggleShuffle = onToggleShuffle,
+                        onToggleFavorite = { onToggleFavorite(track.id) },
+                        onSeek = onSeek,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
                             .displayCutoutPadding()
-                            .padding(end = 16.dp, bottom = 16.dp)
-                            .width(320.dp)
-                            .animateContentSize(tween(360, easing = LumaMotion.LaminarEasing))
-                    ) {
-                        if (mediaIslandExpanded) {
-                            CockpitMediaPlayerCard(
-                                track = track,
-                                source = mediaState.activeSessionSource,
-                                isPlaying = mediaState.isPlaying,
-                                isShuffle = mediaState.isShuffle,
-                                isFavorite = isFavorite,
-                                positionSec = mediaState.effectivePositionSec,
-                                compactMode = true,
-                                externalArtwork = mediaState.externalArtwork,
-                                onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) },
-                                onPlayPause = onPlayPause,
-                                onNextTrack = onNextTrack,
-                                onPrevTrack = onPrevTrack,
-                                onToggleShuffle = onToggleShuffle,
-                                onToggleFavorite = { onToggleFavorite(track.id) },
-                                onSeek = onSeek,
-                                modifier = Modifier.fillMaxWidth().height(218.dp)
+                            .padding(end = 16.dp, bottom = 18.dp)
+                            .width(298.dp)
+                            .height(238.dp)
+                            .sharedBounds(
+                                sharedContentState = rememberSharedContentState(key = "cockpit_media"),
+                                animatedVisibilityScope = this@AnimatedContent,
+                                boundsTransform = { _, _ -> LumaMotion.LaminarBoundsSpec }
                             )
-                            Surface(
-                                onClick = { mediaIslandExpanded = false },
-                                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(30.dp),
-                                color = Color(0x99070D14), shape = CircleShape,
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text("⌄", color = GlassWhite, style = MaterialTheme.typography.titleMedium)
-                                }
-                            }
-                        } else {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth().height(64.dp),
-                                onClick = { mediaIslandExpanded = true },
-                                color = Color.Black.copy(alpha = 0.38f),
-                                shape = RoundedCornerShape(22.dp),
-                                border = BorderStroke(1.dp, track.adaptiveColor.copy(alpha = 0.48f))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(9.dp)
-                                ) {
-                                    if (mediaState.externalArtwork != null) {
-                                        Image(mediaState.externalArtwork.asImageBitmap(), "Album artwork",
-                                            contentScale = ContentScale.Crop, modifier = Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)))
-                                    } else {
-                                        AlbumArtworkArt(track.artVariant, track.adaptiveColor, 9.dp, Modifier.size(36.dp))
-                                    }
-                                    Column(Modifier.weight(1f)) {
-                                        Text(track.title, color = GlassWhite, style = MaterialTheme.typography.labelLarge,
-                                            maxLines = 1, modifier = Modifier.fillMaxWidth().basicMarquee())
-                                        Text(track.artist, color = TextSecondary, style = MaterialTheme.typography.labelSmall,
-                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                    Surface(
-                                        onClick = onPlayPause, modifier = Modifier.size(40.dp),
-                                        shape = CircleShape, color = Color.White
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(if (mediaState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                                contentDescription = if (mediaState.isPlaying) "Pause" else "Play",
-                                                tint = Color(0xFF071016))
-                                        }
-                                    }
-                                    Text("⌃", color = GlassWhite, style = MaterialTheme.typography.titleMedium)
-                                }
-                            }
-                        }
-                    }
+                    )
 
                     // Bottom-Center Floating Next-Turn & Remaining Trip Fluid Cloud Pill
                     IdleNextTurnPill(

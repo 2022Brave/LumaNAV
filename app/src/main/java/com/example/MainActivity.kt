@@ -27,9 +27,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -218,21 +216,6 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
     var dismissedUpdateVersion by remember { mutableStateOf<String?>(null) }
     var askedInitialLocation by remember { mutableStateOf(false) }
     var isMapsFullscreen by remember { mutableStateOf(false) }
-    var musicChromeVisible by remember { mutableStateOf(true) }
-    var musicInteractionTick by remember { mutableLongStateOf(0L) }
-
-    LaunchedEffect(activeModule, musicInteractionTick) {
-        if (activeModule == AuvionyxModule.MUSIC) {
-            musicChromeVisible = true
-            val interactionAtStart = musicInteractionTick
-            delay(5_000L)
-            if (activeModule == AuvionyxModule.MUSIC && musicInteractionTick == interactionAtStart) {
-                musicChromeVisible = false
-            }
-        } else {
-            musicChromeVisible = true
-        }
-    }
 
     LaunchedEffect(activeModule) {
         if (activeModule != AuvionyxModule.MAPS) isMapsFullscreen = false
@@ -407,7 +390,7 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                             horizontalArrangement = Arrangement.spacedBy(if (cockpitIdleActive || isHudMode || isMapsFullscreen) 0.dp else 12.dp)
                         ) {
                             AnimatedVisibility(
-                                visible = !cockpitIdleActive && !isHudMode && !isMapsFullscreen && (activeModule != AuvionyxModule.MUSIC || musicChromeVisible),
+                                visible = !cockpitIdleActive && !isHudMode && !isMapsFullscreen,
                                 enter = fadeIn(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) +
                                     expandHorizontally(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) +
                                     slideInHorizontally(LumaMotion.LaminarIntOffsetSpec) { -it / 3 },
@@ -433,7 +416,6 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                                     isIdleCockpit = cockpitIdleActive,
                                     viewModel = viewModel,
                                     onMapsFullscreenChanged = { isMapsFullscreen = it },
-                                    onMusicInteraction = { musicChromeVisible = true; musicInteractionTick += 1L }
                                     )
                             }
                         }
@@ -454,18 +436,14 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                                 isIdleCockpit = false,
                                 viewModel = viewModel,
                                 onMapsFullscreenChanged = { isMapsFullscreen = it },
-                                onMusicInteraction = { musicChromeVisible = true; musicInteractionTick += 1L }
                             )
                         }
 
                         if (!isHudMode) {
-                        AnimatedVisibility(
-                            visible = activeModule != AuvionyxModule.MUSIC || musicChromeVisible,
-                            enter = fadeIn(tween(260, easing = LumaMotion.LaminarEasing)) + slideInVertically(tween(300, easing = LumaMotion.LaminarEasing)) { it / 2 },
-                            exit = fadeOut(tween(220, easing = LumaMotion.LaminarEasing)) + slideOutVertically(tween(260, easing = LumaMotion.LaminarEasing)) { it / 2 }
-                        ) {
-                            SmartphoneBottomNavBar(activeModule = activeModule, onSelectModule = { viewModel.navigateTo(it) })
-                        }
+                        SmartphoneBottomNavBar(
+                            activeModule = activeModule,
+                            onSelectModule = { viewModel.navigateTo(it) }
+                        )
                         }
                     }
                 }
@@ -483,7 +461,6 @@ private fun ModuleContentRouter(
     isIdleCockpit: Boolean,
     viewModel: AuvionyxViewModel,
     onMapsFullscreenChanged: (Boolean) -> Unit,
-    onMusicInteraction: () -> Unit,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val mediaState by viewModel.mediaState.collectAsStateWithLifecycle()
@@ -563,8 +540,7 @@ private fun ModuleContentRouter(
                 onToggleShuffle = { viewModel.toggleShuffle() },
                 onToggleRepeat = { viewModel.toggleRepeat() },
                 onSeek = { viewModel.seekTo(it) },
-                onToggleAdaptiveColors = { viewModel.setAdaptiveAlbumColors(it) },
-                onChromeInteraction = onMusicInteraction
+                onToggleAdaptiveColors = { viewModel.setAdaptiveAlbumColors(it) }
             )
 
             AuvionyxModule.HUD -> HudScreen(
