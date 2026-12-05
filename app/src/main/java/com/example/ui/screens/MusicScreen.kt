@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.Canvas
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.infiniteRepeatable
@@ -133,7 +134,7 @@ fun MusicScreen(
     val panelBottom by animateColorAsState(paletteColors.secondary, tween(450), label = "obsidianPanelBottom")
     val mediaAccent by animateColorAsState(paletteColors.accent, tween(450), label = "obsidianMediaAccent")
 
-    Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier = modifier.fillMaxSize().then(if (isLandscapeWide) Modifier.statusBarsPadding() else Modifier).background(Color.Black)) {
         if (isLandscapeWide) {
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(0.48f).fillMaxHeight()) {
