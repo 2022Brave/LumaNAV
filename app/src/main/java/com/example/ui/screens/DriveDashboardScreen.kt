@@ -493,7 +493,7 @@ private fun LandscapeCockpitSurface(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .displayCutoutPadding()
-                            .padding(horizontal = 16.dp, bottom = 30.dp)
+                            .padding(start = 16.dp, end = 16.dp, bottom = 30.dp)
                             .animateEnterExit(
                                 enter = slideInVertically(LumaMotion.LaminarIntOffsetSpec) { it / 2 } +
                                     fadeIn(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)),
