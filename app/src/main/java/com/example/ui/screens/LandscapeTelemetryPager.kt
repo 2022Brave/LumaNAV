@@ -65,19 +65,20 @@ internal fun LandscapeTelemetryPager(
                     isLiveGps = telemetry.isLiveGpsActive, onClick = onOpenHud, modifier = Modifier.fillMaxSize(), accentOverride = ringAccent
                 )
                 1 -> TelemetryPanel("TRIP COMPUTER", if (telemetry.isTripActive) "RECORDING · AUTO TRIP" else "WAITING FOR 15 KM/H") {
-                    MetricRow("DISTANCE", "%.2f km".format(telemetry.tripDistanceKm))
-                    MetricRow("DURATION", formatTripDuration(telemetry.tripDurationSeconds))
-                    MetricRow("AVG SPEED", "%.1f km/h".format(telemetry.tripAverageSpeedKmh))
-                    MetricRow("TOP SPEED", "${telemetry.tripTopSpeedKmh} km/h")
+                    MetricGrid {
+                    MetricGridRow("DISTANCE", "%.2f km".format(telemetry.tripDistanceKm),
+                        "DURATION", formatTripDuration(telemetry.tripDurationSeconds))
+                    MetricGridRow("AVG SPEED", "%.1f km/h".format(telemetry.tripAverageSpeedKmh),
+                        "TOP SPEED", "${telemetry.tripTopSpeedKmh} km/h")
+                }
                 }
                 else -> TelemetryPanel("COMPASS & GPS", "LIVE POSITION STATUS") {
-                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        Text("%03d°".format(telemetry.headingDegrees), color = ElectricCyan, fontSize = 42.sp, fontWeight = FontWeight.Light)
-                    }
-                    MetricRow("HEADING", telemetry.headingCardinal)
-                    MetricRow("GPS ACCURACY", telemetry.gpsAccuracyMeters?.let { "± %.0f m".format(it) } ?: "ACQUIRING")
-                    MetricRow("GPS ALTITUDE", telemetry.altitudeMeters?.let { "%.0f m".format(it) } ?: "UNAVAILABLE")
-                    MetricRow("GPS FIX", if (telemetry.isLiveGpsActive) "LIVE" else "SEARCHING")
+                    MetricGrid {
+                    MetricGridRow("HEADING", "${telemetry.headingCardinal} · %03d°".format(telemetry.headingDegrees),
+                        "ACCURACY", telemetry.gpsAccuracyMeters?.let { "± %.0f m".format(it) } ?: "ACQUIRING")
+                    MetricGridRow("ALTITUDE", telemetry.altitudeMeters?.let { "%.0f m".format(it) } ?: "UNAVAILABLE",
+                        "GPS STATUS", if (telemetry.isLiveGpsActive) "LIVE FIX" else "SEARCHING")
+                }
                 }
             }
         }
@@ -94,21 +95,51 @@ internal fun LandscapeTelemetryPager(
 
 @Composable
 private fun TelemetryPanel(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
-    Surface(Modifier.fillMaxSize(), color = Color(0xEE080E16), shape = RoundedCornerShape(22.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.20f))) {
-        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, color = GlassWhite, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+    Surface(
+        Modifier.fillMaxSize(),
+        color = Color(0xEE080E16),
+        shape = RoundedCornerShape(22.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.20f))
+    ) {
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Text(title, color = GlassWhite, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+            Text(subtitle, color = TextSecondary, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
             content()
         }
     }
 }
 
 @Composable
-private fun MetricRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = TextSecondary, style = MaterialTheme.typography.labelSmall)
-        Text(value, color = GlassWhite, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+private fun MetricGrid(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp), content = content)
+}
+
+@Composable
+private fun MetricGridRow(
+    firstLabel: String,
+    firstValue: String,
+    secondLabel: String,
+    secondValue: String
+) {
+    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        MetricGridCell(firstLabel, firstValue, Modifier.weight(1f))
+        MetricGridCell(secondLabel, secondValue, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun MetricGridCell(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxSize().background(Color.White.copy(alpha = 0.035f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 9.dp, vertical = 5.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(label, color = TextSecondary, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+        Text(value, color = GlassWhite, style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
     }
 }
 

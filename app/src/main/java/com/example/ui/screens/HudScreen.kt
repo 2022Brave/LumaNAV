@@ -933,6 +933,8 @@ private fun HudMinimalTurnCard(
                 text = instruction.ifBlank { "No active route" },
                 color = TextSecondary,
                 style = MaterialTheme.typography.titleMedium,
+                lineHeight = 22.sp,
+                modifier = Modifier.fillMaxWidth().wrapContentHeight(),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )

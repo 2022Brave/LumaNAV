@@ -910,7 +910,7 @@ fun MapsScreen(
             Surface(
                 onClick = { mapFullscreen = !mapFullscreen },
                 modifier = Modifier.align(Alignment.BottomEnd)
-                    .padding(end = 14.dp, bottom = if (mapsPulse.confirmedDestination != null) 306.dp else 14.dp)
+                    .padding(end = 14.dp, bottom = if (mapsPulse.confirmedDestination != null) 356.dp else 14.dp)
                     .zIndex(3f),
                 color = Color(0xE609111B), shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, accent.copy(alpha = 0.55f))
