@@ -1,9 +1,9 @@
 {
-  "versionCode": 179644824,
-  "versionName": "1.0.179644824",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-47483583645/LumaNAV-dev-1.0.179644824.apk",
-  "notes": "# What's New in This Update\n\n- Request notification permission for Bluetooth Drive alerts\n\n- Pulse HUD ring red above overspeed threshold\n\n- Connect overspeed threshold to Drive speedometer pager\n\n- Animate red overspeed state in landscape speedometer\n\n- Allow speedometer ring accent overrides\n\n- Use platform Bluetooth notification icon\n\n- Polish Bluetooth settings expansion and imports\n\n- Add Bluetooth Drive controls and persistent trip history settings\n\n- Wire Bluetooth launch intent, HUD exit history and widget media state\n\n- Use persistent trip logger in landscape telemetry pager",
-  "commit": "f3819bc2f9a3d805bf5087931492b01c690b90d5",
+  "versionCode": 179645310,
+  "versionName": "1.0.179645310",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-47490497404/LumaNAV-dev-1.0.179645310.apk",
+  "notes": "# What's New in This Update\n\n- Fix Compose navigation overlay scope resolution\n\n- Fix Kotlin compile errors in navigation and Drive overlays\n\n- Fix telemetry grid scope modifiers\n\n- Add Drive overlay layout imports\n\n- Place portrait Drive map behind floating dock\n\n- Refine Drive overlays and immersive Music chrome\n\n- Request notification permission for Bluetooth Drive alerts\n\n- Pulse HUD ring red above overspeed threshold\n\n- Connect overspeed threshold to Drive speedometer pager\n\n- Animate red overspeed state in landscape speedometer",
+  "commit": "26594e3f6ed48834f44d7723379df07da0535ecc",
   "channel": "development",
-  "buildNumber": "523"
+  "buildNumber": "529"
 }
