@@ -90,6 +90,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.UpdateManager
 import com.example.core.configureAppCheck
+import com.example.core.BluetoothDriveReceiver
 import com.example.data.model.AuvionyxModule
 import com.example.ui.components.GlassNavigationRail
 import com.example.ui.components.LiquidGlassLens
@@ -162,6 +163,10 @@ class MainActivity : ComponentActivity() {
 
     private fun handleWidgetIntent(intent: Intent?, viewModel: AuvionyxViewModel) {
         if (intent == null) return
+        if (intent.getBooleanExtra(BluetoothDriveReceiver.EXTRA_OPEN_DRIVE, false)) {
+            viewModel.navigateTo(AuvionyxModule.DRIVE)
+            intent.removeExtra(BluetoothDriveReceiver.EXTRA_OPEN_DRIVE)
+        }
         intent.getStringExtra(LumaNavWidgetProvider.EXTRA_MODULE)?.let { route ->
             AuvionyxModule.entries.firstOrNull { it.route == route }?.let(viewModel::navigateTo)
             intent.removeExtra(LumaNavWidgetProvider.EXTRA_MODULE)
@@ -184,7 +189,7 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
     val mediaState by viewModel.mediaState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LaunchedEffect(mediaState.currentTrack.title, mediaState.isPlaying, mediaState.externalTitle, mediaState.externalPositionSec) {
-        LumaNavWidgetProvider.requestRefresh(context)
+        LumaNavWidgetProvider.updateLocalMediaState(context, mediaState.currentTrack.title, mediaState.currentTrack.artist, mediaState.isPlaying)
     }
     val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
     val mapsPulse by viewModel.mapsPulse.collectAsStateWithLifecycle()
@@ -553,6 +558,7 @@ private fun ModuleContentRouter(
                 routePoints = mapsPulse.routePolylineGeo,
                 headingDegrees = telemetry.headingDegrees,
                 onSelectModule = { viewModel.navigateTo(it) },
+                onExitHud = { viewModel.navigateToPreviousModule() },
                 onUpdateHudConfig = { viewModel.updateHudConfig(it) },
                 onPlayPause = { viewModel.togglePlayPause() },
                 onNextTrack = { viewModel.nextTrack() },
@@ -562,6 +568,9 @@ private fun ModuleContentRouter(
             AuvionyxModule.SETTINGS -> SettingsScreen(
                 settings = settings,
                 permissions = permissions,
+                tripHistory = viewModel.tripHistory.collectAsStateWithLifecycle().value,
+                onDeleteTrip = { viewModel.deleteTrip(it) },
+                onClearTripHistory = { viewModel.clearTripHistory() },
                 onRefreshPermissions = { viewModel.refreshPermissionsAndGps() },
                 onSetAdaptiveAlbumColors = { viewModel.setAdaptiveAlbumColors(it) },
                 onSetAutomotiveThemePreset = { viewModel.setAutomotiveThemePreset(it) },

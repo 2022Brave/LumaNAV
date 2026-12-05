@@ -39,6 +39,15 @@ class LumaNavWidgetProvider : AppWidgetProvider() {
             context.sendBroadcast(intent)
         }
 
+        fun updateLocalMediaState(context: Context, title: String, artist: String, isPlaying: Boolean) {
+            context.getSharedPreferences("lumanav_widget_media", Context.MODE_PRIVATE).edit()
+                .putString("title", title)
+                .putString("artist", artist)
+                .putBoolean("playing", isPlaying)
+                .apply()
+            requestRefresh(context)
+        }
+
         private fun updateWidget(context: Context, manager: AppWidgetManager, id: Int) {
             val views = RemoteViews(context.packageName, R.layout.lumanav_widget)
             val snapshot = runCatching {
@@ -51,18 +60,13 @@ class LumaNavWidgetProvider : AppWidgetProvider() {
                 }
             }.getOrNull()
 
-            views.setTextViewText(
-                R.id.widget_track_title,
-                snapshot?.title?.takeIf { it.isNotBlank() } ?: "Nothing playing"
-            )
-            views.setTextViewText(
-                R.id.widget_track_artist,
-                snapshot?.artist?.takeIf { it.isNotBlank() } ?: "Tap to open LumaNAV Music"
-            )
-            views.setTextViewText(
-                R.id.widget_play_pause,
-                if (snapshot?.isPlaying == true) "Ⅱ" else "▶"
-            )
+            val local = context.getSharedPreferences("lumanav_widget_media", Context.MODE_PRIVATE)
+            val title = snapshot?.title?.takeIf { it.isNotBlank() } ?: local.getString("title", null)
+            val artist = snapshot?.artist?.takeIf { it.isNotBlank() } ?: local.getString("artist", null)
+            val playing = snapshot?.isPlaying ?: local.getBoolean("playing", false)
+            views.setTextViewText(R.id.widget_track_title, title?.takeIf { it.isNotBlank() } ?: "Nothing playing")
+            views.setTextViewText(R.id.widget_track_artist, artist?.takeIf { it.isNotBlank() } ?: "Tap to open LumaNAV Music")
+            views.setTextViewText(R.id.widget_play_pause, if (playing) "Ⅱ" else "▶")
 
             bindModule(context, views, R.id.widget_drive, "drive", 101)
             bindModule(context, views, R.id.widget_maps, "maps", 102)

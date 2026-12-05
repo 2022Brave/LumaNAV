@@ -112,6 +112,7 @@ fun HudScreen(
     routePoints: List<Pair<Double, Double>>,
     headingDegrees: Int,
     onSelectModule: (AuvionyxModule) -> Unit,
+    onExitHud: () -> Unit,
     onUpdateHudConfig: (com.example.data.model.HudConfig) -> Unit,
     onPlayPause: () -> Unit,
     onNextTrack: () -> Unit,
@@ -350,7 +351,7 @@ fun HudScreen(
                         }
                         Spacer(Modifier.weight(1f))
                         Surface(
-                            onClick = { onSelectModule(AuvionyxModule.DRIVE) },
+                            onClick = onExitHud,
                             color = Color(0x66101722), shape = RoundedCornerShape(50),
                             border = BorderStroke(1.dp, hudAccent.copy(alpha = 0.42f))
                         ) {
