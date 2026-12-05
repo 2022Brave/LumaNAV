@@ -77,7 +77,7 @@ class BluetoothDriveReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(com.example.R.drawable.ic_notification)
+            .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
             .setContentTitle("Car connected")
             .setContentText("Tap to open LumaNAV Drive")
             .setContentIntent(pendingIntent)
