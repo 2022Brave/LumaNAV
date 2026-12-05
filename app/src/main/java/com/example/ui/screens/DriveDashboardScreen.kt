@@ -502,7 +502,7 @@ private fun SmartphonePortraitDriveDashboard(
 
         Box(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .padding(horizontal = 10.dp).padding(bottom = 8.dp).height(animatedSheetHeight)
+                .padding(horizontal = 10.dp).padding(bottom = 80.dp).height(animatedSheetHeight)
                 .clip(RoundedCornerShape(24.dp))
                 .background(if (expanded) Color.Black.copy(alpha = 0.90f) else Color.Black.copy(alpha = 0.42f))
                 .border(1.dp, track.adaptiveColor.copy(alpha = if (expanded) 0.55f else 0.34f), RoundedCornerShape(24.dp))

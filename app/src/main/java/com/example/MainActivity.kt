@@ -447,35 +447,62 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                         }
 
                     } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                .padding(
-                                    horizontal = if (activeModule == AuvionyxModule.DRIVE) 0.dp else 14.dp,
-                                    vertical = if (activeModule == AuvionyxModule.DRIVE) 0.dp else 4.dp
+                        if (activeModule == AuvionyxModule.DRIVE) {
+                            Box(Modifier.fillMaxSize()) {
+                                ModuleContentRouter(
+                                    activeModule = activeModule,
+                                    isLandscapeWide = false,
+                                    isIdleCockpit = false,
+                                    viewModel = viewModel,
+                                    onMapsFullscreenChanged = { isMapsFullscreen = it },
+                                    onMusicChromeInteraction = {
+                                        lastInteractionTimeMs = System.currentTimeMillis()
+                                        isMusicChromeVisible = true
+                                    }
                                 )
-                        ) {
-                            ModuleContentRouter(
-                                activeModule = activeModule,
-                                isLandscapeWide = false,
-                                isIdleCockpit = false,
-                                viewModel = viewModel,
-                                onMapsFullscreenChanged = { isMapsFullscreen = it },
-                            )
-                        }
-
-                        AnimatedVisibility(
-                            visible = !isHudMode && (activeModule != AuvionyxModule.MUSIC || isMusicChromeVisible),
-                            enter = fadeIn(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) +
-                                slideInVertically(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) { it / 2 },
-                            exit = fadeOut(tween(LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing)) +
-                                slideOutVertically(tween(LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing)) { it / 2 }
-                        ) {
-                            SmartphoneBottomNavBar(
-                                activeModule = activeModule,
-                                onSelectModule = { viewModel.navigateTo(it) }
-                            )
+                                AnimatedVisibility(
+                                    visible = !isHudMode,
+                                    modifier = Modifier.align(Alignment.BottomCenter),
+                                    enter = fadeIn(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) +
+                                        slideInVertically(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) { it / 2 },
+                                    exit = fadeOut(tween(LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing)) +
+                                        slideOutVertically(tween(LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing)) { it / 2 }
+                                ) {
+                                    SmartphoneBottomNavBar(
+                                        activeModule = activeModule,
+                                        onSelectModule = { viewModel.navigateTo(it) }
+                                    )
+                                }
+                            }
+                        } else {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().weight(1f)
+                                    .padding(horizontal = 14.dp, vertical = 4.dp)
+                            ) {
+                                ModuleContentRouter(
+                                    activeModule = activeModule,
+                                    isLandscapeWide = false,
+                                    isIdleCockpit = false,
+                                    viewModel = viewModel,
+                                    onMapsFullscreenChanged = { isMapsFullscreen = it },
+                                    onMusicChromeInteraction = {
+                                        lastInteractionTimeMs = System.currentTimeMillis()
+                                        isMusicChromeVisible = true
+                                    }
+                                )
+                            }
+                            AnimatedVisibility(
+                                visible = !isHudMode && (activeModule != AuvionyxModule.MUSIC || isMusicChromeVisible),
+                                enter = fadeIn(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) +
+                                    slideInVertically(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) { it / 2 },
+                                exit = fadeOut(tween(LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing)) +
+                                    slideOutVertically(tween(LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing)) { it / 2 }
+                            ) {
+                                SmartphoneBottomNavBar(
+                                    activeModule = activeModule,
+                                    onSelectModule = { viewModel.navigateTo(it) }
+                                )
+                            }
                         }
                     }
                 }
