@@ -1,9 +1,9 @@
 {
-  "versionCode": 179644669,
-  "versionName": "1.0.179644669",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-47481333587/LumaNAV-dev-1.0.179644669.apk",
-  "notes": "# What's New in This Update\n\n- Restore Music palette helpers and HUD animation import\n\n- Refine immersive Music HUD and Drive media island\n\n- Fix Music palette import and landscape Drive padding\n\n- Restore landscape Music safe inset and palette animation import\n\n- Add landscape cockpit cutout and bezel safe padding\n\n- Apply Obsidian artwork glass and transport styling to Drive media cards\n\n- Raise portrait route fullscreen control above attribution\n\n- Polish theme and overspeed setting subtitles\n\n- Add AndroidX Palette for album artwork extraction\n\n- Redesign Music screen with Obsidian album palette",
-  "commit": "f50260f08abe61d9e0974599339058da344d2307",
+  "versionCode": 179644824,
+  "versionName": "1.0.179644824",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-47483583645/LumaNAV-dev-1.0.179644824.apk",
+  "notes": "# What's New in This Update\n\n- Request notification permission for Bluetooth Drive alerts\n\n- Pulse HUD ring red above overspeed threshold\n\n- Connect overspeed threshold to Drive speedometer pager\n\n- Animate red overspeed state in landscape speedometer\n\n- Allow speedometer ring accent overrides\n\n- Use platform Bluetooth notification icon\n\n- Polish Bluetooth settings expansion and imports\n\n- Add Bluetooth Drive controls and persistent trip history settings\n\n- Wire Bluetooth launch intent, HUD exit history and widget media state\n\n- Use persistent trip logger in landscape telemetry pager",
+  "commit": "f3819bc2f9a3d805bf5087931492b01c690b90d5",
   "channel": "development",
-  "buildNumber": "511"
+  "buildNumber": "523"
 }
