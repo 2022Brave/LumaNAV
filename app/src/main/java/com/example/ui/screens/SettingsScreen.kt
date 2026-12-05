@@ -41,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -664,6 +665,7 @@ private fun BluetoothDriveSettingsCard() {
     var selectedAddress by remember { mutableStateOf(BluetoothDriveSettings.selectedAddress(context)) }
     var selectedName by remember { mutableStateOf(BluetoothDriveSettings.selectedName(context)) }
     var showDevices by remember { mutableStateOf(false) }
+    var bluetoothExpanded by remember { mutableStateOf(false) }
     var pairedDevices by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
     var permissionMissing by remember { mutableStateOf(false) }
 
@@ -687,13 +689,14 @@ private fun BluetoothDriveSettingsCard() {
     ExpandableGlassPanel(
         title = "Bluetooth Drive Launch",
         subtitle = selectedName.ifBlank { "No paired car device selected" } + if (enabled) " · ENABLED" else " · DISABLED",
-        expanded = showDevices || selectedAddress.isNotBlank(),
+        expanded = bluetoothExpanded,
         onToggle = {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            bluetoothExpanded = !bluetoothExpanded
+            if (bluetoothExpanded && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
             ) {
                 bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
-            } else {
+            } else if (bluetoothExpanded) {
                 loadPairedDevices()
             }
         }
