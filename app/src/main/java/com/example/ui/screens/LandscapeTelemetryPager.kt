@@ -113,12 +113,12 @@ private fun TelemetryPanel(title: String, subtitle: String, content: @Composable
 }
 
 @Composable
-private fun MetricGrid(content: @Composable ColumnScope.() -> Unit) {
+private fun ColumnScope.MetricGrid(content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp), content = content)
 }
 
 @Composable
-private fun MetricGridRow(
+private fun ColumnScope.MetricGridRow(
     firstLabel: String,
     firstValue: String,
     secondLabel: String,
