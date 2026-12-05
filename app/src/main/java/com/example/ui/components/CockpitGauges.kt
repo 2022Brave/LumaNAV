@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import android.graphics.Bitmap
+import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.AnimatedVisibility
@@ -519,23 +520,28 @@ fun CockpitMediaPlayerCard(
     val accent = LocalAuvionyxPalette.current.accentPrimary
 
     Box(modifier = modifier) {
-        if (!compactMode) {
-            if (externalArtwork != null) {
-                Image(
-                    bitmap = externalArtwork.asImageBitmap(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().blur(30.dp)
+        if (externalArtwork != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Image(
+                bitmap = externalArtwork.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().blur(24.dp)
+            )
+        } else {
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.linearGradient(
+                        listOf(track.adaptiveColor.copy(alpha = 0.58f), Color(0xFF002B36), Color(0xFF000000))
+                    )
                 )
-            } else {
-                Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(track.adaptiveColor.copy(alpha = 0.34f), Color.Black))))
-            }
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xA8000000), Color(0xE8000000)))))
+            )
         }
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)))
     LiquidGlassCockpitCard(
         modifier = Modifier.fillMaxSize()
             .testTag(if (compactMode) "idle_media_card" else "active_media_card")
             .clip(RoundedCornerShape(24.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(24.dp))
             .photonLuminousTouch(pressScale = 0.98f, onClick = onOpenMusic),
         cornerRadius = 24.dp,
         bottomCyanBloom = true,
@@ -666,13 +672,7 @@ fun CockpitMediaPlayerCard(
                             modifier = Modifier.size(26.dp)
                         )
                     }
-                    GlowPlayPauseOrb(
-                        isPlaying = isPlaying,
-                        accent = accent,
-                        onClick = onPlayPause,
-                        testTag = "idle_media_play_pause",
-                        size = 54.dp
-                    )
+                    ObsidianPlayPauseButton(isPlaying, onPlayPause, "idle_media_play_pause", 54.dp)
                     IconButton(
                         onClick = onNextTrack,
                         modifier = Modifier
@@ -703,13 +703,7 @@ fun CockpitMediaPlayerCard(
                         Icon(Icons.Outlined.SkipPrevious, contentDescription = "Previous track",
                             tint = GlassWhite, modifier = Modifier.size(26.dp))
                     }
-                    GlowPlayPauseOrb(
-                        isPlaying = isPlaying,
-                        accent = accent,
-                        onClick = onPlayPause,
-                        testTag = "active_media_play_pause",
-                        size = 48.dp
-                    )
+                    ObsidianPlayPauseButton(isPlaying, onPlayPause, "active_media_play_pause", 52.dp)
                     IconButton(
                         onClick = onNextTrack,
                         modifier = Modifier.size(44.dp).clip(CircleShape)
@@ -723,6 +717,31 @@ fun CockpitMediaPlayerCard(
             }
         }
     }
+    }
+}
+
+@Composable
+private fun ObsidianPlayPauseButton(
+    isPlaying: Boolean,
+    onClick: () -> Unit,
+    testTag: String,
+    size: Dp
+) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.size(size).testTag(testTag),
+        shape = CircleShape,
+        color = Color.White,
+        contentColor = Color(0xFF071016),
+        shadowElevation = 10.dp
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                contentDescription = if (isPlaying) "Pause" else "Play",
+                modifier = Modifier.size(size * 0.58f)
+            )
+        }
     }
 }
 
