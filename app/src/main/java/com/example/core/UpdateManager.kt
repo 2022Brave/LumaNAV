@@ -90,7 +90,7 @@ object UpdateManager {
 
     private fun fetchLatestDevelopmentUpdate(): JSONObject {
         val response = requestGitHubJson(
-            "https://raw.githubusercontent.com/2022Brave/LumaNAV/branding/lumanav-ui-overhaul/latest-dev.json"
+            "https://raw.githubusercontent.com/2022Brave/LumaNAV/feature/drive-smart-modules/latest-dev.json"
         )
         if (response.first == HttpURLConnection.HTTP_OK) {
             val manifest = JSONObject(response.second)

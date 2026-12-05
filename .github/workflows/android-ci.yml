@@ -166,10 +166,10 @@ jobs:
         run: ./gradlew --no-daemon :app:testDebugUnitTest
 
 
-      # Publish every fully tested build from the personal development branch.
+      # Publish every fully tested build from the active development branch.
       # This is deliberately excluded from pull_request and manual runs.
       - name: Publish development OTA release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/branding/lumanav-ui-overhaul'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/drive-smart-modules'
         shell: bash
         run: |
           set -euo pipefail
@@ -191,7 +191,7 @@ jobs:
           echo "APK_URL=https://github.com/2022Brave/LumaNAV/releases/download/dev-${GITHUB_RUN_ID}/${APK}" >> "$GITHUB_ENV"
 
       - name: Create development GitHub Release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/branding/lumanav-ui-overhaul'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/drive-smart-modules'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: dev-${{ github.run_id }}
@@ -202,7 +202,7 @@ jobs:
           make_latest: false
 
       - name: Publish development OTA manifest
-        if: github.event_name == 'push' && github.ref == 'refs/heads/branding/lumanav-ui-overhaul'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/drive-smart-modules'
         shell: bash
         env:
           COMMIT_SHA: ${{ github.sha }}
