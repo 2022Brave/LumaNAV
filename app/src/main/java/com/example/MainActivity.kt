@@ -460,7 +460,7 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                                         isMusicChromeVisible = true
                                     }
                                 )
-                                AnimatedVisibility(
+                                androidx.compose.animation.AnimatedVisibility(
                                     visible = !isHudMode,
                                     modifier = Modifier.align(Alignment.BottomCenter),
                                     enter = fadeIn(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) +
@@ -495,7 +495,6 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                                 visible = !isHudMode && (activeModule != AuvionyxModule.MUSIC || isMusicChromeVisible),
                                 activeModule = activeModule,
                                 onSelectModule = { viewModel.navigateTo(it) },
-                                modifier = Modifier.align(Alignment.BottomCenter)
                             )
                         }
                     }
