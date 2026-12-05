@@ -1,9 +1,9 @@
 {
-  "versionCode": 179644105,
-  "versionName": "1.0.179644105",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-47472993436/LumaNAV-dev-1.0.179644105.apk",
-  "notes": "# What's New in This Update\n\n- Prevent stale cached development OTA manifests\n\n- Fix development OTA publishing branch\n\n- Fix widget refresh Compose context scope\n\n- Keep home widget media state in sync\n\n- Add LumaNAV 4x2 home screen widget\n\n- Add swipeable landscape Drive telemetry pager\n\n- Fix HUD Kotlin compilation errors\n\n- Polish HUD gauge layout and motion\n\n- Add automotive theme presets and overspeed settings\n\n- Fix HUD exit and landscape map and media controls",
-  "commit": "c0d90abbd891c2e3dccb3e4c36440cf68f303a83",
+  "versionCode": 179644418,
+  "versionName": "1.0.179644418",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-47477704168/LumaNAV-dev-1.0.179644418.apk",
+  "notes": "# What's New in This Update\n\n- Fix Music palette import and landscape Drive padding\n\n- Restore landscape Music safe inset and palette animation import\n\n- Add landscape cockpit cutout and bezel safe padding\n\n- Apply Obsidian artwork glass and transport styling to Drive media cards\n\n- Raise portrait route fullscreen control above attribution\n\n- Polish theme and overspeed setting subtitles\n\n- Add AndroidX Palette for album artwork extraction\n\n- Redesign Music screen with Obsidian album palette\n\n- Prevent stale cached development OTA manifests\n\n- Fix development OTA publishing branch",
+  "commit": "b0594790a2631506a2b75f9c4e74c018a5d1ce59",
   "channel": "development",
-  "buildNumber": "501"
+  "buildNumber": "509"
 }
