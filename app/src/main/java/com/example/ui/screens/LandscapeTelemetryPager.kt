@@ -19,6 +19,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -37,16 +43,26 @@ internal fun LandscapeTelemetryPager(
     telemetry: VehicleTelemetry,
     currentLocation: Pair<Double, Double>?,
     onOpenHud: () -> Unit,
+    overspeedThresholdKmh: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val pagerState = rememberPagerState(pageCount = { 3 })
+    val overspeedActive = overspeedThresholdKmh > 0 && telemetry.speedKmh > overspeedThresholdKmh
+    val pulseTransition = rememberInfiniteTransition(label = "overspeedRingPulse")
+    val pulseAlpha by pulseTransition.animateFloat(
+        initialValue = 0.38f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(620), RepeatMode.Reverse),
+        label = "overspeedRingAlpha"
+    )
+    val ringAccent = if (overspeedActive) Color(0xFFFF2A4B).copy(alpha = pulseAlpha) else null
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HorizontalPager(state = pagerState, modifier = Modifier.weight(1f).fillMaxWidth(), pageSpacing = 8.dp) { page ->
             when (page) {
                 0 -> ActiveSpeedometerCard(
                     speedValue = telemetry.speedKmh, maxSpeed = 160, unitLabel = "km/h",
                     speedLimitValue = telemetry.speedLimitKmh, headingCardinal = telemetry.headingCardinal,
-                    isLiveGps = telemetry.isLiveGpsActive, onClick = onOpenHud, modifier = Modifier.fillMaxSize()
+                    isLiveGps = telemetry.isLiveGpsActive, onClick = onOpenHud, modifier = Modifier.fillMaxSize(), accentOverride = ringAccent
                 )
                 1 -> TelemetryPanel("TRIP COMPUTER", if (telemetry.isTripActive) "RECORDING · AUTO TRIP" else "WAITING FOR 15 KM/H") {
                     MetricRow("DISTANCE", "%.2f km".format(telemetry.tripDistanceKm))
