@@ -12,6 +12,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.infiniteRepeatable
@@ -57,6 +58,10 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.palette.graphics.Palette
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,319 +106,139 @@ fun MusicScreen(
     onToggleAdaptiveColors: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val accent = LocalAuvionyxPalette.current.accentPrimary
     val track = mediaState.currentTrack
     val duration = track.durationSec.coerceAtLeast(1)
-
-    Box(modifier = modifier.fillMaxSize().then(if (isLandscapeWide) Modifier.statusBarsPadding() else Modifier)) {
-        if (isLandscapeWide) {
-            val liveArtwork = mediaState.externalArtwork
-            if (liveArtwork != null) {
-                Image(
-                    bitmap = liveArtwork.asImageBitmap(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().blur(34.dp)
-                )
-            } else if (mediaState.isPlaying) {
-                Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(track.adaptiveColor.copy(alpha = 0.42f), Color.Black))))
-            } else {
-                AlbumArtworkArt(
-                    artVariant = track.artVariant,
-                    accentColor = track.adaptiveColor,
-                    cornerRadius = 0.dp,
-                    modifier = Modifier.fillMaxSize().blur(28.dp)
+    val artwork = mediaState.externalArtwork
+    val paletteColors by produceState(
+        initialValue = ObsidianPaletteColors(),
+        key1 = artwork
+    ) {
+        value = if (artwork == null) {
+            ObsidianPaletteColors()
+        } else {
+            withContext(Dispatchers.Default) {
+                val palette = Palette.from(artwork).generate()
+                ObsidianPaletteColors(
+                    dominant = Color(palette.darkVibrantSwatch?.rgb
+                        ?: palette.darkMutedSwatch?.rgb ?: 0xFF002B36.toInt()),
+                    secondary = Color(palette.darkMutedSwatch?.rgb
+                        ?: palette.darkVibrantSwatch?.rgb ?: 0xFF001820.toInt()),
+                    accent = Color(palette.vibrantSwatch?.rgb
+                        ?: palette.lightVibrantSwatch?.rgb ?: 0xFF00D9F5.toInt())
                 )
             }
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xB8000000), Color(0xE6000000), Color(0xF2000000))
-                    )
-                )
-            )
         }
-    GlassCard(
-        modifier = Modifier.fillMaxSize(),
-        cornerRadius = 28.dp,
-        highlighted = mediaState.isPlaying,
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-            horizontal = if (isLandscapeWide) 28.dp else 22.dp,
-            vertical = if (isLandscapeWide) 18.dp else 20.dp
-        )
-    ) {
+    }
+    val panelTop by animateColorAsState(paletteColors.dominant, tween(450), label = "obsidianPanelTop")
+    val panelBottom by animateColorAsState(paletteColors.secondary, tween(450), label = "obsidianPanelBottom")
+    val mediaAccent by animateColorAsState(paletteColors.accent, tween(450), label = "obsidianMediaAccent")
+
+    Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
         if (isLandscapeWide) {
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(28.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier.weight(0.38f).fillMaxHeight(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.92f)
-                            .aspectRatio(1f)
-                            .background(
-                                Brush.radialGradient(
-                                    listOf(accent.copy(alpha = 0.18f), Color.Transparent)
-                                ),
-                                RoundedCornerShape(28.dp)
-                            )
-                            .padding(10.dp)
-                    ) {
-                        MusicArtwork(track, mediaState, Modifier.fillMaxSize(), landscape = true)
+            Row(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(0.48f).fillMaxHeight()) {
+                    Crossfade(targetState = artwork, animationSpec = tween(350), label = "musicFullBleedArt") { image ->
+                        if (image != null) {
+                            Image(image.asImageBitmap(), "Album artwork", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        } else {
+                            AlbumArtworkArt(track.artVariant, mediaAccent, 0.dp, Modifier.fillMaxSize())
+                        }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = if (mediaState.isExternalSessionActive) {
-                            mediaState.externalAppLabel ?: "Connected media session"
-                        } else track.source.label,
-                        color = accent,
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    ServiceStateBadge(
-                        state = mediaState.bridgeStatus.serviceState,
-                        labelPrefix = "MEDIA"
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.horizontalGradient(
+                                0f to Color.Transparent,
+                                0.58f to panelTop.copy(alpha = 0.42f),
+                                1f to panelTop
+                            )
+                        )
                     )
                 }
-
                 Column(
-                    modifier = Modifier.weight(0.62f).fillMaxHeight(),
-                    verticalArrangement = Arrangement.SpaceEvenly
+                    Modifier.weight(0.52f).fillMaxHeight()
+                        .background(Brush.verticalGradient(listOf(panelTop, panelBottom, Color.Black)))
+                        .background(Brush.radialGradient(listOf(mediaAccent.copy(alpha = 0.10f), Color.Transparent)))
+                        .padding(start = 12.dp, end = 30.dp, top = 22.dp, bottom = 20.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            Surface(
-                                color = Color(0x553B4652),
-                                shape = RoundedCornerShape(50),
-                                border = BorderStroke(1.dp, GlassWhite.copy(alpha = 0.16f))
-                            ) {
-                                Text(
-                                    "AUDIO · SYSTEM",
-                                    color = accent,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                                )
-                            }
-                        }
-                        Text(
-                            text = track.title,
-                            style = MaterialTheme.typography.headlineLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 30.sp
-                            ),
-                            color = GlassWhite,
-                            maxLines = 1,
-                            modifier = Modifier.fillMaxWidth().basicMarquee()
-                        )
-                        Text(
-                            text = track.artist,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = TextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (track.album.isNotBlank()) {
-                            Text(track.album, style = MaterialTheme.typography.labelMedium, color = TextMuted)
+                    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                        MediaSourcePill(mediaState, track.source.label, mediaAccent)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(track.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 1, modifier = Modifier.fillMaxWidth().basicMarquee())
+                            Text(track.artist, color = Color.White.copy(alpha = 0.80f), style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (track.album.isNotBlank()) Text(track.album, color = Color.White.copy(alpha = 0.58f),
+                                style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    MusicProgress(mediaState, duration, track.adaptiveColor, onSeek, animatedWave = true)
-                    MusicTransport(
-                        mediaState = mediaState,
-                        accent = accent,
-                        onToggleShuffle = onToggleShuffle,
-                        onPrevTrack = onPrevTrack,
-                        onPlayPause = onPlayPause,
-                        onNextTrack = onNextTrack,
-                        onToggleRepeat = onToggleRepeat,
-                        large = true
-                    )
+                    MusicProgress(mediaState, duration, mediaAccent, onSeek, animatedWave = true)
+                    MusicTransport(mediaState, mediaAccent, onToggleShuffle, onPrevTrack, onPlayPause, onNextTrack, onToggleRepeat, large = true)
                 }
             }
         } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black)
-            ) {
-                // Full-bleed square artwork, allowed to extend behind the transparent status bar.
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(0.56f)
-                ) {
-                    val artwork = mediaState.externalArtwork
-                    if (artwork != null) {
-                        Image(
-                            bitmap = artwork.asImageBitmap(),
-                            contentDescription = "Album artwork",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        AlbumArtworkArt(
-                            artVariant = track.artVariant,
-                            accentColor = track.adaptiveColor,
-                            cornerRadius = 0.dp,
-                            modifier = Modifier.fillMaxSize()
-                        )
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxWidth().weight(0.52f)) {
+                    Crossfade(targetState = artwork, animationSpec = tween(350), label = "musicPortraitFullBleedArt") { image ->
+                        if (image != null) {
+                            Image(image.asImageBitmap(), "Album artwork", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        } else {
+                            AlbumArtworkArt(track.artVariant, mediaAccent, 0.dp, Modifier.fillMaxSize())
+                        }
                     }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    0f to Color.Transparent,
-                                    0.52f to Color.Black.copy(alpha = 0.10f),
-                                    1f to Color.Black
-                                )
-                            )
-                    )
-                    Text(
-                        text = if (mediaState.isExternalSessionActive) mediaState.externalAppLabel ?: "NOW PLAYING" else "LUMANAV PLAYER",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = GlassWhite.copy(alpha = 0.9f),
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .statusBarsPadding()
-                            .padding(start = 24.dp, top = 12.dp)
+                    Box(Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            0.54f to panelTop.copy(alpha = 0.24f),
+                            1f to panelTop
+                        )
+                    ))
+                    MediaSourcePill(
+                        mediaState,
+                        if (mediaState.isExternalSessionActive) mediaState.externalAppLabel ?: "NOW PLAYING" else "LUMANAV PLAYER",
+                        Color.White
                     )
                 }
-
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(0.44f)
-                        .padding(horizontal = 24.dp)
-                        .padding(bottom = 18.dp),
+                    Modifier.fillMaxWidth().weight(0.48f)
+                        .background(Brush.verticalGradient(listOf(panelTop, panelBottom, Color.Black)))
+                        .padding(horizontal = 24.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(
-                            text = track.title,
-                            style = MaterialTheme.typography.headlineSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 25.sp
-                            ),
-                            color = GlassWhite,
-                            maxLines = 1,
-                            modifier = Modifier.fillMaxWidth().basicMarquee()
-                        )
-                        Text(
-                            text = track.artist,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = TextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Text(track.title, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 1, modifier = Modifier.fillMaxWidth().basicMarquee())
+                        Text(track.artist, color = Color.White.copy(alpha = 0.80f), style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-
-                    MusicProgress(mediaState, duration, accent, onSeek, animatedWave = true)
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            onClick = onPrevTrack,
-                            modifier = Modifier.requiredSize(56.dp),
-                            shape = CircleShape,
-                            color = Color(0x553B4652),
-                            border = BorderStroke(1.dp, GlassWhite.copy(alpha = 0.16f))
-                        ) {
-                            Box(Modifier.requiredSize(56.dp), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.SkipPrevious, "Previous", tint = GlassWhite, modifier = Modifier.size(28.dp))
-                            }
-                        }
-                        Surface(
-                            onClick = onPlayPause,
-                            modifier = Modifier.weight(1f).height(58.dp),
-                            shape = RoundedCornerShape(28.dp),
-                            color = ElectricCyan,
-                            contentColor = Color.Black
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxSize(),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    if (mediaState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                    contentDescription = if (mediaState.isPlaying) "Pause" else "Play",
-                                    modifier = Modifier.size(30.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(if (mediaState.isPlaying) "PAUSE" else "PLAY", fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        Surface(
-                            onClick = onNextTrack,
-                            modifier = Modifier.requiredSize(56.dp),
-                            shape = CircleShape,
-                            color = Color(0x553B4652),
-                            border = BorderStroke(1.dp, GlassWhite.copy(alpha = 0.16f))
-                        ) {
-                            Box(Modifier.requiredSize(56.dp), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.SkipNext, "Next", tint = GlassWhite, modifier = Modifier.size(28.dp))
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            onClick = onToggleShuffle,
-                            shape = RoundedCornerShape(18.dp),
-                            color = if (mediaState.isShuffle) ElectricCyan.copy(alpha = 0.20f) else Color(0x553B4652),
-                            border = BorderStroke(1.dp, GlassWhite.copy(alpha = 0.14f)),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Outlined.Shuffle, null, tint = if (mediaState.isShuffle) ElectricCyan else TextSecondary, modifier = Modifier.size(17.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text("Shuffle", color = GlassWhite, style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = Color(0x553B4652),
-                            border = BorderStroke(1.dp, GlassWhite.copy(alpha = 0.14f)),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Outlined.Bluetooth, null, tint = ElectricCyan, modifier = Modifier.size(17.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text("Audio · System", color = GlassWhite, style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                        Surface(
-                            onClick = onToggleRepeat,
-                            shape = RoundedCornerShape(18.dp),
-                            color = if (mediaState.isRepeat) ElectricCyan.copy(alpha = 0.20f) else Color(0x553B4652),
-                            border = BorderStroke(1.dp, GlassWhite.copy(alpha = 0.14f)),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Outlined.Repeat, null, tint = if (mediaState.isRepeat) ElectricCyan else TextSecondary, modifier = Modifier.size(17.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text("Repeat", color = GlassWhite, style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                    }
+                    MusicProgress(mediaState, duration, mediaAccent, onSeek, animatedWave = true)
+                    MusicTransport(mediaState, mediaAccent, onToggleShuffle, onPrevTrack, onPlayPause, onNextTrack, onToggleRepeat, large = false)
                 }
             }
         }
     }
+}
+
+private data class ObsidianPaletteColors(
+    val dominant: Color = Color(0xFF002B36),
+    val secondary: Color = Color(0xFF000000),
+    val accent: Color = Color(0xFF00D9F5)
+)
+
+@Composable
+private fun MediaSourcePill(state: MediaPlayerState, fallback: String, accent: Color) {
+    Surface(
+        modifier = Modifier.padding(start = 20.dp, top = 18.dp),
+        color = Color.Black.copy(alpha = 0.34f),
+        shape = RoundedCornerShape(50),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+    ) {
+        Text(
+            text = if (state.isExternalSessionActive) state.externalAppLabel ?: fallback else fallback,
+            color = Color.White.copy(alpha = 0.92f),
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
+        )
     }
 }
 
@@ -603,42 +428,33 @@ private fun MusicTransport(
     onToggleRepeat: () -> Unit,
     large: Boolean
 ) {
-    val buttonSize = if (large) 60.dp else 52.dp
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(onClick = onToggleShuffle, modifier = Modifier.size(buttonSize).background(if (large) Color(0x553B4652) else Color.Transparent, CircleShape)) {
-            Icon(Icons.Outlined.Shuffle, "Shuffle", tint = if (mediaState.isShuffle) accent else TextSecondary, modifier = Modifier.size(large.let { if (it) 26.dp else 22.dp }))
-        }
-        IconButton(onClick = onPrevTrack, modifier = Modifier.size(buttonSize).background(if (large) Color(0x553B4652) else Color.Transparent, CircleShape)) {
-            Icon(Icons.Rounded.SkipPrevious, "Previous", tint = GlassWhite, modifier = Modifier.size(if (large) 34.dp else 28.dp))
+        IconButton(onClick = onPrevTrack, modifier = Modifier.size(56.dp)) {
+            Icon(Icons.Rounded.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(large.let { if (it) 34.dp else 30.dp }))
         }
         Surface(
             onClick = onPlayPause,
+            modifier = Modifier.padding(horizontal = 22.dp).size(if (large) 64.dp else 60.dp),
             shape = CircleShape,
-            color = accent.copy(alpha = 0.20f),
-            border = BorderStroke(1.dp, accent.copy(alpha = 0.82f))
+            color = Color.White,
+            contentColor = Color(0xFF071016),
+            shadowElevation = 12.dp
         ) {
-            Box(
-                modifier = Modifier.size(if (large) 64.dp else 58.dp)
-                    .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.34f), Color.Transparent))),
-                contentAlignment = Alignment.Center
-            ) {
+            Box(contentAlignment = Alignment.Center) {
                 Icon(
                     if (mediaState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                     contentDescription = if (mediaState.isPlaying) "Pause" else "Play",
-                    tint = GlassWhite,
-                    modifier = Modifier.size(if (large) 36.dp else 32.dp)
+                    modifier = Modifier.size(if (large) 36.dp else 33.dp)
                 )
             }
         }
-        IconButton(onClick = onNextTrack, modifier = Modifier.size(buttonSize).background(Color(0x553B4652), CircleShape)) {
-            Icon(Icons.Rounded.SkipNext, "Next", tint = GlassWhite, modifier = Modifier.size(if (large) 34.dp else 28.dp))
-        }
-        IconButton(onClick = onToggleRepeat, modifier = Modifier.size(buttonSize).background(Color(0x553B4652), CircleShape)) {
-            Icon(Icons.Outlined.Repeat, "Repeat", tint = if (mediaState.isRepeat) accent else TextSecondary, modifier = Modifier.size(large.let { if (it) 26.dp else 22.dp }))
+        IconButton(onClick = onNextTrack, modifier = Modifier.size(56.dp)) {
+            Icon(Icons.Rounded.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(large.let { if (it) 34.dp else 30.dp }))
         }
     }
 }
+
