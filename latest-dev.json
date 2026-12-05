@@ -1,9 +1,9 @@
 {
-  "versionCode": 179643427,
-  "versionName": "1.0.179643427",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-47461791050/LumaNAV-dev-1.0.179643427.apk",
-  "notes": "# What's New in This Update\n\n- Fix development OTA publishing branch\n\n- Fix widget refresh Compose context scope\n\n- Keep home widget media state in sync\n\n- Add LumaNAV 4x2 home screen widget\n\n- Add swipeable landscape Drive telemetry pager\n\n- Fix HUD Kotlin compilation errors\n\n- Polish HUD gauge layout and motion\n\n- Add automotive theme presets and overspeed settings\n\n- Fix HUD exit and landscape map and media controls\n\n- Route media controls through Android active session",
-  "commit": "9f5d64f0674b7988c5b0679ad189e90267492a26",
+  "versionCode": 179644105,
+  "versionName": "1.0.179644105",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-47472993436/LumaNAV-dev-1.0.179644105.apk",
+  "notes": "# What's New in This Update\n\n- Prevent stale cached development OTA manifests\n\n- Fix development OTA publishing branch\n\n- Fix widget refresh Compose context scope\n\n- Keep home widget media state in sync\n\n- Add LumaNAV 4x2 home screen widget\n\n- Add swipeable landscape Drive telemetry pager\n\n- Fix HUD Kotlin compilation errors\n\n- Polish HUD gauge layout and motion\n\n- Add automotive theme presets and overspeed settings\n\n- Fix HUD exit and landscape map and media controls",
+  "commit": "c0d90abbd891c2e3dccb3e4c36440cf68f303a83",
   "channel": "development",
-  "buildNumber": "500"
+  "buildNumber": "501"
 }
