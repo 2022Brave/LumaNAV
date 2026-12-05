@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -443,7 +444,8 @@ private fun LandscapeCockpitSurface(
                         unitLabel = resolved.unitLabel,
                         modifier = Modifier
                             .align(Alignment.CenterStart)
-                            .padding(start = 28.dp, bottom = 12.dp)
+                            .displayCutoutPadding()
+                            .padding(start = 16.dp, bottom = 12.dp)
                             .sharedBounds(
                                 sharedContentState = rememberSharedContentState(key = "cockpit_speedometer"),
                                 animatedVisibilityScope = this@AnimatedContent,
@@ -470,7 +472,8 @@ private fun LandscapeCockpitSurface(
                         onSeek = onSeek,
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
-                            .padding(end = 28.dp, bottom = 18.dp)
+                            .displayCutoutPadding()
+                            .padding(end = 16.dp, bottom = 18.dp)
                             .width(298.dp)
                             .height(238.dp)
                             .sharedBounds(
@@ -489,7 +492,8 @@ private fun LandscapeCockpitSurface(
                         onClick = { onSelectModule(AuvionyxModule.MAPS) },
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(bottom = 18.dp)
+                            .displayCutoutPadding()
+                            .padding(horizontal = 16.dp, bottom = 30.dp)
                             .animateEnterExit(
                                 enter = slideInVertically(LumaMotion.LaminarIntOffsetSpec) { it / 2 } +
                                     fadeIn(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)),
