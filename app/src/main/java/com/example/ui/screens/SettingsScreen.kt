@@ -1,6 +1,9 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.bluetooth.BluetoothAdapter
+import android.os.Build
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -29,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -48,9 +52,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.core.UpdateManager
+import com.example.core.BluetoothDriveSettings
+import com.example.data.trip.TripRecord
 import com.example.data.model.DashboardSplitRatio
 import com.example.data.model.AutomotiveThemePreset
 import com.example.data.model.HudConfig
@@ -73,6 +80,9 @@ import com.example.viewmodel.PermissionsSnapshot
 fun SettingsScreen(
     settings: AuvionyxSettingsState,
     permissions: PermissionsSnapshot,
+    tripHistory: List<TripRecord>,
+    onDeleteTrip: (String) -> Unit,
+    onClearTripHistory: () -> Unit,
     onRefreshPermissions: () -> Unit,
     onSetAdaptiveAlbumColors: (Boolean) -> Unit,
     onSetAutomotiveThemePreset: (AutomotiveThemePreset) -> Unit,
@@ -426,6 +436,15 @@ fun SettingsScreen(
             }
         }
 
+        item { BluetoothDriveSettingsCard() }
+        item {
+            TripHistoryCard(
+                trips = tripHistory,
+                onDeleteTrip = onDeleteTrip,
+                onClearHistory = onClearTripHistory
+            )
+        }
+
         // 5. Permission Manager (Real Android Runtime Permissions)
         item {
             ExpandableGlassPanel(
@@ -635,4 +654,188 @@ private fun SoftwareUpdatesCard() {
             }
         }
     }
+}
+
+
+@Composable
+private fun BluetoothDriveSettingsCard() {
+    val context = LocalContext.current
+    var enabled by remember { mutableStateOf(BluetoothDriveSettings.isEnabled(context)) }
+    var selectedAddress by remember { mutableStateOf(BluetoothDriveSettings.selectedAddress(context)) }
+    var selectedName by remember { mutableStateOf(BluetoothDriveSettings.selectedName(context)) }
+    var showDevices by remember { mutableStateOf(false) }
+    var pairedDevices by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+    var permissionMissing by remember { mutableStateOf(false) }
+
+    fun loadPairedDevices() {
+        val adapter = BluetoothAdapter.getDefaultAdapter()
+        pairedDevices = runCatching {
+            adapter?.bondedDevices.orEmpty().map { device ->
+                (device.name ?: "Bluetooth device") to device.address
+            }.sortedBy { it.first.lowercase() }
+        }.getOrDefault(emptyList())
+        showDevices = true
+    }
+
+    val bluetoothPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        permissionMissing = !granted
+        if (granted) loadPairedDevices()
+    }
+
+    ExpandableGlassPanel(
+        title = "Bluetooth Drive Launch",
+        subtitle = selectedName.ifBlank { "No paired car device selected" } + if (enabled) " · ENABLED" else " · DISABLED",
+        expanded = showDevices || selectedAddress.isNotBlank(),
+        onToggle = {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+            ) {
+                bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            } else {
+                loadPairedDevices()
+            }
+        }
+    ) {
+        Text(
+            "Choose your car's paired Bluetooth device. When it connects, Android posts a notification; tap it to open Drive. Android may block automatic background Activity launches.",
+            style = MaterialTheme.typography.bodySmall,
+            color = TextSecondary
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (selectedAddress.isBlank()) "Selected device: None" else "Selected device: $selectedName",
+            color = GlassWhite,
+            style = MaterialTheme.typography.labelLarge
+        )
+        Button(
+            onClick = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                } else {
+                    loadPairedDevices()
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Choose Paired Bluetooth Device") }
+        if (permissionMissing) {
+            Text("Bluetooth permission is required to list paired devices.", color = TextMuted, style = MaterialTheme.typography.labelSmall)
+        }
+        SettingsToggleRow(
+            title = "Open Drive when car connects",
+            subtitle = "Shows a notification for the selected device",
+            checked = enabled,
+            onCheckedChange = { checked ->
+                if (checked && selectedAddress.isBlank()) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+                    ) bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                    else loadPairedDevices()
+                } else {
+                    enabled = checked
+                    BluetoothDriveSettings.save(context, checked, selectedAddress, selectedName)
+                }
+            }
+        )
+        if (showDevices) {
+            if (pairedDevices.isEmpty()) {
+                Text("No paired devices found. Pair your car stereo in Android Bluetooth settings first.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Button(onClick = {
+                    runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                }) { Text("Open Bluetooth Settings") }
+            } else {
+                pairedDevices.forEach { (name, address) ->
+                    Surface(
+                        onClick = {
+                            selectedName = name
+                            selectedAddress = address
+                            BluetoothDriveSettings.save(context, enabled, address, name)
+                            showDevices = false
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = if (selectedAddress == address) IceBlue.copy(alpha = 0.16f) else Color(0x66101822),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, if (selectedAddress == address) IceBlue else Color(0x223D5264))
+                    ) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(name, color = GlassWhite, style = MaterialTheme.typography.bodyMedium)
+                            Text(address, color = TextMuted, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TripHistoryCard(
+    trips: List<TripRecord>,
+    onDeleteTrip: (String) -> Unit,
+    onClearHistory: () -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var confirmClear by remember { mutableStateOf(false) }
+    ExpandableGlassPanel(
+        title = "Trip History",
+        subtitle = if (trips.isEmpty()) "No completed trips yet" else "${trips.size} saved journeys · stored on this device",
+        expanded = expanded,
+        onToggle = { expanded = !expanded }
+    ) {
+        if (trips.isEmpty()) {
+            Text("Trips start automatically after GPS speed exceeds 15 km/h. A trip is saved after the vehicle remains stopped.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        } else {
+            trips.forEach { trip ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Color(0x66101822),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, IceBlue.copy(alpha = 0.16f))
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(trip.dateLabel, color = GlassWhite, style = MaterialTheme.typography.labelLarge)
+                            TextButton(onClick = { onDeleteTrip(trip.id) }) { Text("DELETE", color = TextMuted) }
+                        }
+                        Text(
+                            "${"%.2f".format(trip.distanceKm)} km  ·  ${formatTripHistoryDuration(trip.durationSeconds)}",
+                            color = IceBlue,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            "Average ${"%.1f".format(trip.averageSpeedKmh)} km/h  ·  Top ${trip.topSpeedKmh} km/h",
+                            color = TextSecondary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+            Button(onClick = { confirmClear = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("Clear Trip History")
+            }
+        }
+    }
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("Clear all trips?") },
+            text = { Text("This permanently deletes all locally saved trip records.") },
+            confirmButton = {
+                Button(onClick = { onClearHistory(); confirmClear = false }) { Text("Clear") }
+            },
+            dismissButton = {
+                Button(onClick = { confirmClear = false }) { Text("Cancel") }
+            }
+        )
+    }
+}
+
+private fun formatTripHistoryDuration(seconds: Long): String {
+    val hours = seconds / 3600
+    val minutes = (seconds % 3600) / 60
+    val remainder = seconds % 60
+    return if (hours > 0) "%d h %02d min".format(hours, minutes) else "%d min %02d sec".format(minutes, remainder)
 }
