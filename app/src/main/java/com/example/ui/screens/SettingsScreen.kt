@@ -129,7 +129,7 @@ fun SettingsScreen(
         item {
             ExpandableGlassPanel(
                 title = "Appearance & Motion",
-                subtitle = if (settings.useAdaptiveAlbumColors) "Adaptive Album Accent · AMOLED Black" else "Official Electric Cyan · AMOLED Black",
+                subtitle = if (settings.useAdaptiveAlbumColors) "Adaptive Album-Art · AMOLED Black" else "${settings.automotiveThemePreset.label} · AMOLED Black",
                 expanded = appearanceExpanded,
                 onToggle = { appearanceExpanded = !appearanceExpanded }
             ) {
@@ -290,7 +290,7 @@ fun SettingsScreen(
                 Text("Overspeed Alert", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
                 Text(
                     if (settings.overspeedThresholdKmh == 0) "Silent visual alert disabled"
-                    else "Pulse the speed ring above undefined km/h",
+                    else "Pulse the speed ring above ${settings.overspeedThresholdKmh} km/h",
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary
                 )
