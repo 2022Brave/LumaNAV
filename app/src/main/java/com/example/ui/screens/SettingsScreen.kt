@@ -685,6 +685,14 @@ private fun BluetoothDriveSettingsCard() {
         permissionMissing = !granted
         if (granted) loadPairedDevices()
     }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted && selectedAddress.isNotBlank()) {
+            enabled = true
+            BluetoothDriveSettings.save(context, true, selectedAddress, selectedName)
+        }
+    }
 
     ExpandableGlassPanel(
         title = "Bluetooth Drive Launch",
@@ -737,6 +745,10 @@ private fun BluetoothDriveSettingsCard() {
                         ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
                     ) bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
                     else loadPairedDevices()
+                } else if (checked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 } else {
                     enabled = checked
                     BluetoothDriveSettings.save(context, checked, selectedAddress, selectedName)
