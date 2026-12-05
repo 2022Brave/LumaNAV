@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
@@ -38,6 +39,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Composable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.DisposableEffect
@@ -166,75 +172,6 @@ fun HudScreen(
             },
         verticalArrangement = Arrangement.spacedBy(if (isLandscapeWide) 8.dp else 10.dp)
     ) {
-        if (toolbarVisible) {
-            Row(
-                modifier = Modifier.statusBarsPadding(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    onClick = { mirrorForWindshield = !mirrorForWindshield },
-                    color = if (mirrorForWindshield) hudAccent.copy(alpha = 0.22f) else Color(0xFF101722),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, hudAccent.copy(alpha = 0.42f))
-                ) {
-                    Text(
-                        text = if (mirrorForWindshield) "MIRROR · ON" else "MIRROR · OFF",
-                        color = GlassWhite,
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                    )
-                }
-                Surface(
-                    onClick = { onSelectModule(AuvionyxModule.DRIVE) },
-                    color = Color(0x66101722),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, hudAccent.copy(alpha = 0.42f))
-                ) {
-                    Text(
-                        text = "✕ EXIT",
-                        color = GlassWhite,
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                    )
-                }
-                Surface(
-                    onClick = {
-                        val nextStyle = when (hudConfig.cockpitStyle) {
-                            com.example.data.model.HudCockpitStyle.DIGITAL_MINIMAL -> com.example.data.model.HudCockpitStyle.ARC_GAUGE
-                            com.example.data.model.HudCockpitStyle.ARC_GAUGE -> com.example.data.model.HudCockpitStyle.WIREFRAME_MAP
-                            com.example.data.model.HudCockpitStyle.WIREFRAME_MAP -> com.example.data.model.HudCockpitStyle.DIGITAL_MINIMAL
-                        }
-                        val nextLayout = when (nextStyle) {
-                            com.example.data.model.HudCockpitStyle.DIGITAL_MINIMAL -> HudLayoutMode.MINIMAL
-                            com.example.data.model.HudCockpitStyle.ARC_GAUGE -> HudLayoutMode.ADVANCED
-                            com.example.data.model.HudCockpitStyle.WIREFRAME_MAP -> HudLayoutMode.NAVIGATION
-                        }
-                        onUpdateHudConfig(hudConfig.copy(cockpitStyle = nextStyle, layoutMode = nextLayout))
-                    },
-                    color = Color(0x66101722),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, hudAccent.copy(alpha = 0.42f))
-                ) {
-                    Text(
-                        text = "${hudConfig.cockpitStyle.label.uppercase()} · TAP TO CYCLE",
-                        color = hudAccent,
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                    )
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.width(132.dp)) {
-                    Text("DISPLAY", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
-                    Slider(value = hudBrightness, onValueChange = { hudBrightness = it }, valueRange = 0.05f..1f)
-                }
-                Column(modifier = Modifier.width(132.dp)) {
-                    Text("ACCENT GLOW", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
-                    Slider(value = glowIntensity, onValueChange = { glowIntensity = it }, valueRange = 0.25f..1f)
-                }
-            }
-        }
         if (hudConfig.cockpitStyle == com.example.data.model.HudCockpitStyle.ARC_GAUGE) {
             ArcGaugeHudLayout(
                 speed = speedDisplay,
@@ -359,6 +296,77 @@ fun HudScreen(
                         onNext = onNextTrack,
                         modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).width(220.dp)
                     )
+                }
+            }
+        }
+        AnimatedVisibility(
+            visible = toolbarVisible,
+            enter = fadeIn(tween(220, easing = com.example.ui.components.LivingFlow.LaminarEasing)) +
+                slideInVertically(tween(260, easing = com.example.ui.components.LivingFlow.LaminarEasing)) { it / 2 },
+            exit = fadeOut(tween(180, easing = com.example.ui.components.LivingFlow.LaminarEasing)) +
+                slideOutVertically(tween(220, easing = com.example.ui.components.LivingFlow.LaminarEasing)) { it / 2 }
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 12.dp),
+                color = Color(0xD9101722),
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, hudAccent.copy(alpha = 0.34f))
+            ) {
+                Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            onClick = {
+                                val nextStyle = when (hudConfig.cockpitStyle) {
+                                    com.example.data.model.HudCockpitStyle.DIGITAL_MINIMAL -> com.example.data.model.HudCockpitStyle.ARC_GAUGE
+                                    com.example.data.model.HudCockpitStyle.ARC_GAUGE -> com.example.data.model.HudCockpitStyle.WIREFRAME_MAP
+                                    com.example.data.model.HudCockpitStyle.WIREFRAME_MAP -> com.example.data.model.HudCockpitStyle.DIGITAL_MINIMAL
+                                }
+                                val nextLayout = when (nextStyle) {
+                                    com.example.data.model.HudCockpitStyle.DIGITAL_MINIMAL -> HudLayoutMode.MINIMAL
+                                    com.example.data.model.HudCockpitStyle.ARC_GAUGE -> HudLayoutMode.ADVANCED
+                                    com.example.data.model.HudCockpitStyle.WIREFRAME_MAP -> HudLayoutMode.NAVIGATION
+                                }
+                                onUpdateHudConfig(hudConfig.copy(cockpitStyle = nextStyle, layoutMode = nextLayout))
+                                toolbarInteraction += 1
+                            },
+                            color = Color(0x66101722), shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, hudAccent.copy(alpha = 0.42f))
+                        ) {
+                            Text(hudConfig.cockpitStyle.label.uppercase(), color = hudAccent,
+                                style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
+                        }
+                        Surface(
+                            onClick = { mirrorForWindshield = !mirrorForWindshield; toolbarInteraction += 1 },
+                            color = if (mirrorForWindshield) hudAccent.copy(alpha = 0.22f) else Color(0x66101722),
+                            shape = RoundedCornerShape(50), border = BorderStroke(1.dp, hudAccent.copy(alpha = 0.42f))
+                        ) {
+                            Text(if (mirrorForWindshield) "MIRROR · ON" else "MIRROR · OFF", color = GlassWhite,
+                                style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Surface(
+                            onClick = { onSelectModule(AuvionyxModule.DRIVE) },
+                            color = Color(0x66101722), shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, hudAccent.copy(alpha = 0.42f))
+                        ) {
+                            Text("✕ EXIT", color = GlassWhite, style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("DISPLAY", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                            Slider(value = hudBrightness, onValueChange = { hudBrightness = it; toolbarInteraction += 1 }, valueRange = 0.05f..1f)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("ACCENT GLOW", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                            Slider(value = glowIntensity, onValueChange = { glowIntensity = it; toolbarInteraction += 1 }, valueRange = 0.25f..1f)
+                        }
+                    }
                 }
             }
         }
@@ -653,7 +661,7 @@ private fun AuvionyxNativeMapPanel(
                 style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 12.dp)
+                    .padding(bottom = 112.dp)
                     .background(Color(0xCC03070C), RoundedCornerShape(20.dp))
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             )

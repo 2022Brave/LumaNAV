@@ -536,7 +536,7 @@ fun CockpitMediaPlayerCard(
                 )
             )
         }
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)))
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (compactMode) 0.38f else 0.42f)))
     LiquidGlassCockpitCard(
         modifier = Modifier.fillMaxSize()
             .testTag(if (compactMode) "idle_media_card" else "active_media_card")

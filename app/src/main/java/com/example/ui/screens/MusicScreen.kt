@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import kotlin.math.sin
 import com.example.ui.components.LivingFlow
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Path
@@ -105,6 +106,7 @@ fun MusicScreen(
     onToggleRepeat: () -> Unit,
     onSeek: (Int) -> Unit,
     onToggleAdaptiveColors: (Boolean) -> Unit,
+    onChromeInteraction: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val track = mediaState.currentTrack
@@ -134,154 +136,106 @@ fun MusicScreen(
     val panelBottom by animateColorAsState(paletteColors.secondary, tween(450), label = "obsidianPanelBottom")
     val mediaAccent by animateColorAsState(paletteColors.accent, tween(450), label = "obsidianMediaAccent")
 
-    Box(modifier = modifier.fillMaxSize().then(if (isLandscapeWide) Modifier.statusBarsPadding() else Modifier).background(Color.Black)) {
-        if (isLandscapeWide) {
-            Row(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(0.48f).fillMaxHeight()) {
-                    Crossfade(targetState = artwork, animationSpec = tween(350), label = "musicFullBleedArt") { image ->
-                        if (image != null) {
-                            Image(image.asImageBitmap(), "Album artwork", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                        } else {
-                            AlbumArtworkArt(track.artVariant, mediaAccent, 0.dp, Modifier.fillMaxSize())
-                        }
-                    }
-                    Box(
-                        Modifier.fillMaxSize().background(
-                            Brush.horizontalGradient(
-                                0f to Color.Transparent,
-                                0.58f to panelTop.copy(alpha = 0.42f),
-                                1f to panelTop
-                            )
-                        )
-                    )
-                }
-                Column(
-                    Modifier.weight(0.52f).fillMaxHeight()
-                        .background(Brush.verticalGradient(listOf(panelTop, panelBottom, Color.Black)))
-                        .background(Brush.radialGradient(listOf(mediaAccent.copy(alpha = 0.10f), Color.Transparent)))
-                        .padding(start = 12.dp, end = 30.dp, top = 22.dp, bottom = 20.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                        MediaSourcePill(mediaState, track.source.label, mediaAccent)
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(track.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold,
-                                maxLines = 1, modifier = Modifier.fillMaxWidth().basicMarquee())
-                            Text(track.artist, color = Color.White.copy(alpha = 0.80f), style = MaterialTheme.typography.titleMedium,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (track.album.isNotBlank()) Text(track.album, color = Color.White.copy(alpha = 0.58f),
-                                style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    MusicProgress(mediaState, duration, mediaAccent, onSeek, animatedWave = true)
-                    MusicTransport(mediaState, mediaAccent, onToggleShuffle, onPrevTrack, onPlayPause, onNextTrack, onToggleRepeat, large = true)
-                }
-            }
-        } else {
-            Column(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxWidth().weight(0.52f)) {
-                    Crossfade(targetState = artwork, animationSpec = tween(350), label = "musicPortraitFullBleedArt") { image ->
-                        if (image != null) {
-                            Image(image.asImageBitmap(), "Album artwork", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                        } else {
-                            AlbumArtworkArt(track.artVariant, mediaAccent, 0.dp, Modifier.fillMaxSize())
-                        }
-                    }
-                    Box(Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(
-                            0f to Color.Transparent,
-                            0.54f to panelTop.copy(alpha = 0.24f),
-                            1f to panelTop
-                        )
-                    ))
-                    MediaSourcePill(
-                        mediaState,
-                        if (mediaState.isExternalSessionActive) mediaState.externalAppLabel ?: "NOW PLAYING" else "LUMANAV PLAYER",
-                        Color.White
-                    )
-                }
-                Column(
-                    Modifier.fillMaxWidth().weight(0.48f)
-                        .background(Brush.verticalGradient(listOf(panelTop, panelBottom, Color.Black)))
-                        .padding(horizontal = 24.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(track.title, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold,
-                            maxLines = 1, modifier = Modifier.fillMaxWidth().basicMarquee())
-                        Text(track.artist, color = Color.White.copy(alpha = 0.80f), style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    MusicProgress(mediaState, duration, mediaAccent, onSeek, animatedWave = true)
-                    MusicTransport(mediaState, mediaAccent, onToggleShuffle, onPrevTrack, onPlayPause, onNextTrack, onToggleRepeat, large = false)
-                }
-            }
-        }
-    }
-}
-
-private data class ObsidianPaletteColors(
-    val dominant: Color = Color(0xFF002B36),
-    val secondary: Color = Color(0xFF000000),
-    val accent: Color = Color(0xFF00D9F5)
-)
-
-@Composable
-private fun MediaSourcePill(state: MediaPlayerState, fallback: String, accent: Color) {
-    Surface(
-        modifier = Modifier.padding(start = 20.dp, top = 18.dp),
-        color = Color.Black.copy(alpha = 0.34f),
-        shape = RoundedCornerShape(50),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
-    ) {
-        Text(
-            text = if (state.isExternalSessionActive) state.externalAppLabel ?: fallback else fallback,
-            color = Color.White.copy(alpha = 0.92f),
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
-        )
-    }
-}
-
-@Composable
-private fun MusicArtwork(track: MediaTrack, state: MediaPlayerState, modifier: Modifier = Modifier, landscape: Boolean = false) {
     Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
-            .background(Color(0xFF090E16))
-            .then(
-                Modifier.background(
-                    Brush.linearGradient(
-                        listOf(GlassWhite.copy(alpha = 0.06f), ElectricCyan.copy(alpha = 0.04f))
+        modifier = modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(panelTop, panelBottom, Color.Black)))
+            .pointerInput(isLandscapeWide) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.changes.any { it.pressed }) onChromeInteraction()
+                    }
+                }
+            }
+    ) {
+        // Artwork intentionally extends underneath the controls: no split-panel seam.
+        if (isLandscapeWide) {
+            Box(
+                Modifier.fillMaxHeight().fillMaxWidth(0.69f).align(Alignment.CenterStart)
+            ) {
+                Crossfade(targetState = artwork, animationSpec = tween(350), label = "musicFullBleedArt") { image ->
+                    if (image != null) {
+                        Image(image.asImageBitmap(), "Album artwork", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    } else {
+                        AlbumArtworkArt(track.artVariant, mediaAccent, 0.dp, Modifier.fillMaxSize())
+                    }
+                }
+            }
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.horizontalGradient(
+                        0f to Color.Transparent,
+                        0.25f to Color.Transparent,
+                        0.50f to panelTop.copy(alpha = 0.72f),
+                        0.68f to panelTop,
+                        1f to panelTop
                     )
                 )
             )
-    ) {
-        val artwork = state.externalArtwork
-        if (artwork != null) {
-            Image(
-                bitmap = artwork.asImageBitmap(),
-                contentDescription = "Album artwork",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else if (landscape && state.isPlaying) {
-            Box(
-                modifier = Modifier.fillMaxSize().background(
-                    Brush.radialGradient(listOf(track.adaptiveColor.copy(alpha = 0.42f), Color(0xFF030609)))
-                ),
-                contentAlignment = Alignment.Center
+            Column(
+                Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.56f)
+                    .background(Brush.verticalGradient(listOf(panelTop.copy(alpha = 0.20f), panelBottom.copy(alpha = 0.28f), Color.Black.copy(alpha = 0.10f))))
+                    .padding(start = 12.dp, end = 30.dp, top = 22.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Icon(Icons.Outlined.MusicNote, contentDescription = null, tint = track.adaptiveColor.copy(alpha = 0.7f), modifier = Modifier.size(72.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    MediaSourcePill(mediaState, track.source.label, mediaAccent)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(track.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 1, modifier = Modifier.fillMaxWidth().basicMarquee())
+                        Text(track.artist, color = Color.White.copy(alpha = 0.80f), style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (track.album.isNotBlank()) Text(track.album, color = Color.White.copy(alpha = 0.58f),
+                            style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                MusicProgress(mediaState, duration, mediaAccent, onSeek, animatedWave = true)
+                MusicTransport(mediaState, mediaAccent, onToggleShuffle, onPrevTrack, onPlayPause, onNextTrack, onToggleRepeat, large = true)
             }
         } else {
-            AlbumArtworkArt(
-                artVariant = track.artVariant,
-                accentColor = track.adaptiveColor,
-                cornerRadius = 20.dp,
-                modifier = Modifier.fillMaxSize()
+            Box(Modifier.fillMaxWidth().fillMaxHeight(0.65f).align(Alignment.TopCenter)) {
+                Crossfade(targetState = artwork, animationSpec = tween(350), label = "musicPortraitFullBleedArt") { image ->
+                    if (image != null) {
+                        Image(image.asImageBitmap(), "Album artwork", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    } else {
+                        AlbumArtworkArt(track.artVariant, mediaAccent, 0.dp, Modifier.fillMaxSize())
+                    }
+                }
+            }
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.25f to Color.Transparent,
+                        0.50f to panelTop.copy(alpha = 0.72f),
+                        0.68f to panelTop,
+                        1f to panelTop
+                    )
+                )
             )
+            MediaSourcePill(
+                mediaState,
+                if (mediaState.isExternalSessionActive) mediaState.externalAppLabel ?: "NOW PLAYING" else "LUMANAV PLAYER",
+                Color.White,
+                portrait = true
+            )
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.57f)
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(track.title, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 1, modifier = Modifier.fillMaxWidth().basicMarquee())
+                    Text(track.artist, color = Color.White.copy(alpha = 0.80f), style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                MusicProgress(mediaState, duration, mediaAccent, onSeek, animatedWave = true)
+                MusicTransport(mediaState, mediaAccent, onToggleShuffle, onPrevTrack, onPlayPause, onNextTrack, onToggleRepeat, large = false)
+            }
         }
+
+
     }
 }
 
