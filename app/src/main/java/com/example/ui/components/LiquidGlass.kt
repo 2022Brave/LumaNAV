@@ -720,6 +720,7 @@ fun GlassNavigationRail(
     onSelectModule: (AuvionyxModule) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val railAccent = LocalAuvionyxPalette.current.accentPrimary
     val railItems = listOf(
         Triple(AuvionyxModule.DRIVE, Icons.Outlined.Home, "Drive"),
         Triple(AuvionyxModule.MAPS, Icons.Outlined.Navigation, "Maps"),
@@ -730,14 +731,14 @@ fun GlassNavigationRail(
     )
     LiquidGlassCockpitCard(
         modifier = modifier.fillMaxHeight(),
-        cornerRadius = 30.dp,
+        cornerRadius = 18.dp,
         bottomCyanBloom = false,
         translucentFloating = true,
-        contentPadding = PaddingValues(vertical = 12.dp, horizontal = 6.dp)
+        contentPadding = PaddingValues(vertical = 5.dp, horizontal = 4.dp)
     ) {
         Column(
             modifier = Modifier.fillMaxHeight().heightIn(min = 328.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             railItems.forEach { (module, icon, label) ->
@@ -749,13 +750,12 @@ fun GlassNavigationRail(
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     testTag = "rail_${module.route}"
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(imageVector = if (module == AuvionyxModule.DRIVE && selected) Icons.Filled.Home else icon, contentDescription = label, tint = if (selected) GlassWhite else GlassWhite.copy(alpha = 0.82f), modifier = Modifier.size(21.dp))
-                        Text(text = label, style = MaterialTheme.typography.labelMedium, color = if (selected) GlassWhite else TextSecondary, maxLines = 1)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center) {
+                        Icon(imageVector = icon, contentDescription = label,
+                            tint = if (selected) railAccent else TextSecondary, modifier = Modifier.size(20.dp))
+                        Text(label, style = MaterialTheme.typography.labelSmall,
+                            color = if (selected) railAccent else TextSecondary, maxLines = 1)
                     }
                 }
             }
