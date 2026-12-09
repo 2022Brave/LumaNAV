@@ -332,8 +332,9 @@ private fun LandscapeCockpitSurface(
             .background(Color.Black).padding(if (isIdleCockpit) 10.dp else 4.dp)
             .testTag(if (isIdleCockpit) "idle_cockpit_root" else "active_cockpit_root")
     ) {
+        val cockpitWidth = maxWidth
         val short = maxHeight < 310.dp
-        val instrumentWeight = if (maxWidth < 540.dp) 0.40f else 0.35f
+        val instrumentWeight = if (cockpitWidth < 540.dp) 0.40f else 0.35f
         val expanded = mediaExpanded && !short
         val mediaHeight by animateDpAsState(
             targetValue = if (expanded) 90.dp else 64.dp,
@@ -364,7 +365,7 @@ private fun LandscapeCockpitSurface(
                         nextTurnRoad = resolved.nextTurnRoad,
                         modifier = Modifier.fillMaxWidth().weight(1f)
                     )
-                    if (mapsPulse.isNavigating && !short && maxWidth >= 540.dp) {
+                    if (mapsPulse.isNavigating && !short && cockpitWidth >= 540.dp) {
                         Surface(color = Color(0xFF11161B), shape = RoundedCornerShape(14.dp)) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween) {
@@ -414,7 +415,7 @@ private fun LandscapeCockpitSurface(
                         IconButton(onClick = onNextTrack, modifier = Modifier.size(48.dp).testTag("precision_media_next")) {
                             Icon(Icons.Outlined.SkipNext, "Next track", tint = GlassWhite)
                         }
-                        if (!short && maxWidth >= 420.dp) {
+                        if (!short && cockpitWidth >= 420.dp) {
                             IconButton(onClick = { mediaExpanded = !mediaExpanded }, modifier = Modifier.size(48.dp)) {
                                 Text(if (expanded) "⌄" else "⌃", color = accent, style = MaterialTheme.typography.titleLarge)
                             }
