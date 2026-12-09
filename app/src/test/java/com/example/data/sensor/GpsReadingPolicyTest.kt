@@ -38,6 +38,14 @@ class GpsReadingPolicyTest {
     }
 
     @Test
+    fun independentFreshnessWatchdogExpiresSilentGps() {
+        assertFalse(GpsReadingPolicy.hasLiveFixExpired(1_000L, 16_000L))
+        assertTrue(GpsReadingPolicy.hasLiveFixExpired(1_000L, 16_001L))
+        assertTrue(GpsReadingPolicy.hasLiveFixExpired(2_000L, 1_000L))
+        assertFalse(GpsReadingPolicy.hasLiveFixExpired(17_000L, 17_100L))
+    }
+
+    @Test
     fun headingSmoothingUsesShortestArcAndHoldsWhileStationary() {
         assertEquals(356, GpsReadingPolicy.stabilizedHeading(350, 10, 60))
         assertEquals(350, GpsReadingPolicy.stabilizedHeading(350, 90, 0))

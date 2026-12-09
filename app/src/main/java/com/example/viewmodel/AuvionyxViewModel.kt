@@ -612,9 +612,6 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             )
                         }
                         _mapsPulse.update { state ->
-                            val confirmed = state.confirmedDestination
-                            val cLat = confirmed?.latitude
-                            val cLon = confirmed?.longitude
                             val routeMatch = if (state.routePolylineGeo.size >= 2) {
                                 RouteMatcher.matchLocationToRoute(
                                     latitude = reading.latitude,
@@ -628,27 +625,17 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                 val accuracyAllowance = (reading.accuracyMeters ?: 0f) * 2.0
                                 it.distanceToRouteMeters <= maxOf(75.0, accuracyAllowance)
                             }
-                            val updatedDist = when {
-                                acceptableRouteMatch != null -> {
-                                    (acceptableRouteMatch.remainingDistanceMeters / 1000.0).toFloat()
-                                }
-                                cLat != null && cLon != null && !state.isExternalGoogleMapsSyncActive -> {
-                                    DestinationSearchRepository.haversineKm(
-                                        reading.latitude,
-                                        reading.longitude,
-                                        cLat,
-                                        cLon
-                                    )
-                                }
-                                else -> null
-                            }
+                            // A straight-line distance is not a driving-route estimate.
+                            val updatedDist = acceptableRouteMatch
+                                ?.takeIf { isFreshLiveFix && state.isNavigating && !state.isExternalGoogleMapsSyncActive }
+                                ?.let { (it.remainingDistanceMeters / 1000.0).toFloat() }
                             if (updatedDist != null) {
                                 _telemetry.update { t ->
                                     t.copy(remainingDistanceKm = updatedDist)
                                 }
                             }
                             state.copy(
-                                currentLatLon = latLon,
+                                currentLatLon = if (isFreshLiveFix || state.currentLatLon == null) latLon else state.currentLatLon,
                                 gpsServiceState = if (isFreshLiveFix) {
                                     ServiceAvailabilityState.LIVE
                                 } else {
@@ -697,8 +684,10 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             maybeReverseGeocodeAndWeather(reading.latitude, reading.longitude)
                         }
                     } else {
+                        offRouteGuard.reset()
                         _telemetry.update {
-                            it.copy(isLiveGpsActive = false, isLocationFallback = false, speedKmh = 0)
+                            it.copy(isLiveGpsActive = false, isLocationFallback = true, speedKmh = 0,
+                                gpsAccuracyMeters = null, altitudeMeters = null, currentLocationLabel = "GPS signal lost")
                         }
                         _mapsPulse.update {
                             it.copy(
@@ -712,6 +701,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             _telemetry.update {
                 it.copy(
                     isLiveGpsActive = false,
+                    speedKmh = 0,
+                    gpsAccuracyMeters = null,
                     currentLocationLabel = "Location Permission Required"
                 )
             }
@@ -833,7 +824,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         val state = _mediaState.value
         if (state.isExternalSessionActive) {
             mediaSessionBridge.dispatchTransportPlayPause(state.isPlaying)
-            _mediaState.update { it.copy(isPlaying = !state.isPlaying) }
+            // The next actual media snapshot confirms whether the command succeeded.
             return
         }
         val nextPlaying = !state.isPlaying
@@ -874,7 +865,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         val clamped = seconds.coerceIn(0, state.currentTrack.durationSec)
         if (state.isExternalSessionActive) {
             mediaSessionBridge.dispatchSeek(clamped * 1000L)
-            _mediaState.update { it.copy(positionSec = clamped, externalPositionSec = clamped) }
+            // Do not display a seek position until the external player reports it.
             return
         }
         _mediaState.update { it.copy(positionSec = clamped) }
@@ -980,25 +971,11 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun confirmDestinationCandidate(candidate: DestinationCandidate) {
-        val currentGeo = _mapsPulse.value.currentLatLon
+        // Cancel an in-flight route for the previous destination.
+        routeJob?.cancel()
+        routeJob = null
         val cLat = candidate.latitude
         val cLon = candidate.longitude
-        val approxKm = if (currentGeo != null && cLat != null && cLon != null) {
-            DestinationSearchRepository.haversineKm(
-                currentGeo.first,
-                currentGeo.second,
-                cLat,
-                cLon
-            )
-        } else {
-            0f
-        }
-        val approxMin = if (approxKm > 0f) (approxKm * 1.6f).roundToInt().coerceAtLeast(1) else 0
-        val etaStr = if (approxMin > 0) {
-            SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(System.currentTimeMillis() + approxMin * 60_000L))
-        } else {
-            "--:--"
-        }
 
         _mapsPulse.update {
             it.copy(
@@ -1018,13 +995,14 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         }
         _telemetry.update {
             it.copy(
-                nextTurnDistanceLabel = if (approxKm > 0f) String.format(Locale.US, "%.1f km", approxKm) else "--",
+                nextTurnDistanceLabel = "--",
                 nextTurnRoad = candidate.name,
-                nextTurnInstruction = candidate.addressSummary,
+                nextTurnInstruction = "Waiting for a driving route",
                 destinationLabel = candidate.name,
-                remainingDistanceKm = approxKm,
-                remainingMinutes = approxMin,
-                etaTimeLabel = etaStr
+                remainingDistanceKm = 0f,
+                remainingMinutes = 0,
+                etaTimeLabel = "--:--",
+                journeyProgress = 0f
             )
         }
 
@@ -1068,19 +1046,20 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         }
         if (routeJob?.isActive == true) return
         routeJob = viewModelScope.launch {
-            _mapsPulse.update { it.copy(isNavigating = false, navigationSourceLabel = "Calculating route", destinationSearchMessage = "Calculating a driving route…") }
+            val retainingRoute = _mapsPulse.value.isNavigating && _mapsPulse.value.routePolylineGeo.size >= 2
+            _mapsPulse.update { it.copy(navigationSourceLabel = if (retainingRoute) "Rerouting" else "Calculating route", destinationSearchMessage = "Calculating a driving route…") }
             try {
                 val liveRoute = destinationSearchRepo.fetchDrivingRoute(
                     startLat = currentGeo.first, startLon = currentGeo.second,
                     endLat = endLat, endLon = endLon, destinationFallbackName = candidate.name
                 )
+                if (!isActive || _mapsPulse.value.confirmedDestination != candidate || _mapsPulse.value.isExternalGoogleMapsSyncActive) return@launch
                 if (liveRoute == null || liveRoute.polylinePoints.size < 2) {
-                    _mapsPulse.update { it.copy(isNavigating = false, navigationSourceLabel = "Route unavailable", mapsServiceState = ServiceAvailabilityState.API_UNAVAILABLE, destinationSearchMessage = "The routing service did not return a drivable route. Check your internet connection and try again.") }
+                    _mapsPulse.update { it.copy(isNavigating = retainingRoute, navigationSourceLabel = if (retainingRoute) "Reroute unavailable · previous route" else "Route unavailable", mapsServiceState = ServiceAvailabilityState.API_UNAVAILABLE, destinationSearchMessage = "The routing service did not return a drivable route. Check your internet connection and try again.") }
                     return@launch
                 }
-                // Valhalla may report route length in metres despite the requested kilometre units.
-                // OSRM is already converted to kilometres in DestinationSearchRepository.
-                val routeDistanceKm = if (liveRoute.distanceKm >= 1_000f) liveRoute.distanceKm / 1_000f else liveRoute.distanceKm
+                // Both provider parsers return kilometres; magnitude is not a unit indicator.
+                val routeDistanceKm = liveRoute.distanceKm
                 val routeItem = RouteAlternative(
                     id = "osrm_primary", name = candidate.name, viaRoad = liveRoute.nextTurnRoad,
                     durationMin = liveRoute.durationMinutes, distanceKm = routeDistanceKm,
@@ -1089,7 +1068,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 _mapsPulse.update { it.copy(routePolylineGeo = liveRoute.polylinePoints, routes = listOf(routeItem), isNavigating = true, mapsServiceState = ServiceAvailabilityState.LIVE, navigationSourceLabel = "LumaNAV · ${liveRoute.routingProvider}", destinationSearchMessage = "Route ready · " + routeDistanceKm + " km · " + liveRoute.durationMinutes + " min") }
                 _telemetry.update { it.copy(nextTurnDistanceLabel = liveRoute.nextTurnDistanceLabel, nextTurnRoad = liveRoute.nextTurnRoad, nextTurnInstruction = liveRoute.nextTurnInstruction, remainingDistanceKm = routeDistanceKm, remainingMinutes = liveRoute.durationMinutes, etaTimeLabel = liveRoute.etaTimeLabel, journeyProgress = 0f) }
             } finally {
-                routeJob = null
+                if (routeJob == coroutineContext[Job]) routeJob = null
             }
         }
     }

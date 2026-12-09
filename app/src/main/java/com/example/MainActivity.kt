@@ -106,6 +106,7 @@ import com.example.ui.screens.MusicScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.AuvionyxTheme
 import com.example.ui.theme.GlassWhite
+import com.example.ui.theme.LocalAuvionyxPalette
 import com.example.ui.theme.LocalAuvionyxMotion
 import com.example.ui.theme.ObsidianBlack
 import com.example.ui.theme.TextSecondary
@@ -666,6 +667,7 @@ private fun SmartphoneBottomNavBar(
     activeModule: AuvionyxModule,
     onSelectModule: (AuvionyxModule) -> Unit
 ) {
+    val navAccent = LocalAuvionyxPalette.current.accentPrimary
     val navItems = listOf(
         Triple(AuvionyxModule.DRIVE, Icons.Outlined.Home, "Drive"),
         Triple(AuvionyxModule.MAPS, Icons.Outlined.Navigation, "Maps"),
@@ -676,9 +678,9 @@ private fun SmartphoneBottomNavBar(
     )
     Surface(
         modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 12.dp, vertical = 6.dp),
-        color = Color(0xE60B0F15),
-        shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(0.8.dp, GlassWhite.copy(alpha = 0.16f))
+        color = Color(0xF211161B),
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(0.7.dp, GlassWhite.copy(alpha = 0.10f))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
@@ -695,9 +697,9 @@ private fun SmartphoneBottomNavBar(
                     modifier = Modifier.weight(1f).height(52.dp)
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Icon(imageVector = icon, contentDescription = label, tint = if (selected) GlassWhite else TextSecondary, modifier = Modifier.size(19.dp))
+                        Icon(imageVector = icon, contentDescription = label, tint = if (selected) navAccent else TextSecondary, modifier = Modifier.size(21.dp))
                         Spacer(Modifier.height(2.dp))
-                        Text(text = label, style = MaterialTheme.typography.labelSmall, color = if (selected) GlassWhite else TextSecondary, maxLines = 1)
+                        Text(text = label, style = MaterialTheme.typography.labelSmall, color = if (selected) navAccent else TextSecondary, maxLines = 1)
                     }
                 }
             }
