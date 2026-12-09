@@ -175,73 +175,18 @@ fun LiquidGlassCockpitCard(
     val accent = accentOverride ?: palette.accentPrimary
     val shape = RoundedCornerShape(cornerRadius)
 
-    val borderBrush = Brush.linearGradient(
-        colors = listOf(
-            GlassWhite.copy(alpha = if (highlighted) 0.55f else 0.34f),
-            accent.copy(alpha = if (highlighted) 0.72f else 0.36f),
-            DeepBlue.copy(alpha = 0.28f),
-            accent.copy(alpha = 0.42f)
-        )
-    )
-
-    val topSurface = if (translucentFloating) Color(0x9E0A1320) else Color(0xCC0A121D)
-    val midSurface = if (translucentFloating) Color(0x8804080F) else Color(0xD9050910)
-
+    // Quiet graphite glass: one neutral surface, one subtle edge, and a restrained
+    // accent only for important states. Avoid layered blue/cyan gradients over maps.
+    val surface = if (translucentFloating) Color(0xE611161B) else Color(0xFF11161B)
+    val edge = if (highlighted) accent.copy(alpha = if (bottomCyanBloom) 0.32f else 0.22f)
+        else GlassWhite.copy(alpha = 0.09f)
     Box(
         modifier = modifier
             .clip(shape)
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(topSurface, midSurface)
-                )
-            )
-            .drawBehind {
-                // Upper-left diagonal white-ice frosted glass reflection
-                drawRoundRect(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            GlassWhite.copy(alpha = 0.14f),
-                            IceBlue.copy(alpha = 0.05f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.14f, size.height * 0.06f),
-                        radius = size.maxDimension * 0.65f
-                    ),
-                    cornerRadius = CornerRadius(cornerRadius.toPx(), cornerRadius.toPx())
-                )
-                // Crisp top edge white specular hairline
-                drawLine(
-                    brush = Brush.horizontalGradient(
-                        listOf(
-                            Color.Transparent,
-                            GlassWhite.copy(alpha = 0.45f),
-                            IceBlue.copy(alpha = 0.25f),
-                            Color.Transparent
-                        )
-                    ),
-                    start = Offset(cornerRadius.toPx() * 0.55f, 0.9.dp.toPx()),
-                    end = Offset(size.width - cornerRadius.toPx() * 0.55f, 0.9.dp.toPx()),
-                    strokeWidth = 1.dp.toPx()
-                )
-                // Restrained bottom-center cyan illumination bloom
-                if (bottomCyanBloom) {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(accent.copy(alpha = 0.26f), Color.Transparent),
-                            center = Offset(size.width * 0.5f, size.height),
-                            radius = size.width * 0.42f
-                        ),
-                        radius = size.width * 0.42f,
-                        center = Offset(size.width * 0.5f, size.height)
-                    )
-                }
-            }
-            .border(BorderStroke(0.9.dp, borderBrush), shape)
+            .background(surface)
+            .border(BorderStroke(0.7.dp, edge), shape)
     ) {
-        Column(
-            modifier = Modifier.padding(contentPadding),
-            content = content
-        )
+        Column(modifier = Modifier.padding(contentPadding), content = content)
     }
 }
 
@@ -264,76 +209,20 @@ fun LiquidGlassLens(
     val accent = palette.accentPrimary
     val shape = RoundedCornerShape(cornerRadius)
 
-    val lensScale by animateFloatAsState(
-        targetValue = if (selected) 1.0f else 0.97f,
+    val fill by animateColorAsState(
+        targetValue = if (selected) accent.copy(alpha = 0.15f) else Color.Transparent,
         animationSpec = if (reducedMotion) tween(0) else tween(
             durationMillis = LivingFlow.CompactDurationMs,
             easing = LivingFlow.LaminarEasing
         ),
-        label = "lensScale"
+        label = "lensFill"
     )
-    val bgAlpha by animateFloatAsState(
-        targetValue = if (selected) 0.34f else 0.07f,
-        animationSpec = if (reducedMotion) tween(0) else tween(
-            durationMillis = LivingFlow.CompactDurationMs,
-            easing = LivingFlow.LaminarEasing
-        ),
-        label = "lensAlpha"
-    )
-    val borderColor by animateColorAsState(
-        targetValue = if (selected) accent else GlassWhite.copy(alpha = 0.18f),
-        animationSpec = if (reducedMotion) tween(0) else tween(
-            durationMillis = LivingFlow.CompactDurationMs,
-            easing = LivingFlow.LaminarEasing
-        ),
-        label = "lensBorder"
-    )
-
     Box(
         modifier = modifier
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .minimumInteractiveComponentSize()
-            .graphicsLayer {
-                scaleX = lensScale
-                scaleY = lensScale
-            }
-            .drawBehind {
-                if (selected) {
-                    drawRoundRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(accent.copy(alpha = 0.24f), Color.Transparent),
-                            center = Offset(size.width / 2f, size.height / 2f),
-                            radius = size.maxDimension * 0.72f
-                        ),
-                        cornerRadius = CornerRadius(cornerRadius.toPx(), cornerRadius.toPx())
-                    )
-                }
-            }
             .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    colors = if (selected) {
-                        listOf(
-                            GlassWhite.copy(alpha = 0.14f),
-                            accent.copy(alpha = bgAlpha),
-                            DeepBlue.copy(alpha = 0.52f)
-                        )
-                    } else {
-                        listOf(GlassSurfaceLow, DarkNeonFill)
-                    }
-                )
-            )
-            .border(
-                width = if (selected) 1.3.dp else 1.dp,
-                brush = Brush.linearGradient(
-                    colors = if (selected) {
-                        listOf(GlassWhite.copy(alpha = 0.65f), borderColor, IceBlue.copy(alpha = 0.7f))
-                    } else {
-                        listOf(GlassWhite.copy(alpha = 0.20f), GlassWhite.copy(alpha = 0.06f))
-                    }
-                ),
-                shape = shape
-            )
+            .background(fill)
             .auvionyxBounceClick(onClick = onClick),
         contentAlignment = Alignment.Center,
         content = content

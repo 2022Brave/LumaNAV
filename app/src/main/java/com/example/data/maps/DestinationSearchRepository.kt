@@ -364,7 +364,7 @@ class DestinationSearchRepository(private val context: Context) {
         }.getOrNull()
     }
 
-    private fun parseValhallaRoute(json: JSONObject, destinationFallbackName: String): LiveDrivingRoute? {
+    internal fun parseValhallaRoute(json: JSONObject, destinationFallbackName: String): LiveDrivingRoute? {
         val trip = json.optJSONObject("trip") ?: return null
         val summary = trip.optJSONObject("summary") ?: return null
         val legs = trip.optJSONArray("legs") ?: return null
@@ -374,7 +374,9 @@ class DestinationSearchRepository(private val context: Context) {
         if (points.size < 2) return null
 
         val distanceKm = summary.optDouble("length", 0.0).toFloat()
-        val durationMinutes = (summary.optDouble("time", 0.0) / 60.0).roundToInt().coerceAtLeast(1)
+        val seconds = summary.optDouble("time", Double.NaN)
+        if (!distanceKm.isFinite() || distanceKm < 0f || !seconds.isFinite() || seconds < 0.0) return null
+        val durationMinutes = (seconds / 60.0).roundToInt().coerceAtLeast(1)
         val maneuvers = leg.optJSONArray("maneuvers")
         val next = when {
             maneuvers != null && maneuvers.length() > 1 -> maneuvers.optJSONObject(1)
@@ -402,10 +404,11 @@ class DestinationSearchRepository(private val context: Context) {
         )
     }
 
-    private fun parseOsrmRoute(json: JSONObject, destinationFallbackName: String): LiveDrivingRoute? {
+    internal fun parseOsrmRoute(json: JSONObject, destinationFallbackName: String): LiveDrivingRoute? {
         val route = json.optJSONArray("routes")?.optJSONObject(0) ?: return null
         val distanceMeters = route.optDouble("distance", 0.0)
         val durationSeconds = route.optDouble("duration", 0.0)
+        if (!distanceMeters.isFinite() || distanceMeters < 0.0 || !durationSeconds.isFinite() || durationSeconds < 0.0) return null
         val distanceKm = (distanceMeters / 1000.0).toFloat()
         val durationMinutes = (durationSeconds / 60.0).roundToInt().coerceAtLeast(1)
         val coordinates = route.optJSONObject("geometry")?.optJSONArray("coordinates")

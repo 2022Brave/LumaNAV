@@ -33,6 +33,9 @@ object GpsReadingPolicy {
     fun isFreshLiveFix(isLastKnown: Boolean, ageMillis: Long): Boolean =
         !isLastKnown && ageMillis in 0..LIVE_FIX_FRESHNESS_MILLIS
 
+    fun hasLiveFixExpired(fixElapsedMillis: Long, nowElapsedMillis: Long): Boolean =
+        !isFreshLiveFix(false, nowElapsedMillis - fixElapsedMillis)
+
     fun stabilizedHeading(previousDegrees: Int, targetDegrees: Int, speedKmh: Int): Int {
         val previous = normalizeBearing(previousDegrees.toFloat())
         if (speedKmh < MIN_BEARING_SPEED_KMH) return previous.roundToInt() % 360

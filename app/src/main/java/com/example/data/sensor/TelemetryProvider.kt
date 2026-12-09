@@ -9,8 +9,11 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
 import android.os.Looper
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlin.math.roundToInt
@@ -52,6 +55,7 @@ class TelemetryProvider(private val context: Context) {
     @SuppressLint("MissingPermission")
     fun observeGpsLocation(): Flow<LiveGpsReading?> = callbackFlow {
         var lastAcceptedTimestampMillis = 0L
+        var lastLiveFixElapsedMillis: Long? = null
         val acceptedSpeedSamples = ArrayDeque<Float>(3)
         if (!hasLocationPermission()) {
             trySend(null)
@@ -67,7 +71,8 @@ class TelemetryProvider(private val context: Context) {
         }
 
         fun emitLocation(location: Location, isLastKnown: Boolean) {
-            val ageMillis = (System.currentTimeMillis() - location.time).coerceAtLeast(0L)
+            val fixElapsedMillis = location.elapsedRealtimeNanos / 1_000_000L
+            val ageMillis = SystemClock.elapsedRealtime() - fixElapsedMillis
             val accuracy = if (location.hasAccuracy()) location.accuracy else null
             if (!isLastKnown && location.time < lastAcceptedTimestampMillis) return
             if (!GpsReadingPolicy.isAcceptableFix(
@@ -80,6 +85,9 @@ class TelemetryProvider(private val context: Context) {
             ) return
 
             lastAcceptedTimestampMillis = maxOf(lastAcceptedTimestampMillis, location.time)
+            if (GpsReadingPolicy.isFreshLiveFix(isLastKnown, ageMillis)) {
+                lastLiveFixElapsedMillis = fixElapsedMillis
+            }
             val measuredSpeedKmh = if (location.hasSpeed()) location.speed * 3.6f else 0f
             val speedAccuracyPoor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                 location.hasSpeedAccuracy() && location.speedAccuracyMetersPerSecond > 2.5f
@@ -152,7 +160,20 @@ class TelemetryProvider(private val context: Context) {
             trySend(null)
         }
 
+        // Independent watchdog: callbacks can cease entirely in a tunnel or when GPS is disabled.
+        val freshnessWatchdog = launch {
+            while (true) {
+                delay(1_000L)
+                val last = lastLiveFixElapsedMillis ?: continue
+                if (GpsReadingPolicy.hasLiveFixExpired(last, SystemClock.elapsedRealtime())) {
+                    lastLiveFixElapsedMillis = null
+                    acceptedSpeedSamples.clear()
+                    trySend(null)
+                }
+            }
+        }
         awaitClose {
+            freshnessWatchdog.cancel()
             runCatching { locationManager.removeUpdates(listener) }
         }
     }
