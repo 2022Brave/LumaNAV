@@ -1,9 +1,9 @@
 {
-  "versionCode": 179645830,
-  "versionName": "1.0.179645830",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-47497764540/LumaNAV-dev-1.0.179645830.apk",
-  "notes": "# What's New in This Update\n\n- Add route-aware fuel, coffee and parking search\n\n- Fix missing Compose background import for black map surface\n\n- Polish Drive telemetry, media layouts and map surfaces\n\n- Fix Compose navigation overlay scope resolution\n\n- Fix Kotlin compile errors in navigation and Drive overlays\n\n- Fix telemetry grid scope modifiers\n\n- Add Drive overlay layout imports\n\n- Place portrait Drive map behind floating dock\n\n- Refine Drive overlays and immersive Music chrome\n\n- Request notification permission for Bluetooth Drive alerts",
-  "commit": "ab313f5ccb2f3c377980fdf519bdd0466be914bd",
+  "versionCode": 179685029,
+  "versionName": "1.0.179685029",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-48404879527/LumaNAV-dev-1.0.179685029.apk",
+  "notes": "# What's New in This Update\n\n- Establish premium cockpit surfaces and repair core media and GPS routing behavior\n\n- Add route-aware fuel, coffee and parking search\n\n- Fix missing Compose background import for black map surface\n\n- Polish Drive telemetry, media layouts and map surfaces\n\n- Fix Compose navigation overlay scope resolution\n\n- Fix Kotlin compile errors in navigation and Drive overlays\n\n- Fix telemetry grid scope modifiers\n\n- Add Drive overlay layout imports\n\n- Place portrait Drive map behind floating dock\n\n- Refine Drive overlays and immersive Music chrome",
+  "commit": "43932f703283bdd7bcb373eda821375f414610d5",
   "channel": "development",
-  "buildNumber": "532"
+  "buildNumber": "534"
 }
