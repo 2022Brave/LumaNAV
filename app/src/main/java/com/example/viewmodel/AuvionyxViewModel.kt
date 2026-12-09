@@ -1,6 +1,7 @@
 package com.example.viewmodel
 
 import android.app.Application
+import com.example.core.performance.PerformanceProfile
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.lifecycle.AndroidViewModel
@@ -1146,6 +1147,10 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
 
     fun setReducedMotion(enabled: Boolean) {
         viewModelScope.launch { prefsRepo.setReducedMotion(enabled) }
+    }
+
+    fun setPerformanceProfile(profile: PerformanceProfile) {
+        viewModelScope.launch { prefsRepo.setPerformanceProfile(profile) }
     }
 
     fun setDashboardRatio(ratio: DashboardSplitRatio) {

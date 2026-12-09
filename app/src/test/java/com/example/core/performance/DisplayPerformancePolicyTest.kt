@@ -1,0 +1,57 @@
+package com.example.core.performance
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class DisplayPerformancePolicyTest {
+    private val current = DisplayModeSpec(1, 1080, 2400, 60f)
+    private val modes = listOf(current, DisplayModeSpec(2, 1080, 2400, 120f),
+        DisplayModeSpec(3, 1440, 3200, 120f), DisplayModeSpec(4, 1440, 3200, 60f))
+    private fun decide(profile: PerformanceProfile, aod: Boolean = false, saver: Boolean = false,
+        thermal: Int = 0, reduced: Boolean = false, available: List<DisplayModeSpec> = modes) =
+        DisplayPerformancePolicy.decide(profile, current, available, aod, saver, thermal, reduced)
+
+    @Test fun adaptiveRetainsResolutionAndRequestsFastestRefresh() {
+        val result = decide(PerformanceProfile.ADAPTIVE)
+        assertEquals(0, result.requestedModeId)
+        assertEquals(120f, result.requestedHz, .01f)
+        assertEquals(120, result.mapFps)
+    }
+
+    @Test fun maximumPicksHighestResolutionAtEqualRefresh() {
+        assertEquals(3, decide(PerformanceProfile.MAXIMUM).requestedModeId)
+    }
+
+    @Test fun maximumNeverInventsUnsupportedResolutionAndRefreshCombination() {
+        val fastest = DisplayModeSpec(5, 1080, 2400, 144f)
+        assertEquals(5, decide(PerformanceProfile.MAXIMUM, available = modes + fastest).requestedModeId)
+    }
+
+    @Test fun aodAndHeatOverrideMaximum() {
+        for (result in listOf(decide(PerformanceProfile.MAXIMUM, aod = true),
+            decide(PerformanceProfile.MAXIMUM, thermal = 3))) {
+            assertEquals(0, result.requestedModeId)
+            assertEquals(60f, result.requestedHz, .01f)
+            assertEquals(30, result.mapFps)
+            assertTrue(result.reduceMotion)
+        }
+    }
+
+    @Test fun batterySaverAndModerateHeatRespectSixtyHz() {
+        assertEquals(30, decide(PerformanceProfile.MAXIMUM, saver = true).mapFps)
+        assertEquals(60, decide(PerformanceProfile.MAXIMUM, thermal = 2).mapFps)
+    }
+
+    @Test fun singleModeAndInvalidStoredPreferenceAreSafe() {
+        assertEquals(60f, decide(PerformanceProfile.ADAPTIVE, available = emptyList()).requestedHz, .01f)
+        assertEquals(PerformanceProfile.ADAPTIVE, PerformanceProfile.fromStored("invalid"))
+        assertTrue(decide(PerformanceProfile.ADAPTIVE, reduced = true).reduceMotion)
+    }
+
+    @Test fun efficiencyKeepsNativeResolutionAndLimitsMapWorkload() {
+        val result = decide(PerformanceProfile.EFFICIENCY)
+        assertEquals(0, result.requestedModeId)
+        assertEquals(30, result.mapFps)
+        assertTrue(result.reduceMotion)
+    }
+}

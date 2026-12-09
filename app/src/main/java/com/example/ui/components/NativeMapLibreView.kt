@@ -15,6 +15,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.example.core.performance.LocalDisplayPerformance
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -95,6 +96,7 @@ fun NativeMapLibreView(
     wireframeMode: Boolean = false
 ) {
     val context = LocalContext.current
+    val mapFps = LocalDisplayPerformance.current.decision.mapFps
     val lifecycleOwner = LocalLifecycleOwner.current
     var mapLibreMap by remember { mutableStateOf<MapLibreMap?>(null) }
     var loadedStyle by remember { mutableStateOf<Style?>(null) }
@@ -146,6 +148,10 @@ fun NativeMapLibreView(
     }
 
 
+    LaunchedEffect(mapLibreMap, mapFps) {
+        if (mapLibreMap != null) mapView.setMaximumFps(mapFps)
+    }
+
     LaunchedEffect(retryToken, mapLibreMap, styleUri, wireframeMode) {
         if (mapLibreMap != null && (retryToken > 0 || styleUri != lastRequestedStyle || wireframeMode != lastRequestedWireframe)) {
             lastRequestedStyle = styleUri
@@ -194,10 +200,10 @@ fun NativeMapLibreView(
         }
     }
 
-    LaunchedEffect(loadedStyle, currentLocation, routePoints, headingDegrees, accent, cameraFollowEnabled) {
+    // Only rebuild the full route geometry when the route or style actually changes.
+    LaunchedEffect(loadedStyle, routePoints) {
         val style = loadedStyle ?: return@LaunchedEffect
         val routeSource = style.getSourceAs<GeoJsonSource>(ROUTE_SOURCE_ID)
-        val positionSource = style.getSourceAs<GeoJsonSource>(POSITION_SOURCE_ID)
 
         val routeCoordinates = routePoints.map { (lat, lon) -> Point.fromLngLat(lon, lat) }
         val routeFeature = if (routeCoordinates.size >= 2) {
@@ -208,6 +214,11 @@ fun NativeMapLibreView(
             else emptyFeatureCollection()
         )
 
+    }
+
+    LaunchedEffect(loadedStyle, currentLocation, headingDegrees, cameraFollowEnabled, routePoints.firstOrNull()) {
+        val style = loadedStyle ?: return@LaunchedEffect
+        val positionSource = style.getSourceAs<GeoJsonSource>(POSITION_SOURCE_ID)
         if (currentLocation != null) {
             val (latitude, longitude) = currentLocation
             positionSource?.setGeoJson(
@@ -231,9 +242,9 @@ fun NativeMapLibreView(
             }
         } else {
             positionSource?.setGeoJson(emptyFeatureCollection())
-            if (routeCoordinates.size >= 2 && !hasCenteredOnFix) {
-                val first = routeCoordinates.first()
-                mapLibreMap?.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(first.latitude(), first.longitude()), 12.0))
+            if (routePoints.size >= 2 && !hasCenteredOnFix) {
+                val (lat, lon) = routePoints.first()
+                mapLibreMap?.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lon), 12.0))
                 hasCenteredOnFix = true
             }
         }

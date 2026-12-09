@@ -91,6 +91,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.UpdateManager
+import com.example.core.performance.rememberDisplayPerformance
 import com.example.core.configureAppCheck
 import com.example.core.BluetoothDriveReceiver
 import com.example.data.model.AuvionyxModule
@@ -117,19 +118,6 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private var appViewModel: AuvionyxViewModel? = null
 
-    @Suppress("DEPRECATION")
-    private fun requestHighestSupportedRefreshRate() {
-        val display = windowManager.defaultDisplay
-        val requestedRate = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            display.supportedModes.maxByOrNull { it.refreshRate }?.refreshRate ?: display.refreshRate
-        } else {
-            display.refreshRate
-        }
-        window.attributes = window.attributes.apply {
-            preferredRefreshRate = requestedRate
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         UpdateManager.check(applicationContext)
@@ -141,8 +129,6 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
-
-        requestHighestSupportedRefreshRate()
 
         setContent {
             val viewModel: AuvionyxViewModel = viewModel()
@@ -200,6 +186,7 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
     val updateState by UpdateManager.state.collectAsStateWithLifecycle()
 
     val activity = context as? ComponentActivity
+    val performance = rememberDisplayPerformance(activity, settings.performanceProfile, activeModule == AuvionyxModule.AOD)
     val isHudMode = activeModule == AuvionyxModule.HUD
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
@@ -268,7 +255,8 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
         adaptiveAccentColor = mediaState.currentTrack.adaptiveColor,
         useAdaptiveAlbumColors = settings.useAdaptiveAlbumColors,
         presetAccentColor = settings.automotiveThemePreset.color,
-        reducedMotion = settings.reducedMotion
+        reducedMotion = settings.reducedMotion || performance.decision.reduceMotion,
+        performance = performance
     ) {
         if (showBootSplash) {
             BootSplashScreen(onBootComplete = { viewModel.finishBootSplash() })
@@ -628,6 +616,7 @@ private fun ModuleContentRouter(
                 onSetOverspeedThreshold = { viewModel.setOverspeedThreshold(it) },
                 onSetDaylightHighContrast = { viewModel.setDaylightHighContrast(it) },
                 onSetReducedMotion = { viewModel.setReducedMotion(it) },
+                onSetPerformanceProfile = { viewModel.setPerformanceProfile(it) },
                 onSetDashboardRatio = { viewModel.setDashboardRatio(it) },
                 onSetHudConfig = { viewModel.updateHudConfig(it) },
                 onSetMetricUnits = { viewModel.setMetricUnits(it) },

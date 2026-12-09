@@ -57,6 +57,8 @@ import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.core.UpdateManager
+import com.example.core.performance.PerformanceProfile
+import com.example.core.performance.LocalDisplayPerformance
 import com.example.core.BluetoothDriveSettings
 import com.example.data.trip.TripRecord
 import com.example.data.model.DashboardSplitRatio
@@ -97,11 +99,14 @@ fun SettingsScreen(
     onSetSatelliteGrid: (Boolean) -> Unit,
     onSetMediaSource: (MediaAppSource) -> Unit,
     onSetOptionalLauncher: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSetPerformanceProfile: (PerformanceProfile) -> Unit = {}
 ) {
     val context = LocalContext.current
     val accent = LocalAuvionyxPalette.current.accentPrimary
 
+    var performanceExpanded by remember { mutableStateOf(true) }
+    val performance = LocalDisplayPerformance.current
     var appearanceExpanded by remember { mutableStateOf(true) }
     var dashboardExpanded by remember { mutableStateOf(true) }
     var mapsMediaExpanded by remember { mutableStateOf(false) }
@@ -135,6 +140,43 @@ fun SettingsScreen(
         }
 
         item { SoftwareUpdatesCard() }
+
+        item {
+            ExpandableGlassPanel(
+                title = "Display & Performance",
+                subtitle = settings.performanceProfile.label,
+                expanded = performanceExpanded,
+                onToggle = { performanceExpanded = !performanceExpanded }
+            ) {
+                PerformanceProfile.entries.forEach { profile ->
+                    LiquidGlassLens(
+                        selected = settings.performanceProfile == profile,
+                        onClick = { onSetPerformanceProfile(profile) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+                        testTag = "performance_${profile.name.lowercase()}"
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                            Text(profile.label, style = MaterialTheme.typography.titleSmall,
+                                color = if (settings.performanceProfile == profile) accent else GlassWhite)
+                            Text(profile.description, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                }
+                Spacer(Modifier.height(8.dp))
+                Text("Display diagnostics", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
+                val active = if (performance.activeWidth > 0) {
+                    "${performance.activeWidth} × ${performance.activeHeight} · ${performance.activeHz.toInt()} Hz"
+                } else "Awaiting display"
+                Text("Active mode: $active", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                Text("Maximum reported: ${performance.highestSupportedHz.toInt()} Hz", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                Text("Requested: ${performance.decision.requestedHz.toInt()} Hz · Map cap: ${performance.decision.mapFps} FPS",
+                    style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                Text("Policy: ${performance.decision.reason}", style = MaterialTheme.typography.bodySmall, color = accent)
+                Text("Display refresh is not measured rendering FPS. Android may override requests.",
+                    style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            }
+        }
 
         // 1. Appearance & Motion
         item {
