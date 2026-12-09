@@ -1,0 +1,72 @@
+package com.example.core.performance
+
+enum class PerformanceProfile(val label: String, val description: String) {
+    ADAPTIVE("Intelligent adaptive", "High refresh at the current resolution; reduce workload in AOD, battery saver or heat."),
+    MAXIMUM("Maximum performance", "Request the fastest available display mode, preferring more pixels at equal refresh."),
+    BALANCED("Balanced", "Prefer up to 60 Hz for sustained journeys."),
+    EFFICIENCY("Efficiency", "Prefer up to 60 Hz, cap map rendering at 30 FPS and reduce motion.");
+
+    companion object {
+        fun fromStored(value: String?): PerformanceProfile =
+            entries.firstOrNull { it.name == value } ?: ADAPTIVE
+    }
+}
+
+data class DisplayModeSpec(val id: Int, val width: Int, val height: Int, val hz: Float)
+
+data class PerformanceDecision(
+    val requestedModeId: Int = 0,
+    val requestedHz: Float = 0f,
+    val mapFps: Int = 60,
+    val reduceMotion: Boolean = false,
+    val reason: String = "System default"
+)
+
+object DisplayPerformancePolicy {
+    // Use the Android thermal status scale (0 none, 2 moderate, 3 serious).
+    // Mode selection is pure so it can be tested without device-specific APIs.
+    fun decide(
+        profile: PerformanceProfile,
+        current: DisplayModeSpec,
+        supported: List<DisplayModeSpec>,
+        aod: Boolean,
+        batterySaver: Boolean,
+        thermalStatus: Int,
+        systemReducedMotion: Boolean
+    ): PerformanceDecision {
+        val modes = (supported + current).filter {
+            it.width > 0 && it.height > 0 && it.hz.isFinite() && it.hz > 0
+        }.distinctBy { it.id }
+        if (modes.isEmpty()) return PerformanceDecision(reduceMotion = systemReducedMotion || aod)
+        val sameResolution = modes.filter { it.width == current.width && it.height == current.height }
+            .ifEmpty { modes }
+        val limited = aod || batterySaver || thermalStatus >= 2 ||
+            profile == PerformanceProfile.BALANCED || profile == PerformanceProfile.EFFICIENCY
+        val maximum = profile == PerformanceProfile.MAXIMUM && !limited
+        val pool = if (maximum) modes else sameResolution
+        val selected = if (limited) {
+            val limit = if (aod || thermalStatus >= 3) 30f else 60f
+            pool.filter { it.hz <= limit + 0.1f }.maxByOrNull { it.hz }
+                ?: pool.minByOrNull { it.hz }!!
+        } else {
+            pool.maxWithOrNull(compareBy<DisplayModeSpec> { it.hz }
+                .thenBy { it.width.toLong() * it.height })!!
+        }
+        val lowWorkload = aod || batterySaver || thermalStatus >= 3 || profile == PerformanceProfile.EFFICIENCY
+        val mapFps = minOf(selected.hz.toInt().coerceAtLeast(1), if (lowWorkload) 30 else Int.MAX_VALUE)
+        val reason = when {
+            aod -> "AOD power saving"
+            thermalStatus >= 3 -> "Thermal protection"
+            thermalStatus >= 2 -> "Moderate heat"
+            batterySaver -> "Android battery saver"
+            else -> profile.label
+        }
+        return PerformanceDecision(
+            requestedModeId = if (maximum) selected.id else 0,
+            requestedHz = selected.hz,
+            mapFps = mapFps,
+            reduceMotion = lowWorkload || systemReducedMotion,
+            reason = reason
+        )
+    }
+}

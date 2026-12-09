@@ -1,6 +1,7 @@
 package com.example.data.preferences
 
 import android.content.Context
+import com.example.core.performance.PerformanceProfile
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -41,6 +42,7 @@ data class AuvionyxSettingsState(
     val optionalCarLauncherEnabled: Boolean = false,
     val automotiveThemePreset: AutomotiveThemePreset = AutomotiveThemePreset.OEM_ELECTRIC_CYAN,
     val overspeedThresholdKmh: Int = 0,
+    val performanceProfile: PerformanceProfile = PerformanceProfile.ADAPTIVE,
 )
 
 class AuvionyxPreferencesRepository(private val context: Context) {
@@ -49,6 +51,7 @@ class AuvionyxPreferencesRepository(private val context: Context) {
         val ADAPTIVE_ALBUM_COLORS = booleanPreferencesKey("adaptive_album_colors")
         val DAYLIGHT_HIGH_CONTRAST = booleanPreferencesKey("daylight_high_contrast")
         val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
+        val PERFORMANCE_PROFILE = stringPreferencesKey("performance_profile")
         val DASHBOARD_RATIO = stringPreferencesKey("dashboard_ratio")
         val HUD_LAYOUT = stringPreferencesKey("hud_layout")
         val HUD_ACCENT = stringPreferencesKey("hud_accent")
@@ -103,6 +106,7 @@ class AuvionyxPreferencesRepository(private val context: Context) {
             useAdaptiveAlbumColors = prefs[Keys.ADAPTIVE_ALBUM_COLORS] ?: false,
             daylightHighContrast = prefs[Keys.DAYLIGHT_HIGH_CONTRAST] ?: false,
             reducedMotion = prefs[Keys.REDUCED_MOTION] ?: false,
+            performanceProfile = PerformanceProfile.fromStored(prefs[Keys.PERFORMANCE_PROFILE]),
             dashboardRatio = prefs[Keys.DASHBOARD_RATIO]?.let {
                 runCatching { DashboardSplitRatio.valueOf(it) }.getOrNull()
             } ?: DashboardSplitRatio.RATIO_70_30,
@@ -160,6 +164,10 @@ class AuvionyxPreferencesRepository(private val context: Context) {
 
     suspend fun setReducedMotion(enabled: Boolean) {
         context.auvionyxDataStore.edit { it[Keys.REDUCED_MOTION] = enabled }
+    }
+
+    suspend fun setPerformanceProfile(profile: PerformanceProfile) {
+        context.auvionyxDataStore.edit { it[Keys.PERFORMANCE_PROFILE] = profile.name }
     }
 
     suspend fun setDashboardRatio(ratio: DashboardSplitRatio) {
