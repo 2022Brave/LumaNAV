@@ -184,6 +184,7 @@ fun LiquidGlassCockpitCard(
         modifier = modifier
             .clip(shape)
             .background(surface)
+            .opticalGlass(cornerRadius, accent, enabled = highlighted || translucentFloating)
             .border(BorderStroke(0.7.dp, edge), shape)
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
@@ -202,6 +203,7 @@ fun LiquidGlassLens(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 18.dp,
     testTag: String? = null,
+    showSelectionSurface: Boolean = true,
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = LocalAuvionyxPalette.current
@@ -210,7 +212,7 @@ fun LiquidGlassLens(
     val shape = RoundedCornerShape(cornerRadius)
 
     val fill by animateColorAsState(
-        targetValue = if (selected) accent.copy(alpha = 0.15f) else Color.Transparent,
+        targetValue = if (selected && showSelectionSurface) accent.copy(alpha = 0.15f) else Color.Transparent,
         animationSpec = if (reducedMotion) tween(0) else tween(
             durationMillis = LivingFlow.CompactDurationMs,
             easing = LivingFlow.LaminarEasing
@@ -223,6 +225,7 @@ fun LiquidGlassLens(
             .minimumInteractiveComponentSize()
             .clip(shape)
             .background(fill)
+            .opticalGlass(cornerRadius, accent, enabled = selected && showSelectionSurface)
             .auvionyxBounceClick(onClick = onClick),
         contentAlignment = Alignment.Center,
         content = content
