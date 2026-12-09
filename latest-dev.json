@@ -1,9 +1,9 @@
 {
-  "versionCode": 179685114,
-  "versionName": "1.0.179685114",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-48407625690/LumaNAV-dev-1.0.179685114.apk",
-  "notes": "# What's New in This Update\n\n- Add hardware-aware display performance profiles and adaptive map rendering\n\n- Establish premium cockpit surfaces and repair core media and GPS routing behavior\n\n- Add route-aware fuel, coffee and parking search\n\n- Fix missing Compose background import for black map surface\n\n- Polish Drive telemetry, media layouts and map surfaces\n\n- Fix Compose navigation overlay scope resolution\n\n- Fix Kotlin compile errors in navigation and Drive overlays\n\n- Fix telemetry grid scope modifiers\n\n- Add Drive overlay layout imports\n\n- Place portrait Drive map behind floating dock",
-  "commit": "db4d49307f2c0d55b039e7145e0187d2c9565d5e",
+  "versionCode": 179685217,
+  "versionName": "1.0.179685217",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-48410918185/LumaNAV-dev-1.0.179685217.apk",
+  "notes": "# What's New in This Update\n\n- Fix Compose scope resolution for landscape cockpit width\n\n- Recompose landscape Drive as a precision instrument cockpit\n\n- Add hardware-aware display performance profiles and adaptive map rendering\n\n- Establish premium cockpit surfaces and repair core media and GPS routing behavior\n\n- Add route-aware fuel, coffee and parking search\n\n- Fix missing Compose background import for black map surface\n\n- Polish Drive telemetry, media layouts and map surfaces\n\n- Fix Compose navigation overlay scope resolution\n\n- Fix Kotlin compile errors in navigation and Drive overlays\n\n- Fix telemetry grid scope modifiers",
+  "commit": "41c4f4d2799efb19b80775554397aa2636e7f1dc",
   "channel": "development",
-  "buildNumber": "536"
+  "buildNumber": "539"
 }
