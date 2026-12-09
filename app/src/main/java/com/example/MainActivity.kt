@@ -22,6 +22,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.clip
+import com.example.ui.components.opticalGlass
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -665,30 +669,46 @@ private fun SmartphoneBottomNavBar(
         Triple(AuvionyxModule.AOD, Icons.Outlined.Nightlight, "AOD"),
         Triple(AuvionyxModule.SETTINGS, Icons.Outlined.Settings, "Settings")
     )
+    val reduced = LocalAuvionyxMotion.current.reducedMotion
+    val selectedIndex = navItems.indexOfFirst { it.first == activeModule }.coerceAtLeast(0)
+    val lensIndex by animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = if (reduced) tween(0) else LumaMotion.LaminarSpring,
+        label = "liquidDockLens"
+    )
     Surface(
         modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 12.dp, vertical = 6.dp),
         color = Color(0xF211161B),
         shape = RoundedCornerShape(22.dp),
         border = BorderStroke(0.7.dp, GlassWhite.copy(alpha = 0.10f))
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            navItems.forEach { (module, icon, label) ->
-                val selected = activeModule == module
-                LiquidGlassLens(
-                    selected = selected,
-                    onClick = { onSelectModule(module) },
-                    cornerRadius = 18.dp,
-                    testTag = "phone_nav_${module.route}",
-                    modifier = Modifier.weight(1f).height(52.dp)
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Icon(imageVector = icon, contentDescription = label, tint = if (selected) navAccent else TextSecondary, modifier = Modifier.size(21.dp))
-                        Spacer(Modifier.height(2.dp))
-                        Text(text = label, style = MaterialTheme.typography.labelSmall, color = if (selected) navAccent else TextSecondary, maxLines = 1)
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(6.dp)) {
+            val gap = 3.dp
+            val cell = ((maxWidth - gap * 5) / 6).coerceAtLeast(0.dp)
+            Box(Modifier.offset(x = (cell + gap) * lensIndex)
+                .width(cell).height(52.dp).clip(RoundedCornerShape(18.dp))
+                .background(navAccent.copy(alpha = 0.13f))
+                .opticalGlass(18.dp, navAccent))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(gap),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                navItems.forEach { (module, icon, label) ->
+                    val selected = activeModule == module
+                    LiquidGlassLens(
+                        selected = selected,
+                        onClick = { onSelectModule(module) },
+                        cornerRadius = 18.dp,
+                        testTag = "phone_nav_${module.route}",
+                        showSelectionSurface = false,
+                        modifier = Modifier.weight(1f).height(52.dp)
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Icon(imageVector = icon, contentDescription = label, tint = if (selected) navAccent else TextSecondary, modifier = Modifier.size(21.dp))
+                            Spacer(Modifier.height(2.dp))
+                            Text(text = label, style = MaterialTheme.typography.labelSmall, color = if (selected) navAccent else TextSecondary, maxLines = 1)
+                        }
                     }
                 }
             }

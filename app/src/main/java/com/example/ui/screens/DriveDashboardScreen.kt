@@ -85,6 +85,7 @@ import com.example.data.model.ServiceAvailabilityState
 import com.example.data.model.VehicleTelemetry
 import com.example.data.preferences.AuvionyxSettingsState
 import com.example.ui.components.ActiveSpeedometerCard
+import com.example.ui.components.opticalGlass
 import com.example.ui.components.CockpitMediaPlayerCard
 import com.example.ui.components.AlbumArtworkArt
 import com.example.ui.components.GlassCard
@@ -381,7 +382,9 @@ private fun LandscapeCockpitSurface(
             Surface(color = Color(0xFF11161B), shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth().height(mediaHeight).testTag("precision_media_strip")) {
                 val track = mediaState.currentTrack
-                Column(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp)) {
+                Column(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
+                    .opticalGlass(18.dp, accent, artwork = mediaState.externalArtwork)
+                    .padding(horizontal = 6.dp, vertical = 4.dp)) {
                     Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).clickable { onSelectModule(AuvionyxModule.MUSIC) }) {

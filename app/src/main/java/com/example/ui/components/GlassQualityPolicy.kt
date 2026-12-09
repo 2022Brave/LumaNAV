@@ -1,0 +1,12 @@
+package com.example.ui.components
+
+internal enum class GlassQuality { FLAT, LAYERED, OPTICAL }
+
+internal fun chooseGlassQuality(
+    sdk: Int, hardwareAccelerated: Boolean, batterySaver: Boolean,
+    thermalStatus: Int, reduceMotion: Boolean, mapFps: Int
+): GlassQuality = when {
+    batterySaver || thermalStatus >= 3 || mapFps <= 30 -> GlassQuality.FLAT
+    sdk >= 33 && hardwareAccelerated && thermalStatus < 2 && !reduceMotion && mapFps > 60 -> GlassQuality.OPTICAL
+    else -> GlassQuality.LAYERED
+}
