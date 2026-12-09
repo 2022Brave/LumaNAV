@@ -1,6 +1,19 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.example.ui.theme.LocalAuvionyxMotion
+import com.example.ui.theme.LocalAuvionyxPalette
+import com.example.ui.components.LumaMotion
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,25 +57,21 @@ internal fun LandscapeTelemetryPager(
     currentLocation: Pair<Double, Double>?,
     onOpenHud: () -> Unit,
     overspeedThresholdKmh: Int = 0,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    speedDisplay: Int = telemetry.speedKmh,
+    speedUnit: String = "km/h",
+    maxSpeed: Int = 160
 ) {
     val pagerState = rememberPagerState(pageCount = { 3 })
     val overspeedActive = overspeedThresholdKmh > 0 && telemetry.speedKmh > overspeedThresholdKmh
-    val pulseTransition = rememberInfiniteTransition(label = "overspeedRingPulse")
-    val pulseAlpha by pulseTransition.animateFloat(
-        initialValue = 0.38f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(620), RepeatMode.Reverse),
-        label = "overspeedRingAlpha"
-    )
-    val ringAccent = if (overspeedActive) Color(0xFFFF2A4B).copy(alpha = pulseAlpha) else null
+    val ringAccent = if (overspeedActive) Color(0xFFFF2A4B) else LocalAuvionyxPalette.current.accentPrimary
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HorizontalPager(state = pagerState, modifier = Modifier.weight(1f).fillMaxWidth(), pageSpacing = 8.dp) { page ->
             when (page) {
-                0 -> ActiveSpeedometerCard(
-                    speedValue = telemetry.speedKmh, maxSpeed = 160, unitLabel = "km/h",
-                    speedLimitValue = telemetry.speedLimitKmh, headingCardinal = telemetry.headingCardinal,
-                    isLiveGps = telemetry.isLiveGpsActive, onClick = onOpenHud, modifier = Modifier.fillMaxSize(), accentOverride = ringAccent
+                0 -> PrecisionSpeedInstrument(
+                    speed = speedDisplay, maxSpeed = maxSpeed, unit = speedUnit,
+                    live = telemetry.isLiveGpsActive, heading = telemetry.headingCardinal,
+                    accent = ringAccent, onOpenHud = onOpenHud, modifier = Modifier.fillMaxSize()
                 )
                 1 -> TelemetryPanel("TRIP COMPUTER", if (telemetry.isTripActive) "RECORDING · AUTO TRIP" else "WAITING FOR 15 KM/H") {
                     MetricGrid {
@@ -89,6 +98,52 @@ internal fun LandscapeTelemetryPager(
             }
             Text(when (pagerState.currentPage) { 0 -> "SPEED"; 1 -> "TRIP"; else -> "COMPASS" },
                 color = TextSecondary, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 8.dp))
+        }
+    }
+}
+
+@Composable
+private fun PrecisionSpeedInstrument(
+    speed: Int, maxSpeed: Int, unit: String, live: Boolean, heading: String,
+    accent: Color, onOpenHud: () -> Unit, modifier: Modifier = Modifier
+) {
+    val reduced = LocalAuvionyxMotion.current.reducedMotion
+    val fraction by animateFloatAsState(
+        targetValue = if (live) (speed.toFloat() / maxSpeed.coerceAtLeast(1)).coerceIn(0f, 1f) else 0f,
+        animationSpec = tween(if (reduced || !live) 0 else LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing),
+        label = "precisionSpeedArc"
+    )
+    Surface(modifier.clickable(onClick = onOpenHud), color = Color(0xFF11161B),
+        shape = RoundedCornerShape(18.dp)) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(5.dp), contentAlignment = Alignment.Center) {
+            val diameter = minOf(maxWidth, maxHeight).coerceAtMost(240.dp)
+            Box(Modifier.size(diameter), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val stroke = 4.dp.toPx()
+                    val radius = (size.minDimension / 2f - 12.dp.toPx()).coerceAtLeast(1f)
+                    val topLeft = Offset(center.x - radius, center.y - radius)
+                    val arcSize = Size(radius * 2, radius * 2)
+                    drawArc(Color(0xFF344049), 135f, 270f, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+                    if (live) drawArc(accent, 135f, 270f * fraction, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+                    for (i in 0..24) {
+                        val a = (135.0 + i * 270.0 / 24) * Math.PI / 180.0
+                        val outer = radius - 7.dp.toPx()
+                        val inner = outer - (if (i % 4 == 0) 5.dp else 2.dp).toPx()
+                        if (inner > 0) drawLine(Color(0xFF66737D),
+                            Offset(center.x + cos(a).toFloat() * inner, center.y + sin(a).toFloat() * inner),
+                            Offset(center.x + cos(a).toFloat() * outer, center.y + sin(a).toFloat() * outer),
+                            strokeWidth = 1.dp.toPx())
+                    }
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(if (live) "$speed" else "—", color = GlassWhite,
+                        fontSize = if (diameter < 110.dp) 28.sp else if (diameter < 160.dp) 40.sp else 58.sp,
+                        fontWeight = FontWeight.Medium, maxLines = 1)
+                    Text(unit.uppercase(), color = TextSecondary, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    Text(if (live) heading else "GPS pending", color = accent,
+                        style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                }
+            }
         }
     }
 }

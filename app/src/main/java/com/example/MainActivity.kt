@@ -412,7 +412,7 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                                 GlassNavigationRail(
                                     activeModule = activeModule,
                                     onSelectModule = { viewModel.navigateTo(it) },
-                                    modifier = Modifier.width(132.dp)
+                                    modifier = Modifier.width(76.dp)
                                 )
                             }
 

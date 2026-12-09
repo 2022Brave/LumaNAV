@@ -31,6 +31,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.displayCutoutPadding
@@ -320,172 +323,129 @@ private fun LandscapeCockpitSurface(
     onSeek: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val resolved = resolveCockpitDisplay(settings = settings, telemetry = telemetry, mapsPulse = mapsPulse)
-    val track = mediaState.currentTrack
-    val isFavorite = track.id in mediaState.favoriteIds
-    var mediaIslandExpanded by remember { mutableStateOf(true) }
-
-    Box(modifier = modifier.fillMaxSize().testTag(if (isIdleCockpit) "idle_cockpit_root" else "active_cockpit_root")) {
-        CockpitNativeMapPanel(
-            currentLocation = mapsPulse.currentLatLon,
-            routePoints = mapsPulse.routePolylineGeo,
-            headingDegrees = telemetry.headingDegrees,
-            accent = ElectricCyan,
-            isNavigating = mapsPulse.isNavigating,
-            nextTurnDistance = telemetry.nextTurnDistanceLabel,
-            nextTurnRoad = telemetry.nextTurnRoad,
-            modifier = Modifier.fillMaxSize()
+    val resolved = resolveCockpitDisplay(settings, telemetry, mapsPulse)
+    val accent = LocalAuvionyxPalette.current.accentPrimary
+    val reducedMotion = LocalAuvionyxMotion.current.reducedMotion
+    var mediaExpanded by remember { mutableStateOf(false) }
+    BoxWithConstraints(
+        modifier = modifier.fillMaxSize().displayCutoutPadding().navigationBarsPadding()
+            .background(Color.Black).padding(if (isIdleCockpit) 10.dp else 4.dp)
+            .testTag(if (isIdleCockpit) "idle_cockpit_root" else "active_cockpit_root")
+    ) {
+        val cockpitWidth = maxWidth
+        val short = maxHeight < 310.dp
+        val instrumentWeight = if (cockpitWidth < 540.dp) 0.40f else 0.35f
+        val expanded = mediaExpanded && !short
+        val mediaHeight by animateDpAsState(
+            targetValue = if (expanded) 90.dp else 64.dp,
+            animationSpec = tween(if (reducedMotion) 0 else LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing),
+            label = "precisionMediaHeight"
         )
-
-        if (isIdleCockpit) {
-            IdleProminentSpeedometer(
-                speedValue = resolved.speedDisplay,
-                maxSpeed = resolved.maxSpeed,
-                unitLabel = resolved.unitLabel,
-                modifier = Modifier.align(Alignment.CenterStart)
-                    .displayCutoutPadding().padding(start = 16.dp, bottom = 12.dp)
-            )
-            IdleNextTurnPill(
-                nextTurnDistance = resolved.nextTurnDistance,
-                remainingMinutes = resolved.remainingMinutes,
-                remainingDistanceKm = resolved.remainingKm,
-                nextTurnRoad = resolved.nextTurnRoad,
-                onClick = { onSelectModule(AuvionyxModule.MAPS) },
-                modifier = Modifier.align(Alignment.BottomCenter)
-                    .displayCutoutPadding().padding(end = 340.dp, bottom = 22.dp)
-            )
-        } else {
-            LandscapeTelemetryPager(
-                telemetry = telemetry,
-                currentLocation = mapsPulse.currentLatLon,
-                onOpenHud = { onSelectModule(AuvionyxModule.HUD) },
-                overspeedThresholdKmh = settings.overspeedThresholdKmh,
-                modifier = Modifier.align(Alignment.BottomStart)
-                    .displayCutoutPadding().padding(start = 16.dp, bottom = 16.dp)
-                    .width(256.dp).height(156.dp)
-            )
-        }
-
-        Surface(
-            modifier = Modifier.align(Alignment.BottomEnd)
-                .displayCutoutPadding()
-                .padding(end = 16.dp, bottom = 16.dp)
-                .width(320.dp)
-                .height(if (mediaIslandExpanded) 252.dp else 68.dp)
-                .animateContentSize(
-                    animationSpec = tween(
-                        durationMillis = if (LocalAuvionyxMotion.current.reducedMotion) 0 else 420,
-                        easing = LumaMotion.LaminarEasing
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LandscapeTelemetryPager(
+                    telemetry = telemetry,
+                    currentLocation = mapsPulse.currentLatLon,
+                    onOpenHud = { onSelectModule(AuvionyxModule.HUD) },
+                    overspeedThresholdKmh = settings.overspeedThresholdKmh,
+                    speedDisplay = resolved.speedDisplay,
+                    speedUnit = resolved.unitLabel,
+                    maxSpeed = resolved.maxSpeed,
+                    modifier = Modifier.weight(instrumentWeight).fillMaxHeight()
+                )
+                Column(Modifier.weight(1f - instrumentWeight).fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CockpitNativeMapPanel(
+                        currentLocation = mapsPulse.currentLatLon,
+                        routePoints = mapsPulse.routePolylineGeo,
+                        headingDegrees = telemetry.headingDegrees,
+                        accent = accent,
+                        isNavigating = mapsPulse.isNavigating,
+                        nextTurnDistance = resolved.nextTurnDistance,
+                        nextTurnRoad = resolved.nextTurnRoad,
+                        modifier = Modifier.fillMaxWidth().weight(1f)
                     )
-                ),
-            color = Color.Black.copy(alpha = 0.38f),
-            shape = RoundedCornerShape(24.dp),
-            border = BorderStroke(1.dp, track.adaptiveColor.copy(alpha = 0.42f))
-        ) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.08f))) {
-                if (mediaIslandExpanded) {
-                    CockpitMediaPlayerCard(
-                        track = track,
-                        source = mediaState.activeSessionSource,
-                        isPlaying = mediaState.isPlaying,
-                        isShuffle = mediaState.isShuffle,
-                        isFavorite = isFavorite,
-                        positionSec = mediaState.positionSec,
-                        compactMode = false,
-                        externalArtwork = mediaState.externalArtwork,
-                        onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) },
-                        onPlayPause = onPlayPause,
-                        onNextTrack = onNextTrack,
-                        onPrevTrack = onPrevTrack,
-                        onToggleShuffle = onToggleShuffle,
-                        onToggleFavorite = { onToggleFavorite(track.id) },
-                        onSeek = onSeek,
-                        modifier = Modifier.fillMaxSize().padding(top = 22.dp)
-                    )
-                    Surface(
-                        onClick = { mediaIslandExpanded = false },
-                        modifier = Modifier.align(Alignment.TopEnd).padding(7.dp).size(30.dp),
-                        color = Color.Black.copy(alpha = 0.48f),
-                        shape = CircleShape,
-                        border = BorderStroke(1.dp, GlassWhite.copy(alpha = 0.20f))
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text("⌄", color = GlassWhite, style = MaterialTheme.typography.titleMedium)
-                        }
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 9.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        if (mediaState.externalArtwork != null) {
-                            Image(
-                                bitmap = mediaState.externalArtwork.asImageBitmap(),
-                                contentDescription = "Current track album artwork",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(9.dp))
-                            )
-                        } else {
-                            AlbumArtworkArt(track.artVariant, track.adaptiveColor, 9.dp, Modifier.size(36.dp))
-                        }
-                        Text(
-                            text = track.title,
-                            color = GlassWhite,
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.weight(1f).basicMarquee()
-                        )
-                        Surface(
-                            onClick = onPrevTrack,
-                            modifier = Modifier.size(30.dp),
-                            color = Color.White.copy(alpha = 0.08f),
-                            shape = CircleShape
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.SkipPrevious, "Previous track", tint = GlassWhite, modifier = Modifier.size(18.dp))
-                            }
-                        }
-                        Surface(
-                            onClick = onPlayPause,
-                            modifier = Modifier.size(34.dp),
-                            color = Color.White,
-                            shape = CircleShape
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    if (mediaState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                    if (mediaState.isPlaying) "Pause" else "Play",
-                                    tint = Color(0xFF071016),
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                        Surface(
-                            onClick = onNextTrack,
-                            modifier = Modifier.size(30.dp),
-                            color = Color.White.copy(alpha = 0.08f),
-                            shape = CircleShape
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.SkipNext, "Next track", tint = GlassWhite, modifier = Modifier.size(18.dp))
-                            }
-                        }
-                        Surface(
-                            onClick = { mediaIslandExpanded = true },
-                            modifier = Modifier.size(26.dp),
-                            color = Color.Black.copy(alpha = 0.35f),
-                            shape = CircleShape
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("⌃", color = GlassWhite, style = MaterialTheme.typography.titleSmall)
+                    if (mapsPulse.isNavigating && !short && cockpitWidth >= 540.dp) {
+                        Surface(color = Color(0xFF11161B), shape = RoundedCornerShape(14.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween) {
+                                CockpitMetric("REMAINING", if (resolved.remainingKm > 0f)
+                                    if (settings.useMetricUnits) "%.1f km".format(resolved.remainingKm)
+                                    else "%.1f mi".format(resolved.remainingKm * 0.621371f) else "—")
+                                CockpitMetric("ETA", resolved.etaLabel)
                             }
                         }
                     }
                 }
             }
+            Surface(color = Color(0xFF11161B), shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth().height(mediaHeight).testTag("precision_media_strip")) {
+                val track = mediaState.currentTrack
+                Column(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp)) {
+                    Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).clickable { onSelectModule(AuvionyxModule.MUSIC) }) {
+                            if (mediaState.externalArtwork != null) {
+                                Image(mediaState.externalArtwork.asImageBitmap(), "Album artwork",
+                                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            } else if (track.id != "idle_none") {
+                                AlbumArtworkArt(track.artVariant, track.adaptiveColor, 10.dp, Modifier.fillMaxSize())
+                            } else {
+                                Box(Modifier.fillMaxSize().background(Color(0xFF222B32)), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Outlined.MusicNote, "No active media", tint = TextSecondary)
+                                }
+                            }
+                        }
+                        Column(Modifier.weight(1f).clickable { onSelectModule(AuvionyxModule.MUSIC) }) {
+                            Text(track.title, style = MaterialTheme.typography.titleSmall, color = GlassWhite,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(track.artist, style = MaterialTheme.typography.labelSmall, color = TextSecondary,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        IconButton(onClick = onPrevTrack, modifier = Modifier.size(48.dp).testTag("precision_media_prev")) {
+                            Icon(Icons.Outlined.SkipPrevious, "Previous track", tint = GlassWhite)
+                        }
+                        Surface(onClick = onPlayPause, color = GlassWhite, shape = CircleShape,
+                            modifier = Modifier.size(48.dp).testTag("precision_media_play_pause")) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(if (mediaState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                    if (mediaState.isPlaying) "Pause" else "Play", tint = Color.Black)
+                            }
+                        }
+                        IconButton(onClick = onNextTrack, modifier = Modifier.size(48.dp).testTag("precision_media_next")) {
+                            Icon(Icons.Outlined.SkipNext, "Next track", tint = GlassWhite)
+                        }
+                        if (!short && cockpitWidth >= 420.dp) {
+                            IconButton(onClick = { mediaExpanded = !mediaExpanded }, modifier = Modifier.size(48.dp)) {
+                                Text(if (expanded) "⌄" else "⌃", color = accent, style = MaterialTheme.typography.titleLarge)
+                            }
+                        }
+                    }
+                    if (expanded && track.id != "idle_none") {
+                        val fraction = (mediaState.effectivePositionSec.toFloat() / track.durationSec.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(com.example.ui.components.formatDuration(mediaState.effectivePositionSec),
+                                color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                            Box(Modifier.weight(1f).padding(horizontal = 8.dp).height(3.dp)
+                                .clip(CircleShape).background(GlassWhite.copy(alpha = 0.12f))) {
+                                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(accent))
+                            }
+                            Text(com.example.ui.components.formatDuration(track.durationSec),
+                                color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun CockpitMetric(label: String, value: String) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = TextSecondary, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.titleSmall, color = GlassWhite, maxLines = 1,
+            overflow = TextOverflow.Ellipsis)
     }
 }
 
