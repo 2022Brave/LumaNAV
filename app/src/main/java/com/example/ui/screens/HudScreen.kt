@@ -166,7 +166,9 @@ fun HudScreen(
         else (calibratedSpeedKmh * 0.621371f).toInt()
     val unitLabel = if (settings.useMetricUnits) "KM/H" else "MPH"
 
-    Column(
+    val isArcGauge = hudConfig.cockpitStyle == com.example.data.model.HudCockpitStyle.ARC_GAUGE
+    val isMapHud = !isArcGauge && hudConfig.layoutMode != HudLayoutMode.MINIMAL
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(ObsidianBlack)
@@ -181,136 +183,100 @@ fun HudScreen(
                         }
                     }
                 }
-            },
-        verticalArrangement = Arrangement.spacedBy(if (isLandscapeWide) 8.dp else 10.dp)
+            }
     ) {
-        if (hudConfig.cockpitStyle == com.example.data.model.HudCockpitStyle.ARC_GAUGE) {
-            ArcGaugeHudLayout(
-                speed = speedDisplay,
-                maxSpeed = if (settings.useMetricUnits) 160 else 100,
-                unitLabel = unitLabel,
-                telemetry = telemetry,
+        // The map is independent of the measured HUD chrome: expanding controls never
+        // resizes or recreates its native surface.
+        if (isMapHud || isArcGauge) {
+            NativeMapLibreView(
                 currentLocation = currentLocation,
                 routePoints = routePoints,
                 headingDegrees = headingDegrees,
                 accent = hudAccent,
-                modifier = Modifier.fillMaxWidth().weight(1f)
+                modifier = Modifier.matchParentSize().graphicsLayer { alpha = if (isArcGauge) 0.28f else 1f },
+                show3DBuildings = hudConfig.cockpitStyle != com.example.data.model.HudCockpitStyle.WIREFRAME_MAP,
+                wireframeMode = hudConfig.cockpitStyle == com.example.data.model.HudCockpitStyle.WIREFRAME_MAP,
+                attributionBottomMarginDp = 96
             )
-        } else if (isLandscapeWide) {
-            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                if (hudConfig.layoutMode == HudLayoutMode.MINIMAL) {
-                    HudMinimalTurnCard(
-                        speed = speedDisplay,
-                        unitLabel = unitLabel,
-                        distance = telemetry.nextTurnDistanceLabel,
-                        instruction = telemetry.nextTurnInstruction,
-                        accent = hudAccent,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    AuvionyxNativeMapPanel(
-                        currentLocation = currentLocation,
-                        routePoints = routePoints,
-                        headingDegrees = headingDegrees,
-                        accent = hudAccent,
-                        isNavigating = routePoints.size >= 2,
-                        nextTurnDistance = telemetry.nextTurnDistanceLabel,
-                        nextTurnRoad = telemetry.nextTurnRoad,
-                        nextTurnInstruction = telemetry.nextTurnInstruction,
-                        telemetryDestinationLabel = telemetry.destinationLabel,
-                        modifier = Modifier.fillMaxSize(),
-                        show3DBuildings = hudConfig.cockpitStyle != com.example.data.model.HudCockpitStyle.WIREFRAME_MAP,
-                        wireframeMode = hudConfig.cockpitStyle == com.example.data.model.HudCockpitStyle.WIREFRAME_MAP
-                    )
-                    HudFloatingSpeedOverlay(
-                        speed = speedDisplay,
-                        maxSpeed = if (settings.useMetricUnits) 160 else 100,
-                        unitLabel = unitLabel,
-                        accent = hudAccent,
-                        landscape = true,
-                        modifier = Modifier.align(Alignment.BottomStart).padding(18.dp)
-                    )
-                    Surface(
-                        modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(14.dp),
-                        color = Color(0xCC03070C),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("ETA ${telemetry.etaTimeLabel} · ${formatNavigationDistance(telemetry.remainingDistanceKm)}",
-                            color = hudAccent, style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
-                    }
-                    HudBottomMusicBar(
-                        track = mediaState.currentTrack,
-                        isPlaying = mediaState.isPlaying,
-                        externalArtwork = mediaState.externalArtwork,
-                        isExternalSessionActive = mediaState.isExternalSessionActive,
-                        accent = hudAccent,
-                        onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) },
-                        onPrevious = onPrevTrack,
-                        onPlayPause = onPlayPause,
-                        onNext = onNextTrack,
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp).width(280.dp)
-                    )
-                }
-            }
-        } else {
-            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                if (hudConfig.layoutMode == HudLayoutMode.MINIMAL) {
-                    HudMinimalTurnCard(
-                        speed = speedDisplay,
-                        unitLabel = unitLabel,
-                        distance = telemetry.nextTurnDistanceLabel,
-                        instruction = telemetry.nextTurnInstruction,
-                        accent = hudAccent,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    AuvionyxNativeMapPanel(
-                        currentLocation = currentLocation,
-                        routePoints = routePoints,
-                        headingDegrees = headingDegrees,
-                        accent = ElectricCyan,
-                        isNavigating = routePoints.size >= 2,
-                        nextTurnDistance = telemetry.nextTurnDistanceLabel,
-                        nextTurnRoad = telemetry.nextTurnRoad,
-                        nextTurnInstruction = telemetry.nextTurnInstruction,
-                        telemetryDestinationLabel = telemetry.destinationLabel,
-                        modifier = Modifier.fillMaxSize(),
-                        show3DBuildings = hudConfig.cockpitStyle != com.example.data.model.HudCockpitStyle.WIREFRAME_MAP,
-                        wireframeMode = hudConfig.cockpitStyle == com.example.data.model.HudCockpitStyle.WIREFRAME_MAP
-                    )
-                    HudFloatingSpeedOverlay(
-                        speed = speedDisplay,
-                        maxSpeed = if (settings.useMetricUnits) 160 else 100,
-                        unitLabel = unitLabel,
-                        accent = hudAccent,
-                        landscape = false,
-                        modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 120.dp)
-                    )
-                    Surface(
-                        modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(14.dp),
-                        color = Color(0xCC03070C),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("ETA ${telemetry.etaTimeLabel} · ${formatNavigationDistance(telemetry.remainingDistanceKm)}",
-                            color = hudAccent, style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
-                    }
-                    HudBottomMusicBar(
-                        track = mediaState.currentTrack,
-                        isPlaying = mediaState.isPlaying,
-                        externalArtwork = mediaState.externalArtwork,
-                        isExternalSessionActive = mediaState.isExternalSessionActive,
-                        accent = hudAccent,
-                        onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) },
-                        onPrevious = onPrevTrack,
-                        onPlayPause = onPlayPause,
-                        onNext = onNextTrack,
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).width(220.dp)
-                    )
-                }
-            }
         }
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (isArcGauge) {
+                ArcGaugeHudLayout(
+                    speed = speedDisplay,
+                    maxSpeed = if (settings.useMetricUnits) 160 else 100,
+                    unitLabel = unitLabel,
+                    telemetry = telemetry,
+                    routePoints = routePoints,
+                    headingDegrees = headingDegrees,
+                    accent = hudAccent,
+                    modifier = Modifier.fillMaxWidth().weight(1f)
+                )
+            } else if (!isMapHud) {
+                HudMinimalTurnCard(
+                    speed = speedDisplay,
+                    unitLabel = unitLabel,
+                    distance = telemetry.nextTurnDistanceLabel,
+                    instruction = telemetry.nextTurnInstruction,
+                    accent = hudAccent,
+                    modifier = Modifier.fillMaxWidth().weight(1f)
+                )
+            } else {
+                HudMapGuidance(
+                    telemetry = telemetry,
+                    isNavigating = routePoints.size >= 2,
+                    hasGps = currentLocation != null,
+                    accent = hudAccent,
+                    modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 12.dp, end = 64.dp, top = 8.dp)
+                )
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp, vertical = 4.dp)
+                ) {
+                    val sideBySide = maxWidth >= 480.dp
+                    val showMusic = maxHeight >= (if (sideBySide) 76.dp else 184.dp)
+                    if (sideBySide) {
+                        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
+                            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomStart) {
+                                HudFloatingSpeedOverlay(
+                                    speed = speedDisplay, maxSpeed = if (settings.useMetricUnits) 160 else 100,
+                                    unitLabel = unitLabel, accent = hudAccent, landscape = isLandscapeWide
+                                )
+                            }
+                            if (showMusic) {
+                                HudBottomMusicBar(
+                                    track = mediaState.currentTrack, isPlaying = mediaState.isPlaying,
+                                    externalArtwork = mediaState.externalArtwork,
+                                    isExternalSessionActive = mediaState.isExternalSessionActive,
+                                    accent = hudAccent, onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) },
+                                    onPrevious = onPrevTrack, onPlayPause = onPlayPause, onNext = onNextTrack,
+                                    modifier = Modifier.width(280.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.Start) {
+                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                                HudFloatingSpeedOverlay(
+                                    speed = speedDisplay, maxSpeed = if (settings.useMetricUnits) 160 else 100,
+                                    unitLabel = unitLabel, accent = hudAccent, landscape = false
+                                )
+                            }
+                            if (showMusic) {
+                                HudBottomMusicBar(
+                                    track = mediaState.currentTrack, isPlaying = mediaState.isPlaying,
+                                    externalArtwork = mediaState.externalArtwork,
+                                    isExternalSessionActive = mediaState.isExternalSessionActive,
+                                    accent = hudAccent, onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) },
+                                    onPrevious = onPrevTrack, onPlayPause = onPlayPause, onNext = onNextTrack,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         AnimatedVisibility(
             visible = toolbarVisible,
             enter = fadeIn(tween(220, easing = com.example.ui.components.LivingFlow.LaminarEasing)) +
@@ -320,11 +286,11 @@ fun HudScreen(
         ) {
             Surface(
                 modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 12.dp),
-                color = Color(0xD9101722),
+                color = Color(0x80101722),
                 shape = RoundedCornerShape(20.dp),
                 border = BorderStroke(1.dp, hudAccent.copy(alpha = 0.34f))
             ) {
-                Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Column(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -382,8 +348,7 @@ fun HudScreen(
                 }
             }
         }
-
-
+        }
     }
 }
 
@@ -393,20 +358,12 @@ private fun ArcGaugeHudLayout(
     maxSpeed: Int,
     unitLabel: String,
     telemetry: VehicleTelemetry,
-    currentLocation: Pair<Double, Double>?,
     routePoints: List<Pair<Double, Double>>,
     headingDegrees: Int,
     accent: Color,
     modifier: Modifier = Modifier
 ) {
-    Box(modifier = modifier.background(Color.Black)) {
-        NativeMapLibreView(
-            currentLocation = currentLocation,
-            routePoints = routePoints,
-            headingDegrees = headingDegrees,
-            accent = accent,
-            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.28f }
-        )
+    Box(modifier = modifier) {
         Box(
             modifier = Modifier.fillMaxSize().background(
                 Brush.radialGradient(colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.94f)))
@@ -549,27 +506,25 @@ private fun HudFloatingSpeedOverlay(
     maxSpeed: Int,
     unitLabel: String,
     accent: Color,
-    landscape: Boolean,
-    modifier: Modifier = Modifier
+    landscape: Boolean
 ) {
-    Box(
-        modifier = modifier
-            .size(if (landscape) 252.dp else 236.dp, if (landscape) 204.dp else 188.dp)
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(Color.Black.copy(alpha = 0.88f), Color.Black.copy(alpha = 0.48f), Color.Transparent)
+    BoxWithConstraints(contentAlignment = Alignment.Center) {
+        val diameter = minOf(maxWidth, maxHeight, if (landscape) 188.dp else 150.dp)
+        if (diameter >= 48.dp) {
+            Box(
+                Modifier.size(diameter).background(
+                    Brush.radialGradient(
+                        colors = listOf(Color.Black.copy(alpha = 0.80f), Color.Black.copy(alpha = 0.34f), Color.Transparent)
+                    ),
+                    CircleShape
                 ),
-                CircleShape
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        HudSpeedometerGauge(
-            speed = speed,
-            maxSpeed = maxSpeed,
-            unitLabel = unitLabel,
-            accent = accent,
-            compact = !landscape
-        )
+                contentAlignment = Alignment.Center
+            ) {
+                HudSpeedometerGauge(speed, maxSpeed, unitLabel, accent, compact = diameter < 160.dp)
+            }
+        } else {
+            Text("$speed $unitLabel", color = GlassWhite, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        }
     }
 }
 
@@ -591,92 +546,49 @@ private fun ArcGaugeMetric(
 }
 
 @Composable
-private fun AuvionyxNativeMapPanel(
-    currentLocation: Pair<Double, Double>?,
-    routePoints: List<Pair<Double, Double>>,
-    headingDegrees: Int,
-    accent: Color,
+private fun HudMapGuidance(
+    telemetry: VehicleTelemetry,
     isNavigating: Boolean,
-    nextTurnDistance: String,
-    nextTurnRoad: String,
-    nextTurnInstruction: String,
-    telemetryDestinationLabel: String,
-    modifier: Modifier = Modifier,
-    show3DBuildings: Boolean = true,
-    wireframeMode: Boolean = false
+    hasGps: Boolean,
+    accent: Color,
+    modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .background(Color.Black)
-            .testTag("hud_live_map_panel")
+    Surface(
+        modifier = modifier.testTag("hud_live_map_panel"),
+        color = Color(0xB303070C),
+        shape = RoundedCornerShape(14.dp)
     ) {
-        NativeMapLibreView(
-            currentLocation = currentLocation,
-            routePoints = routePoints,
-            headingDegrees = headingDegrees,
-            accent = accent,
-            modifier = Modifier.fillMaxSize(),
-            show3DBuildings = show3DBuildings,
-            wireframeMode = wireframeMode
-        )
-
-        Surface(
-            modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
-            color = Color(0xCC03070C),
-            shape = RoundedCornerShape(12.dp),
-            
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Icon(
-                    imageVector = maneuverIcon(nextTurnInstruction, isNavigating),
-                    contentDescription = "Next maneuver",
-                    tint = accent,
-                    modifier = Modifier.size(58.dp)
+            Icon(
+                imageVector = maneuverIcon(telemetry.nextTurnInstruction, isNavigating),
+                contentDescription = "Next maneuver",
+                tint = accent,
+                modifier = Modifier.size(36.dp)
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = if (isNavigating) telemetry.nextTurnDistanceLabel else if (hasGps) "READY" else "WAITING FOR GPS",
+                    color = GlassWhite, fontFamily = SpaceGroteskFontFamily,
+                    fontWeight = FontWeight.Bold, fontSize = 24.sp, maxLines = 1
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = if (isNavigating) telemetry.nextTurnInstruction.ifBlank { telemetry.nextTurnRoad } else "NO ACTIVE ROUTE",
+                    color = GlassWhite, style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis
+                )
+                if (isNavigating) {
                     Text(
-                        text = if (isNavigating) nextTurnDistance else "READY",
-                        color = GlassWhite,
-                        fontFamily = SpaceGroteskFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 36.sp,
-                        maxLines = 1
+                        text = "ETA ${telemetry.etaTimeLabel} · ${formatNavigationDistance(telemetry.remainingDistanceKm)}" +
+                            if (telemetry.destinationLabel.isNotBlank()) " · TO ${telemetry.destinationLabel}" else "",
+                        color = accent, style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
-                    Text(
-                        text = if (isNavigating) nextTurnInstruction.ifBlank { nextTurnRoad } else "NO ACTIVE ROUTE",
-                        color = GlassWhite.copy(alpha = 0.92f),
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (isNavigating && telemetryDestinationLabel.isNotBlank()) {
-                        Text(
-                            text = "TO · $telemetryDestinationLabel",
-                            color = accent,
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
                 }
             }
-        }
-
-        if (currentLocation == null) {
-            Text(
-                text = "WAITING FOR GPS",
-                color = GlassWhite.copy(alpha = 0.82f),
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 112.dp)
-                    .background(Color(0xCC03070C), RoundedCornerShape(20.dp))
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-            )
         }
     }
 }
@@ -705,6 +617,7 @@ private fun HudSpeedometerGauge(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val stroke = if (compact) 6.dp.toPx() else 9.dp.toPx()
             val inset = stroke / 2f + 4.dp.toPx()
+            if (size.width <= inset * 2 || size.height <= inset * 2) return@Canvas
             val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
             val sweepTotal = 250f
             val startAngle = 145f
