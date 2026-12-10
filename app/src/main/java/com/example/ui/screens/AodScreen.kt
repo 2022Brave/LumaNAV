@@ -122,7 +122,7 @@ fun AodScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(ObsidianBlack)
+            .background(Color.Black)
             .pointerInput(Unit) { detectTapGestures { controlsVisible = true } }
             .systemBarsPadding()
             .padding(if (aodStyle == AodStyle.MAP) 0.dp else 24.dp)
@@ -168,21 +168,6 @@ fun AodScreen(
             }
 
             when (aodStyle) {
-                AodStyle.MINIMAL -> {
-                    Text(
-                        text = timeLabel,
-                        fontFamily = SpaceGroteskFontFamily,
-                        fontWeight = FontWeight.Light,
-                        fontSize = 68.sp,
-                        color = GlassWhite.copy(alpha = 0.84f)
-                    )
-                    Text(
-                        text = telemetry.headingCardinal,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = TextSecondary
-                    )
-                }
-
                 AodStyle.MAP -> {
                     Text(
                         text = if (isNavigating && routePoints.size >= 2) "TO · " + telemetry.destinationLabel.ifBlank { "ACTIVE NAVIGATION" } else "NO ACTIVE ROUTE",
@@ -216,37 +201,6 @@ fun AodScreen(
                     }
                 }
 
-                AodStyle.JOURNEY -> {
-                    Text(
-                        text = "ETA ${telemetry.etaTimeLabel}",
-                        fontFamily = SpaceGroteskFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 48.sp,
-                        color = GlassWhite.copy(alpha = 0.86f)
-                    )
-                    Text(
-                        text = if (telemetry.remainingMinutes > 0) {
-                            "Route: ${telemetry.remainingMinutes} min · ${formatNavigationDistance(telemetry.remainingDistanceKm)}"
-                        } else {
-                            "No active route"
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        color = IceBlue.copy(alpha = 0.86f)
-                    )
-                    LinearProgressIndicator(
-                        progress = { telemetry.journeyProgress },
-                        color = ElectricCyan.copy(alpha = 0.85f),
-                        trackColor = Color(0xFF101824),
-                        modifier = Modifier
-                            .fillMaxWidth(0.55f)
-                            .height(5.dp)
-                    )
-                    Text(
-                        text = "Next: ${telemetry.nextTurnRoad}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary
-                    )
-                }
             }
 
             Text(
@@ -268,34 +222,9 @@ fun AodScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AodStyle.entries.forEach { style ->
-                        LiquidGlassLens(
-                            selected = aodStyle == style,
-                            onClick = { onSelectAodStyle(style) },
-                            cornerRadius = 14.dp,
-                            testTag = "aod_style_${style.name}",
-                            modifier = Modifier.height(42.dp)
-                        ) {
-                            val pillLabel = if (isLandscapeWide) style.label else when (style) {
-                                AodStyle.MINIMAL -> "Minimal"
-                                AodStyle.MAP -> "Map"
-                                AodStyle.JOURNEY -> "Journey"
-                            }
-                            Text(
-                                text = pillLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (aodStyle == style) GlassWhite else TextSecondary,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = if (isLandscapeWide) 12.dp else 10.dp)
-                            )
-                        }
-                    }
-                }
     
                 Surface(
                     color = DeepBlue.copy(alpha = 0.45f),

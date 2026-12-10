@@ -293,7 +293,6 @@ fun SettingsScreen(
                             selected = settings.hudConfig.cockpitStyle == style,
                             onClick = {
                                 val layout = when (style) {
-                                    HudCockpitStyle.DIGITAL_MINIMAL -> HudLayoutMode.MINIMAL
                                     HudCockpitStyle.ARC_GAUGE -> HudLayoutMode.ADVANCED
                                     HudCockpitStyle.WIREFRAME_MAP -> HudLayoutMode.NAVIGATION
                                 }
