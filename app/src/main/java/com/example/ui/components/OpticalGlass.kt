@@ -101,9 +101,13 @@ internal fun Modifier.opticalGlass(
     if (!enabled) return this
     val quality = currentGlassQuality()
     return drawWithCache {
+        // Skip allocation entirely in low-power mode and before layout has a valid size.
+        if (quality == GlassQuality.FLAT || !size.width.isFinite() || !size.height.isFinite() ||
+            size.width <= 0f || size.height <= 0f) {
+            return@drawWithCache onDrawBehind { }
+        }
         val corner = radius.toPx().coerceAtMost(size.minDimension / 2f).coerceAtLeast(0f)
-        val valid = size.width > 0f && size.height > 0f
-        val optical = valid && quality == GlassQuality.OPTICAL && Build.VERSION.SDK_INT >= 33
+        val optical = quality == GlassQuality.OPTICAL && Build.VERSION.SDK_INT >= 33
         val lens = if (optical && Build.VERSION.SDK_INT >= 33)
             OpticalShaders.lens(size.width, size.height, corner, accent) else null
         val art = if (optical && Build.VERSION.SDK_INT >= 33 && artwork != null)
@@ -112,16 +116,20 @@ internal fun Modifier.opticalGlass(
             accent.copy(alpha = 0.12f), Color.White.copy(alpha = 0.22f)))
         val fill = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f),
             accent.copy(alpha = 0.09f), Color.Transparent))
+        // A failed native draw is not retried on every animation frame. A new
+        // cache (size, artwork or quality change) can attempt the shader again.
+        var nativeDrawFailed = false
         onDrawBehind {
             var rendered = false
-            if (lens != null) {
+            if (lens != null && !nativeDrawFailed) {
                 drawIntoCanvas { canvas ->
                     val native = canvas.nativeCanvas
                     if (native.isHardwareAccelerated) {
                         rendered = runCatching {
-                            if (art != null) native.drawRoundRect(0f, 0f, size.width, size.height, corner, corner, art)
+                            if (art != null && artwork?.isRecycled == false) native.drawRoundRect(0f, 0f, size.width, size.height, corner, corner, art)
                             native.drawRoundRect(0f, 0f, size.width, size.height, corner, corner, lens)
                         }.isSuccess
+                        if (!rendered) nativeDrawFailed = true
                     }
                 }
             }
