@@ -17,6 +17,19 @@ class MediaTransportDispatchTest {
         assertFalse(MediaTransportDispatch.usesCombinedToggle(0L, PlaybackState.ACTION_PLAY))
     }
 
+    @Test fun unadvertisedActionsRetainMediaButtonFirst() {
+        assertTrue(MediaTransportDispatch.prefersMediaButton(0L, PlaybackState.ACTION_SKIP_TO_NEXT))
+        assertTrue(MediaTransportDispatch.prefersMediaButton(PlaybackState.ACTION_PLAY_PAUSE, PlaybackState.ACTION_PAUSE))
+        assertFalse(MediaTransportDispatch.prefersMediaButton(PlaybackState.ACTION_SKIP_TO_NEXT, PlaybackState.ACTION_SKIP_TO_NEXT))
+        val calls = mutableListOf<String>()
+        assertTrue(MediaTransportDispatch.send(
+            MediaTransportDispatch.prefersMediaButton(0L, PlaybackState.ACTION_SKIP_TO_PREVIOUS),
+            { calls.add("command"); true },
+            { calls.add("key"); true }
+        ))
+        assertEquals(listOf("key"), calls)
+    }
+
     @Test fun directCommandDoesNotSendDuplicateKey() {
         val calls = mutableListOf<String>()
         assertTrue(MediaTransportDispatch.send(false, { calls.add("command"); true }, { calls.add("key"); true }))

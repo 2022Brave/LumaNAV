@@ -12,6 +12,11 @@ internal object MediaTransportDispatch {
             (actions and PlaybackState.ACTION_PLAY_PAUSE) != 0L
     }
 
+    // Direct commands have no playback acknowledgement; retain the existing key path
+    // when the player does not advertise the specific transport action.
+    fun prefersMediaButton(actions: Long, requestedAction: Long): Boolean =
+        (actions and requestedAction) == 0L
+
     fun send(
         preferMediaButton: Boolean,
         sendCommand: () -> Boolean,

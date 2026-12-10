@@ -123,11 +123,11 @@ class MediaSessionBridge(private val context: Context) {
         val actions = runCatching { controller.playbackState?.actions ?: 0L }.getOrDefault(0L)
         val combinedToggle = MediaTransportDispatch.usesCombinedToggle(actions, action)
         val fallbackKey = if (combinedToggle) KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE else keyCode
-        // Some players omit action flags even though their transport callbacks work.
-        // A default media-button callback may itself reject keys based on those flags.
+        // Preserve media-button-first routing for unadvertised actions, including
+        // combined toggles. If the key is rejected, try the explicit callback.
         // Keep both paths scoped to the displayed session; never use global media keys.
         return MediaTransportDispatch.send(
-            preferMediaButton = combinedToggle,
+            preferMediaButton = MediaTransportDispatch.prefersMediaButton(actions, action),
             sendCommand = { runCatching { command(controller.transportControls) }.isSuccess },
             sendMediaButton = {
                 val downTime = SystemClock.uptimeMillis()
