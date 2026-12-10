@@ -78,6 +78,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import com.example.data.model.AuvionyxModule
 import com.example.data.model.DashboardSplitRatio
 import com.example.data.model.MapPlaceMarker
@@ -479,7 +481,7 @@ private fun SmartphonePortraitDriveDashboard(
     val accent = LocalAuvionyxPalette.current.accentPrimary
     val track = mediaState.currentTrack
     val resolved = resolveCockpitDisplay(settings = settings, telemetry = telemetry, mapsPulse = mapsPulse)
-    var mapFraction by remember { mutableStateOf(0.60f) }
+    var mapFraction by remember { mutableStateOf(0.85f) }
     val density = LocalDensity.current
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -510,30 +512,37 @@ private fun SmartphonePortraitDriveDashboard(
 
         Row(
             modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding()
-                .fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.Top
         ) {
-            Surface(color = Color(0xCC07111D), shape = RoundedCornerShape(50),
-                border = BorderStroke(1.dp, accent.copy(alpha = 0.38f))) {
-                Text("GPS · ${resolved.speedDisplay} ${resolved.unitLabel}", color = GlassWhite,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
+            Surface(onClick = { onSelectModule(AuvionyxModule.HUD) },
+                color = Color(0xCC0B1014), shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.width(112.dp).testTag("portrait_precision_speed")) {
+                Column(Modifier.fillMaxWidth().opticalGlass(18.dp, accent)
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(if (telemetry.isLiveGpsActive) "${resolved.speedDisplay}" else "—",
+                        color = GlassWhite, fontSize = 38.sp, lineHeight = 43.sp,
+                        fontWeight = FontWeight.Medium, maxLines = 1)
+                    Text(resolved.unitLabel.uppercase(), color = TextSecondary,
+                        style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    Text(if (telemetry.isLiveGpsActive) "${resolved.headingCardinal} · HUD" else "GPS pending",
+                        color = accent, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                }
             }
-            Surface(modifier = Modifier.weight(1f), color = Color(0xCC07111D), shape = RoundedCornerShape(50),
-                border = BorderStroke(1.dp, accent.copy(alpha = 0.30f))) {
-                Text(
-                    if (mapsPulse.isNavigating) "NAV · ${telemetry.nextTurnDistanceLabel} · ${telemetry.nextTurnRoad}" else "NAV READY",
-                    color = if (mapsPulse.isNavigating) accent else TextSecondary,
-                    style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
-            }
-            Surface(onClick = { onSelectModule(AuvionyxModule.HUD) }, color = accent.copy(alpha = 0.88f),
-                shape = RoundedCornerShape(50), border = BorderStroke(1.dp, GlassWhite.copy(alpha = 0.24f))) {
-                Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Icon(Icons.Outlined.Speed, contentDescription = null, tint = Color.Black, modifier = Modifier.size(15.dp))
-                    Text("HUD", color = Color.Black, style = MaterialTheme.typography.labelSmall)
+            Surface(onClick = { onSelectModule(AuvionyxModule.MAPS) },
+                modifier = Modifier.weight(1f), color = Color(0xE611161B), shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(if (mapsPulse.isNavigating) "NEXT MANOEUVRE" else "NAVIGATION",
+                        color = accent, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    Text(if (mapsPulse.isNavigating) resolved.nextTurnDistance else "Ready",
+                        color = GlassWhite, style = MaterialTheme.typography.titleLarge, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                    Text(if (mapsPulse.isNavigating) resolved.nextTurnRoad else "Tap to open Maps",
+                        color = GlassWhite, style = MaterialTheme.typography.bodySmall, maxLines = 2,
+                        overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -542,8 +551,9 @@ private fun SmartphonePortraitDriveDashboard(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .padding(horizontal = 10.dp).padding(bottom = 80.dp).height(animatedSheetHeight)
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color.Black.copy(alpha = 0.40f))
-                .border(1.dp, track.adaptiveColor.copy(alpha = if (expanded) 0.55f else 0.34f), RoundedCornerShape(24.dp))
+                .background(Color(0xE611161B))
+                .opticalGlass(24.dp, accent, artwork = mediaState.externalArtwork)
+                .border(0.7.dp, GlassWhite.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
                 .pointerInput(totalHeightPx) {
                     detectVerticalDragGestures(
                         onVerticalDrag = { change, dragAmount ->
@@ -560,8 +570,12 @@ private fun SmartphonePortraitDriveDashboard(
                     )
                 }
         ) {
-            Box(Modifier.align(Alignment.TopCenter).padding(top = 9.dp).size(width = 36.dp, height = 4.dp)
-                .clip(CircleShape).background(accent.copy(alpha = 0.82f)))
+            Box(Modifier.align(Alignment.TopCenter).size(width = 76.dp, height = 22.dp)
+                .clickable { mapFraction = if (collapsed) 0.60f else 0.85f },
+                contentAlignment = Alignment.Center) {
+                Box(Modifier.size(width = 34.dp, height = 4.dp).clip(CircleShape)
+                    .background(GlassWhite.copy(alpha = 0.65f)))
+            }
 
             if (collapsed) {
                 Row(Modifier.fillMaxSize().padding(start = 12.dp, end = 8.dp, top = 18.dp, bottom = 8.dp),
@@ -572,20 +586,20 @@ private fun SmartphonePortraitDriveDashboard(
                     } else AlbumArtworkArt(track.artVariant, track.adaptiveColor, 9.dp, Modifier.size(40.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                         Text(track.title, color = GlassWhite, style = MaterialTheme.typography.labelLarge, maxLines = 1,
-                            softWrap = false, modifier = Modifier.fillMaxWidth().basicMarquee())
+                            softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
                         Text(listOfNotNull(mediaState.externalAppLabel, track.artist.takeIf { it.isNotBlank() }).joinToString(" · "), color = TextSecondary, style = MaterialTheme.typography.labelSmall,
                             maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
-                    Surface(onClick = onPrevTrack, modifier = Modifier.size(38.dp), color = Color.White.copy(alpha = 0.08f), shape = CircleShape) {
+                    Surface(onClick = onPrevTrack, modifier = Modifier.size(44.dp), color = Color.White.copy(alpha = 0.08f), shape = CircleShape) {
                         Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.SkipPrevious, "Previous track", tint = GlassWhite) }
                     }
-                    Surface(onClick = onPlayPause, modifier = Modifier.size(38.dp), color = Color.White, shape = CircleShape) {
+                    Surface(onClick = onPlayPause, modifier = Modifier.size(44.dp), color = Color.White, shape = CircleShape) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(if (mediaState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                                 if (mediaState.isPlaying) "Pause" else "Play", tint = Color(0xFF071016), modifier = Modifier.size(21.dp))
                         }
                     }
-                    Surface(onClick = onNextTrack, modifier = Modifier.size(38.dp), color = Color.White.copy(alpha = 0.08f), shape = CircleShape) {
+                    Surface(onClick = onNextTrack, modifier = Modifier.size(44.dp), color = Color.White.copy(alpha = 0.08f), shape = CircleShape) {
                         Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.SkipNext, "Next track", tint = GlassWhite) }
                     }
                 }
