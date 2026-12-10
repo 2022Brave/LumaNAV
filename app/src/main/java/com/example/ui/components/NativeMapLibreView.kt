@@ -19,6 +19,7 @@ import com.example.core.performance.LocalDisplayPerformance
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -98,20 +99,21 @@ fun NativeMapLibreView(
     val context = LocalContext.current
     val mapFps = LocalDisplayPerformance.current.decision.mapFps
     val lifecycleOwner = LocalLifecycleOwner.current
-    var mapLibreMap by remember { mutableStateOf<MapLibreMap?>(null) }
-    var loadedStyle by remember { mutableStateOf<Style?>(null) }
-    var styleLoaded by remember { mutableStateOf(false) }
-    var styleError by remember { mutableStateOf<String?>(null) }
-    var cameraFollowEnabled by remember { mutableStateOf(true) }
-    var retryToken by remember { mutableStateOf(0) }
-    var hasCenteredOnFix by remember { mutableStateOf(false) }
-    var lastRequestedStyle by remember { mutableStateOf(AUVIONYX_DARK_STYLE) }
-    var lastRequestedWireframe by remember { mutableStateOf(false) }
-
-    val mapView = remember(context) {
+    val mapView = remember(context, lifecycleOwner) {
         MapLibre.getInstance(context.applicationContext)
         MapView(context).apply { onCreate(null) }
     }
+    val mapLifecycle = remember(mapView) {
+        MapLifecycleBalance(mapView::onStart, mapView::onResume, mapView::onPause, mapView::onStop, mapView::onDestroy)
+    }
+    val styleRequests = remember(mapView) { MapStyleRequestGate() }
+    var mapLibreMap by remember(mapView) { mutableStateOf<MapLibreMap?>(null) }
+    var loadedStyle by remember(mapView) { mutableStateOf<Style?>(null) }
+    var styleLoaded by remember(mapView) { mutableStateOf(false) }
+    var styleError by remember(mapView) { mutableStateOf<String?>(null) }
+    var cameraFollowEnabled by remember(mapView) { mutableStateOf(true) }
+    var retryToken by remember(mapView) { mutableStateOf(0) }
+    var hasCenteredOnFix by remember(mapView) { mutableStateOf(false) }
 
     val cameraGestureListener = remember(mapView) {
         MapLibreMap.OnCameraMoveStartedListener { reason ->
@@ -124,16 +126,18 @@ fun NativeMapLibreView(
         MapView.OnDidFailLoadingMapListener { message ->
             // Tile failures can happen after the base style is already visible. Do not
             // replace a working/partially rendered map with the full-screen error state.
-            styleError = message.take(180).ifBlank { "Some map resources could not be loaded." }
+            if (!mapLifecycle.isDestroyed) {
+                styleError = message.take(180).ifBlank { "Some map resources could not be loaded." }
+            }
         }
     }
 
     DisposableEffect(lifecycleOwner, mapView) {
         val observer = object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) = mapView.onStart()
-            override fun onResume(owner: LifecycleOwner) = mapView.onResume()
-            override fun onPause(owner: LifecycleOwner) = mapView.onPause()
-            override fun onStop(owner: LifecycleOwner) = mapView.onStop()
+            override fun onStart(owner: LifecycleOwner) = mapLifecycle.start()
+            override fun onResume(owner: LifecycleOwner) = mapLifecycle.resume()
+            override fun onPause(owner: LifecycleOwner) = mapLifecycle.pause()
+            override fun onStop(owner: LifecycleOwner) = mapLifecycle.stop()
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         mapView.addOnDidFailLoadingMapListener(mapFailureListener)
@@ -141,7 +145,8 @@ fun NativeMapLibreView(
             lifecycleOwner.lifecycle.removeObserver(observer)
             mapView.removeOnDidFailLoadingMapListener(mapFailureListener)
             mapLibreMap?.removeOnCameraMoveStartedListener(cameraGestureListener)
-            mapView.onDestroy()
+            styleRequests.invalidate()
+            mapLifecycle.destroy()
             mapLibreMap = null
             loadedStyle = null
         }
@@ -152,14 +157,16 @@ fun NativeMapLibreView(
         if (mapLibreMap != null) mapView.setMaximumFps(mapFps)
     }
 
-    LaunchedEffect(retryToken, mapLibreMap, styleUri, wireframeMode) {
-        if (mapLibreMap != null && (retryToken > 0 || styleUri != lastRequestedStyle || wireframeMode != lastRequestedWireframe)) {
-            lastRequestedStyle = styleUri
-            lastRequestedWireframe = wireframeMode
+    // Exactly one style request path, including the initial load and retry.
+    LaunchedEffect(retryToken, mapLibreMap, styleUri, wireframeMode, show3DBuildings) {
+        val map = mapLibreMap ?: return@LaunchedEffect
+        if (!mapLifecycle.isDestroyed) {
+            val request = styleRequests.begin()
             styleLoaded = false
             styleError = null
             loadedStyle = null
-            mapLibreMap?.setStyle(Style.Builder().fromUri(styleUri)) { style ->
+            map.setStyle(Style.Builder().fromUri(styleUri)) { style ->
+                if (mapLifecycle.isDestroyed || !styleRequests.isCurrent(request)) return@setStyle
                 if (style.getSource(ROUTE_SOURCE_ID) == null) {
                     style.addSource(GeoJsonSource(ROUTE_SOURCE_ID, emptyFeatureCollection()))
                     style.addLayer(
@@ -176,7 +183,7 @@ fun NativeMapLibreView(
                     style.addLayer(
                         CircleLayer(POSITION_LAYER_ID, POSITION_SOURCE_ID).withProperties(
                             circleRadius(7.5f),
-                            circleColor("#00D9F5"),
+                            circleColor(accent.toHexColor()),
                             circleStrokeColor("#FFFFFF"),
                             circleStrokeWidth(2.2f)
                         )
@@ -184,7 +191,7 @@ fun NativeMapLibreView(
                 }
                 if (show3DBuildings) addLumaNav3DBuildings(style)
                 if (wireframeMode) applyLumaNavWireframe(style)
-                lastRequestedWireframe = wireframeMode
+                styleError = null
                 loadedStyle = style
                 styleLoaded = true
             }
@@ -251,13 +258,14 @@ fun NativeMapLibreView(
     }
 
     Box(modifier = modifier.background(Color.Black)) {
+        key(mapView) {
         AndroidView(
             modifier = Modifier.matchParentSize().background(Color.Black),
             factory = {
             mapView.apply {
                 setBackgroundColor(Color.Black.toArgb())
                 getMapAsync { map ->
-                    mapLibreMap = map
+                    if (mapLifecycle.isDestroyed) return@getMapAsync
                     map.uiSettings.isCompassEnabled = false
                     if (attributionBottomMarginDp > 0) {
                         val bottomMarginPx = (attributionBottomMarginDp * context.resources.displayMetrics.density).toInt()
@@ -271,41 +279,13 @@ fun NativeMapLibreView(
                         .target(LatLng(28.6139, 77.2090))
                         .zoom(10.5)
                         .build()
-                    map.setStyle(Style.Builder().fromUri(AUVIONYX_DARK_STYLE)) { style ->
-                        styleError = null
-                        if (style.getSource(ROUTE_SOURCE_ID) == null) {
-                            style.addSource(GeoJsonSource(ROUTE_SOURCE_ID, emptyFeatureCollection()))
-                            style.addLayer(
-                                LineLayer(ROUTE_LAYER_ID, ROUTE_SOURCE_ID).withProperties(
-                                    lineColor("#00D9F5"),
-                                    lineWidth(5.5f),
-                                    lineCap(Property.LINE_CAP_ROUND),
-                                    lineJoin(Property.LINE_JOIN_ROUND)
-                                )
-                            )
-                        }
-                        if (style.getSource(POSITION_SOURCE_ID) == null) {
-                            style.addSource(GeoJsonSource(POSITION_SOURCE_ID, emptyFeatureCollection()))
-                            style.addLayer(
-                                CircleLayer(POSITION_LAYER_ID, POSITION_SOURCE_ID).withProperties(
-                                    circleRadius(7.5f),
-                                    circleColor(accent.toHexColor()),
-                                    circleStrokeColor("#FFFFFF"),
-                                    circleStrokeWidth(2.2f)
-                                )
-                            )
-                        }
-                        if (show3DBuildings) addLumaNav3DBuildings(style)
-                        if (wireframeMode) applyLumaNavWireframe(style)
-                        lastRequestedWireframe = wireframeMode
-                        loadedStyle = style
-                        styleLoaded = true
-                    }
+                    mapLibreMap = map
                 }
             }
         },
             update = { /* Native map view is retained. */ }
         )
+        }
         Surface(
             modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
             shape = CircleShape,
