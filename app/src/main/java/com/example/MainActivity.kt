@@ -124,6 +124,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Keep all cockpit modules visible while this activity is foregrounded.
+        // Android resumes normal display timeout when the activity is backgrounded.
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         UpdateManager.check(applicationContext)
 
         // Configure Firebase App Check with launch intent before rendering UI or ViewModels.
