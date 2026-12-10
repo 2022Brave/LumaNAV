@@ -38,7 +38,6 @@ enum class HudLayoutMode(val label: String) {
 }
 
 enum class HudCockpitStyle(val label: String) {
-    DIGITAL_MINIMAL("Digital Minimal"),
     ARC_GAUGE("Arc Gauge"),
     WIREFRAME_MAP("Wireframe Map")
 }
@@ -71,13 +70,11 @@ data class HudConfig(
     val showMediaInfo: Boolean = true,
     val speedometerMatchPercent: Float = 4f,
     val layFlatToStartHud: Boolean = false,
-    val cockpitStyle: HudCockpitStyle = HudCockpitStyle.DIGITAL_MINIMAL
+    val cockpitStyle: HudCockpitStyle = HudCockpitStyle.ARC_GAUGE
 )
 
 enum class AodStyle(val label: String, val description: String) {
-    MINIMAL("Minimal AOD", "Pure obsidian clock, speed & ambient cyan arc"),
-    MAP("Map AOD", "Low-power vector path & next turn indicator"),
-    JOURNEY("Journey AOD", "ETA, remaining distance & minimal progress bar")
+    MAP("Map AOD", "Low-power vector path & next turn indicator")
 }
 
 enum class MediaAppSource(val label: String, val packageHint: String) {

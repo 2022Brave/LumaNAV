@@ -34,7 +34,7 @@ data class AuvionyxSettingsState(
     val reducedMotion: Boolean = false,
     val dashboardRatio: DashboardSplitRatio = DashboardSplitRatio.RATIO_70_30,
     val hudConfig: HudConfig = HudConfig(),
-    val aodStyle: AodStyle = AodStyle.MINIMAL,
+    val aodStyle: AodStyle = AodStyle.MAP,
     val defaultMediaSource: MediaAppSource = MediaAppSource.LASTWAVE,
     val useMetricUnits: Boolean = true,
     val showTrafficOverlay: Boolean = true,
@@ -111,7 +111,7 @@ class AuvionyxPreferencesRepository(private val context: Context) {
                 runCatching { DashboardSplitRatio.valueOf(it) }.getOrNull()
             } ?: DashboardSplitRatio.RATIO_70_30,
             hudConfig = HudConfig(
-                layoutMode = prefs[Keys.HUD_LAYOUT]?.let {
+                layoutMode = if (prefs[Keys.HUD_COCKPIT_STYLE] == "DIGITAL_MINIMAL") HudLayoutMode.ADVANCED else prefs[Keys.HUD_LAYOUT]?.let {
                     runCatching { HudLayoutMode.valueOf(it) }.getOrNull()
                 } ?: HudLayoutMode.NAVIGATION,
                 accentChoice = prefs[Keys.HUD_ACCENT]?.let {
@@ -133,11 +133,11 @@ class AuvionyxPreferencesRepository(private val context: Context) {
                 layFlatToStartHud = prefs[Keys.HUD_LAY_FLAT_START] ?: false,
                 cockpitStyle = prefs[Keys.HUD_COCKPIT_STYLE]?.let {
                     runCatching { HudCockpitStyle.valueOf(it) }.getOrNull()
-                } ?: HudCockpitStyle.DIGITAL_MINIMAL
+                } ?: HudCockpitStyle.ARC_GAUGE
             ),
             aodStyle = prefs[Keys.AOD_STYLE]?.let {
                 runCatching { AodStyle.valueOf(it) }.getOrNull()
-            } ?: AodStyle.MINIMAL,
+            } ?: AodStyle.MAP,
             defaultMediaSource = prefs[Keys.MEDIA_SOURCE]?.let {
                 runCatching { MediaAppSource.valueOf(it) }.getOrNull()
             } ?: MediaAppSource.LASTWAVE,
