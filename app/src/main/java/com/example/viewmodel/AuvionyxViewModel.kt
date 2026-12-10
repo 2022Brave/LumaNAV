@@ -4,6 +4,7 @@ import android.app.Application
 import com.example.core.performance.PerformanceProfile
 import android.content.Intent
 import android.graphics.Bitmap
+import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.GoogleMapsLiveNavigation
@@ -111,9 +112,9 @@ data class MediaPlayerState(
                 id = "idle_none",
                 title = "No Active Media",
                 artist = if (bridgeStatus.hasNotificationListenerAccess) {
-                    "Play Spotify, YouTube Music, or pick a track"
+                    "Play music in any media app"
                 } else {
-                    "Enable Media Sync to mirror active player"
+                    "Enable notification access to connect your player"
                 },
                 album = "",
                 durationSec = 1,
@@ -445,6 +446,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                     activeSessionSource = snap.source,
                     bridgeStatus = status,
                     isExternalSessionActive = true,
+                    userStartedLocalPlayback = false,
                     externalTitle = snap.title,
                     externalArtist = snap.artist,
                     externalAlbum = snap.album,
@@ -460,6 +462,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 state.copy(
                     bridgeStatus = status,
                     isExternalSessionActive = false,
+                    isPlaying = if (state.isExternalSessionActive) false else state.isPlaying,
                     externalTitle = null,
                     externalArtist = null,
                     externalAlbum = null,
@@ -764,6 +767,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             activeSessionSource = externalSnap.source,
                             bridgeStatus = status,
                             isExternalSessionActive = true,
+                            userStartedLocalPlayback = false,
                             externalTitle = externalSnap.title,
                             externalArtist = externalSnap.artist,
                             externalAlbum = externalSnap.album,
@@ -820,27 +824,28 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         )
     }
 
-    // Media Playback Controls (strictly operate on active session; NEVER change selectedSource)
+    // Follow the actual player. Do not start simulated playback from idle.
+    private fun mediaCommandUnavailable() {
+        val message = if (!mediaSessionBridge.hasNotificationListenerAccess())
+            "Enable LumaNAV notification access in Settings"
+        else "No responsive media session. Start music in your player."
+        Toast.makeText(getApplication<Application>(), message, Toast.LENGTH_SHORT).show()
+    }
+
     fun togglePlayPause() {
         val state = _mediaState.value
-        if (state.isExternalSessionActive) {
-            mediaSessionBridge.dispatchTransportPlayPause(state.isPlaying)
-            // The next actual media snapshot confirms whether the command succeeded.
+        if (!state.userStartedLocalPlayback || state.isExternalSessionActive) {
+            if (!mediaSessionBridge.dispatchTransportPlayPause(state.isPlaying)) mediaCommandUnavailable()
             return
         }
-        val nextPlaying = !state.isPlaying
-        _mediaState.update {
-            it.copy(
-                isPlaying = nextPlaying,
-                userStartedLocalPlayback = true
-            )
-        }
+        _mediaState.update { it.copy(isPlaying = !state.isPlaying) }
         publishMediaSession()
     }
 
     fun nextTrack() {
-        if (_mediaState.value.isExternalSessionActive) {
-            mediaSessionBridge.dispatchTransportNext()
+        val state = _mediaState.value
+        if (!state.userStartedLocalPlayback || state.isExternalSessionActive) {
+            if (!mediaSessionBridge.dispatchTransportNext()) mediaCommandUnavailable()
             return
         }
         _mediaState.update { MediaPlaybackReducer.nextTrack(it) }
@@ -848,8 +853,9 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun previousTrack() {
-        if (_mediaState.value.isExternalSessionActive) {
-            mediaSessionBridge.dispatchTransportPrevious()
+        val state = _mediaState.value
+        if (!state.userStartedLocalPlayback || state.isExternalSessionActive) {
+            if (!mediaSessionBridge.dispatchTransportPrevious()) mediaCommandUnavailable()
             return
         }
         _mediaState.update { MediaPlaybackReducer.previousTrack(it) }

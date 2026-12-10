@@ -6,6 +6,9 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
 import android.media.MediaMetadata
+import android.media.AudioManager
+import android.os.Build
+import android.util.Log
 import android.media.session.MediaController
 import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
@@ -69,7 +72,8 @@ class MediaSessionBridge(private val context: Context) {
                 "enabled_notification_listeners"
             )
         }.getOrNull().orEmpty()
-        return enabled.contains(context.packageName)
+        val listener = ComponentName(context, AuvionyxNotificationListener::class.java)
+        return enabled.split(':').any { ComponentName.unflattenFromString(it) == listener }
     }
 
     fun getActiveExternalController(): MediaController? {
@@ -83,14 +87,15 @@ class MediaSessionBridge(private val context: Context) {
                 ComponentName(context, AuvionyxNotificationListener::class.java)
             )?.filter { it.packageName != context.packageName }.orEmpty()
 
-            // Keep the same controller for artwork, progress and transport. Prefer an
-            // actively playing session, then a session that actually publishes metadata.
-            val selected = controllers.firstOrNull {
-                it.playbackState?.state == PlaybackState.STATE_PLAYING ||
-                    it.playbackState?.state == PlaybackState.STATE_BUFFERING
-            } ?: controllers.firstOrNull {
-                !it.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank()
-            } ?: controllers.firstOrNull()
+            val owner = mediaKeyOwner(manager)
+            val playing = controllers.filter { isPlaying(it) }
+            val selected = playing.firstOrNull { it.sessionToken == owner }
+                ?: playing.firstOrNull { it.sessionToken == selectedExternalController?.sessionToken }
+                ?: playing.firstOrNull()
+                ?: controllers.firstOrNull { it.sessionToken == owner && hasTitle(it) }
+                ?: controllers.firstOrNull { it.sessionToken == selectedExternalController?.sessionToken && hasTitle(it) }
+                ?: controllers.firstOrNull { hasTitle(it) }
+                ?: controllers.firstOrNull()
             if (selected != null) {
                 // An always-active local session can steal global media keys from the
                 // external player even while its metadata is displayed in LumaNAV.
@@ -100,12 +105,34 @@ class MediaSessionBridge(private val context: Context) {
         }.getOrNull()
     }
 
+    private fun hasTitle(controller: MediaController): Boolean =
+        !controller.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank() ||
+            !controller.metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE).isNullOrBlank()
+
+    private fun isPlaying(controller: MediaController): Boolean =
+        controller.playbackState?.state in setOf(PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING)
+
+    private fun mediaKeyOwner(manager: MediaSessionManager?): MediaSession.Token? =
+        if (Build.VERSION.SDK_INT >= 33) runCatching { manager?.mediaKeyEventSession }.getOrNull() else null
+
+    private fun sendVerifiedSystemKey(controller: MediaController, keyCode: Int): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return false
+        val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
+        if (mediaKeyOwner(manager) != controller.sessionToken) return false
+        val time = SystemClock.uptimeMillis()
+        return runCatching {
+            audio.dispatchMediaKeyEvent(KeyEvent(time, time, KeyEvent.ACTION_DOWN, keyCode, 0))
+            audio.dispatchMediaKeyEvent(KeyEvent(time, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, keyCode, 0))
+        }.isSuccess
+    }
+
     // Commands must target the session whose metadata was displayed, not the global
     // AudioManager owner (which may be another player). Never silently retarget a
     // command if the displayed session has disappeared.
     private fun displayedController(): MediaController? {
-        val displayed = selectedExternalController ?: return null
         if (!hasNotificationListenerAccess()) return null
+        val displayed = selectedExternalController ?: return getActiveExternalController()
         return runCatching {
             val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
             manager?.getActiveSessions(ComponentName(context, AuvionyxNotificationListener::class.java))
@@ -123,23 +150,30 @@ class MediaSessionBridge(private val context: Context) {
         val actions = runCatching { controller.playbackState?.actions ?: 0L }.getOrDefault(0L)
         val combinedToggle = MediaTransportDispatch.usesCombinedToggle(actions, action)
         val fallbackKey = if (combinedToggle) KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE else keyCode
-        // Preserve media-button-first routing for unadvertised actions, including
-        // combined toggles. If the key is rejected, try the explicit callback.
-        // Keep both paths scoped to the displayed session; never use global media keys.
-        return MediaTransportDispatch.send(
-            preferMediaButton = MediaTransportDispatch.prefersMediaButton(actions, action),
-            sendCommand = { runCatching { command(controller.transportControls) }.isSuccess },
-            sendMediaButton = {
-                val downTime = SystemClock.uptimeMillis()
-                val down = runCatching {
-                    controller.dispatchMediaButtonEvent(KeyEvent(downTime, downTime, KeyEvent.ACTION_DOWN, fallbackKey, 0))
-                }.getOrDefault(false)
-                val up = runCatching {
-                    controller.dispatchMediaButtonEvent(KeyEvent(downTime, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, fallbackKey, 0))
-                }.getOrDefault(false)
-                down || up
+        val systemKey = if (action == PlaybackState.ACTION_PLAY || action == PlaybackState.ACTION_PAUSE)
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE else fallbackKey
+        return MediaTransportDispatch.sendCompatible(
+            sendNotification = { MediaNotificationActions.send(controller.packageName, controller.sessionToken, action) },
+            sendSystemKey = { sendVerifiedSystemKey(controller, systemKey) },
+            sendSession = {
+                MediaTransportDispatch.send(
+                    preferMediaButton = MediaTransportDispatch.prefersMediaButton(actions, action),
+                    sendCommand = { runCatching { command(controller.transportControls) }.isSuccess },
+                    sendMediaButton = {
+                        val downTime = SystemClock.uptimeMillis()
+                        val down = runCatching {
+                            controller.dispatchMediaButtonEvent(KeyEvent(downTime, downTime, KeyEvent.ACTION_DOWN, fallbackKey, 0))
+                        }.getOrDefault(false)
+                        val up = runCatching {
+                            controller.dispatchMediaButtonEvent(KeyEvent(downTime, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, fallbackKey, 0))
+                        }.getOrDefault(false)
+                        down || up
+                    }
+                )
             }
-        )
+        ).also { delivered ->
+            if (!delivered) Log.w("LumaNAVMedia", "No transport path accepted action $action")
+        }
     }
 
     fun getExternalMediaSnapshot(): ExternalMediaSnapshot? {
@@ -148,16 +182,15 @@ class MediaSessionBridge(private val context: Context) {
             return null
         }
         val metadata = controller.metadata
-        val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)?.trim().orEmpty()
-        if (title.isBlank()) {
-            selectedExternalController = null
-            return null
-        }
+        val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)?.trim().takeUnless { it.isNullOrBlank() }
+            ?: metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)?.trim().takeUnless { it.isNullOrBlank() }
+            ?: "Media session"
         selectedExternalController = controller
 
         val artist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)?.trim()
             ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)?.trim()
-            ?: controller.packageName
+            ?: metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)?.trim()
+            ?: ""
         val album = metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM)?.trim().orEmpty()
         val durationMs = metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
         val durationSec = (durationMs / 1000L).toInt().coerceAtLeast(1)

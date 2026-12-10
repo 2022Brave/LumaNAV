@@ -66,7 +66,6 @@ import com.example.data.model.AutomotiveThemePreset
 import com.example.data.model.HudConfig
 import com.example.data.model.HudLayoutMode
 import com.example.data.model.HudCockpitStyle
-import com.example.data.model.MediaAppSource
 import com.example.data.preferences.AuvionyxSettingsState
 import com.example.ui.components.ExpandableGlassPanel
 import com.example.ui.components.GlassCard
@@ -97,7 +96,6 @@ fun SettingsScreen(
     onSetMetricUnits: (Boolean) -> Unit,
     onSetTrafficOverlay: (Boolean) -> Unit,
     onSetSatelliteGrid: (Boolean) -> Unit,
-    onSetMediaSource: (MediaAppSource) -> Unit,
     onSetOptionalLauncher: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     onSetPerformanceProfile: (PerformanceProfile) -> Unit = {}
@@ -375,11 +373,11 @@ fun SettingsScreen(
             }
         }
 
-        // 3. Maps & Media Preferences
+        // 3. Map Preferences
         item {
             ExpandableGlassPanel(
-                title = "Maps & Media Preferences",
-                subtitle = "${if (settings.useMetricUnits) "Metric (km/h)" else "Imperial (mph)"} · Default Media: ${settings.defaultMediaSource.label}",
+                title = "Map Preferences",
+                subtitle = if (settings.useMetricUnits) "Metric (km/h)" else "Imperial (mph)",
                 expanded = mapsMediaExpanded,
                 onToggle = { mapsMediaExpanded = !mapsMediaExpanded }
             ) {
@@ -404,27 +402,6 @@ fun SettingsScreen(
                     checked = settings.showSatelliteGrid,
                     onCheckedChange = onSetSatelliteGrid
                 )
-                Spacer(Modifier.height(10.dp))
-                Text("Preferred Media Hub App", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MediaAppSource.entries.forEach { src ->
-                        LiquidGlassLens(
-                            selected = settings.defaultMediaSource == src,
-                            onClick = { onSetMediaSource(src) },
-                            cornerRadius = 12.dp,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                        ) {
-                            Text(
-                                text = src.label.substringBefore(" "),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = GlassWhite
-                            )
-                        }
-                    }
-                }
             }
         }
 

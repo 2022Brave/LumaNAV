@@ -629,7 +629,6 @@ private fun ModuleContentRouter(
                 onSetMetricUnits = { viewModel.setMetricUnits(it) },
                 onSetTrafficOverlay = { viewModel.setTrafficOverlay(it) },
                 onSetSatelliteGrid = { viewModel.setSatelliteGrid(it) },
-                onSetMediaSource = { viewModel.selectMediaSource(it) },
                 onSetOptionalLauncher = { viewModel.setOptionalCarLauncher(it) }
             )
 
