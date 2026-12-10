@@ -1,0 +1,29 @@
+package com.example.data.maps
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ManeuverDirectionPolicyTest {
+    @Test fun explicitTurnsMatchProviderInstructions() {
+        assertEquals(ManeuverDirection.LEFT, ManeuverDirectionPolicy.resolve("Turn left onto Kalidas Road"))
+        assertEquals(ManeuverDirection.RIGHT, ManeuverDirectionPolicy.resolve("Turn RIGHT onto Main Road"))
+        assertEquals(ManeuverDirection.LEFT, ManeuverDirectionPolicy.resolve("In 48 m, turn left"))
+        assertEquals(ManeuverDirection.SLIGHT_RIGHT, ManeuverDirectionPolicy.resolve("Turn slight right onto NH 48"))
+        assertEquals(ManeuverDirection.SHARP_LEFT, ManeuverDirectionPolicy.resolve("Turn sharp left onto Main Road"))
+        assertEquals(ManeuverDirection.STRAIGHT, ManeuverDirectionPolicy.resolve("Continue straight"))
+    }
+
+    @Test fun doesNotInferFromRoadNamesOrLaterInstructions() {
+        assertEquals(ManeuverDirection.UNKNOWN, ManeuverDirectionPolicy.resolve("Continue to Left Bank Road"))
+        assertEquals(ManeuverDirection.UNKNOWN, ManeuverDirectionPolicy.resolve("Head north, then turn right"))
+        assertEquals(ManeuverDirection.LEFT, ManeuverDirectionPolicy.resolve("Turn left, then turn right"))
+        assertEquals(ManeuverDirection.UNKNOWN, ManeuverDirectionPolicy.resolve("Turn onto Right Lane"))
+    }
+
+    @Test fun unsupportedOrAmbiguousManeuversStayNeutral() {
+        listOf("", "No active route", "Take the second exit at the roundabout", "Make a U-turn", "Turn left or right", "Make a left U-turn", "Keep right").forEach {
+            assertEquals(it, ManeuverDirection.UNKNOWN, ManeuverDirectionPolicy.resolve(it))
+        }
+        assertEquals(ManeuverDirection.UNKNOWN, ManeuverDirectionPolicy.resolve("Turn right", active = false))
+    }
+}
