@@ -120,18 +120,26 @@ class MediaSessionBridge(private val context: Context) {
         command: (MediaController.TransportControls) -> Unit
     ): Boolean {
         if (controller.packageName == context.packageName) return false
-        val actions = controller.playbackState?.actions ?: 0L
-        if (actions and action != 0L) {
-            val sent = runCatching { command(controller.transportControls) }.isSuccess
-            if (sent) return true
-        }
-        // Some players expose only media-button handling. Keep this fallback
-        // session-specific as well; do not send keys to an unrelated player.
-        return runCatching {
-            val down = controller.dispatchMediaButtonEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
-            val up = controller.dispatchMediaButtonEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
-            down || up
-        }.getOrDefault(false)
+        val actions = runCatching { controller.playbackState?.actions ?: 0L }.getOrDefault(0L)
+        val combinedToggle = MediaTransportDispatch.usesCombinedToggle(actions, action)
+        val fallbackKey = if (combinedToggle) KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE else keyCode
+        // Some players omit action flags even though their transport callbacks work.
+        // A default media-button callback may itself reject keys based on those flags.
+        // Keep both paths scoped to the displayed session; never use global media keys.
+        return MediaTransportDispatch.send(
+            preferMediaButton = combinedToggle,
+            sendCommand = { runCatching { command(controller.transportControls) }.isSuccess },
+            sendMediaButton = {
+                val downTime = SystemClock.uptimeMillis()
+                val down = runCatching {
+                    controller.dispatchMediaButtonEvent(KeyEvent(downTime, downTime, KeyEvent.ACTION_DOWN, fallbackKey, 0))
+                }.getOrDefault(false)
+                val up = runCatching {
+                    controller.dispatchMediaButtonEvent(KeyEvent(downTime, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, fallbackKey, 0))
+                }.getOrDefault(false)
+                down || up
+            }
+        )
     }
 
     fun getExternalMediaSnapshot(): ExternalMediaSnapshot? {
