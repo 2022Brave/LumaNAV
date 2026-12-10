@@ -31,7 +31,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.SkipPrevious
-import androidx.compose.material.icons.outlined.Navigation
+import com.example.ui.components.maneuverIcon
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -514,7 +514,7 @@ private fun ArcGaugeTelemetryPanel(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Icon(
-                    Icons.Outlined.Navigation,
+                    maneuverIcon(telemetry.nextTurnInstruction, routePoints.size >= 2),
                     contentDescription = "Next turn",
                     tint = accent,
                     modifier = Modifier.size(32.dp).graphicsLayer {
@@ -632,7 +632,7 @@ private fun AuvionyxNativeMapPanel(
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Navigation,
+                    imageVector = maneuverIcon(nextTurnInstruction, isNavigating),
                     contentDescription = "Next maneuver",
                     tint = accent,
                     modifier = Modifier.size(58.dp)
@@ -918,7 +918,7 @@ private fun HudMinimalTurnCard(
                 )
             }
             Icon(
-                imageVector = Icons.Outlined.Navigation,
+                imageVector = maneuverIcon(instruction, distance.isNotBlank() && distance != "--"),
                 contentDescription = "Next turn",
                 tint = accent,
                 modifier = Modifier.size(48.dp)

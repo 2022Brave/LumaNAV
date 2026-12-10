@@ -37,7 +37,6 @@ import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.TurnRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -662,7 +661,7 @@ private fun FluidCloudNavigationPill(
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.TurnRight,
+                    imageVector = maneuverIcon(nextTurnInstruction),
                     contentDescription = "Next turn",
                     tint = borderAccent,
                     modifier = Modifier.size(28.dp)

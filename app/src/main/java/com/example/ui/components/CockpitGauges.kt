@@ -56,7 +56,6 @@ import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.SkipPrevious
 import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.TurnRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -971,7 +970,8 @@ fun IdleNextTurnPill(
     remainingDistanceKm: Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    nextTurnRoad: String? = null
+    nextTurnRoad: String? = null,
+    nextTurnInstruction: String = ""
 ) {
     val accent = LocalAuvionyxPalette.current.accentPrimary
     val reducedMotion = LocalAuvionyxMotion.current.reducedMotion
@@ -1041,7 +1041,7 @@ fun IdleNextTurnPill(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.TurnRight,
+                        imageVector = maneuverIcon(nextTurnInstruction),
                         contentDescription = "Next turn",
                         tint = accent,
                         modifier = Modifier.size(26.dp)
@@ -1094,7 +1094,7 @@ fun IdleNextTurnPill(
                     fadeOut(tween(160, easing = LivingFlow.LaminarEasing))
             ) {
                 Text(
-                    text = "Turn onto ${nextTurnRoad.orEmpty()} · Tap again for Maps",
+                    text = "${nextTurnInstruction.ifBlank { nextTurnRoad.orEmpty() }} · Tap again for Maps",
                     style = MaterialTheme.typography.labelMedium,
                     color = IceBlue
                 )

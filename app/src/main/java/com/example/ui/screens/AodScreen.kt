@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PowerSettingsNew
-import androidx.compose.material.icons.outlined.TurnRight
+import com.example.ui.components.maneuverIcon
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -201,7 +201,7 @@ fun AodScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.TurnRight,
+                                imageVector = maneuverIcon(telemetry.nextTurnInstruction, isNavigating && routePoints.size >= 2),
                                 contentDescription = "Next turn",
                                 tint = ElectricCyan,
                                 modifier = Modifier.size(28.dp)
