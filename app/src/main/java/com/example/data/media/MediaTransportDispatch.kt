@@ -17,6 +17,9 @@ internal object MediaTransportDispatch {
     fun prefersMediaButton(actions: Long, requestedAction: Long): Boolean =
         (actions and requestedAction) == 0L
 
+    fun sendCompatible(sendNotification: () -> Boolean, sendSystemKey: () -> Boolean, sendSession: () -> Boolean): Boolean =
+        sendNotification() || sendSystemKey() || sendSession()
+
     fun send(
         preferMediaButton: Boolean,
         sendCommand: () -> Boolean,

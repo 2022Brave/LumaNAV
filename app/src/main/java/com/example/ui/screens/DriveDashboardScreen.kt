@@ -402,7 +402,7 @@ private fun LandscapeCockpitSurface(
                         Column(Modifier.weight(1f).clickable { onSelectModule(AuvionyxModule.MUSIC) }) {
                             Text(track.title, style = MaterialTheme.typography.titleSmall, color = GlassWhite,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(track.artist, style = MaterialTheme.typography.labelSmall, color = TextSecondary,
+                            Text(listOfNotNull(mediaState.externalAppLabel, track.artist.takeIf { it.isNotBlank() }).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = TextSecondary,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         IconButton(onClick = onPrevTrack, modifier = Modifier.size(48.dp).testTag("precision_media_prev")) {
@@ -573,7 +573,7 @@ private fun SmartphonePortraitDriveDashboard(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                         Text(track.title, color = GlassWhite, style = MaterialTheme.typography.labelLarge, maxLines = 1,
                             softWrap = false, modifier = Modifier.fillMaxWidth().basicMarquee())
-                        Text(track.artist, color = TextSecondary, style = MaterialTheme.typography.labelSmall,
+                        Text(listOfNotNull(mediaState.externalAppLabel, track.artist.takeIf { it.isNotBlank() }).joinToString(" · "), color = TextSecondary, style = MaterialTheme.typography.labelSmall,
                             maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                     Surface(onClick = onPrevTrack, modifier = Modifier.size(38.dp), color = Color.White.copy(alpha = 0.08f), shape = CircleShape) {
@@ -600,6 +600,7 @@ private fun SmartphonePortraitDriveDashboard(
                     onToggleRepeat = onToggleRepeat, onToggleFavorite = { onToggleFavorite(track.id) }, onSeek = onSeek,
                     artworkSize = if (expanded) 104.dp else 66.dp, showRepeat = true,
                     mediaFirstMode = expanded,
+                    playerLabel = mediaState.externalAppLabel,
                     modifier = Modifier.fillMaxSize().then(if (expanded) Modifier else Modifier.padding(top = 17.dp))
                 )
             }

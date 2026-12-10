@@ -516,9 +516,11 @@ fun CockpitMediaPlayerCard(
     artworkSize: Dp = 66.dp,
     showRepeat: Boolean = false,
     mediaFirstMode: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    playerLabel: String? = null
 ) {
     val accent = LocalAuvionyxPalette.current.accentPrimary
+    val artistLine = listOfNotNull(playerLabel, track.artist.takeIf { it.isNotBlank() }).joinToString(" · ")
 
     if (mediaFirstMode) {
         Box(modifier = modifier.clip(RoundedCornerShape(24.dp))) {
@@ -561,7 +563,7 @@ fun CockpitMediaPlayerCard(
                         modifier = Modifier.fillMaxWidth().basicMarquee()
                     )
                     Text(
-                        text = track.artist,
+                        text = artistLine,
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary,
                         maxLines = 1,
@@ -681,7 +683,7 @@ fun CockpitMediaPlayerCard(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = track.artist,
+                        text = artistLine,
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary,
                         maxLines = 1,
@@ -704,7 +706,7 @@ fun CockpitMediaPlayerCard(
                                 MediaAppSource.SPOTIFY -> Icons.Outlined.GraphicEq
                                 else -> Icons.Outlined.MusicNote
                             },
-                            contentDescription = source.label,
+                            contentDescription = playerLabel ?: "Media player",
                             tint = accent,
                             modifier = Modifier.size(16.dp)
                         )

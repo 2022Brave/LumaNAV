@@ -1,6 +1,7 @@
 package com.example.core
 
 import android.app.Notification
+import com.example.data.media.MediaNotificationActions
 import android.content.Context
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
@@ -220,23 +221,27 @@ object LiveGoogleMapsSyncBridge {
 }
 
 class AuvionyxNotificationListener : NotificationListenerService() {
+    private fun refreshNotifications() {
+        runCatching { activeNotifications }.onSuccess { notifications ->
+            MediaNotificationActions.update(notifications)
+            runCatching { LiveGoogleMapsSyncBridge.processActiveNotifications(notifications) }
+        }
+    }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
         LiveGoogleMapsSyncBridge.setListenerConnected(true)
-        runCatching { LiveGoogleMapsSyncBridge.processActiveNotifications(activeNotifications) }
+        refreshNotifications()
     }
 
     override fun onListenerDisconnected() {
+        MediaNotificationActions.clear()
         LiveGoogleMapsSyncBridge.setListenerConnected(false)
         super.onListenerDisconnected()
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        runCatching { LiveGoogleMapsSyncBridge.processActiveNotifications(activeNotifications) }
-    }
+    override fun onNotificationPosted(sbn: StatusBarNotification?) = refreshNotifications()
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
-        runCatching { LiveGoogleMapsSyncBridge.processActiveNotifications(activeNotifications) }
-    }
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) = refreshNotifications()
+
 }

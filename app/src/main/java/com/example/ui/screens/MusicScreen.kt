@@ -179,7 +179,7 @@ fun MusicScreen(
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    MediaSourcePill(mediaState, track.source.label, mediaAccent)
+                    MediaSourcePill(mediaState, if (mediaState.userStartedLocalPlayback) "LumaNAV player" else "No active player", mediaAccent)
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(track.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold,
                             maxLines = 1, modifier = Modifier.fillMaxWidth().basicMarquee())
@@ -215,7 +215,7 @@ fun MusicScreen(
             )
             MediaSourcePill(
                 mediaState,
-                if (mediaState.isExternalSessionActive) mediaState.externalAppLabel ?: "NOW PLAYING" else "LUMANAV PLAYER",
+                if (mediaState.userStartedLocalPlayback) "LumaNAV player" else "No active player",
                 Color.White,
                 portrait = true
             )

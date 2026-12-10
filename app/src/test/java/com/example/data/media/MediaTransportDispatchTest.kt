@@ -7,6 +7,29 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MediaTransportDispatchTest {
+    @Test fun compatibilityStopsAfterFirstAcceptedPath() {
+        val calls = mutableListOf<String>()
+        assertTrue(MediaTransportDispatch.sendCompatible({ calls.add("notification"); true },
+            { calls.add("system"); true }, { calls.add("session"); true }))
+        assertEquals(listOf("notification"), calls)
+        calls.clear()
+        assertTrue(MediaTransportDispatch.sendCompatible({ calls.add("notification"); false },
+            { calls.add("system"); true }, { calls.add("session"); true }))
+        assertEquals(listOf("notification", "system"), calls)
+        calls.clear()
+        assertFalse(MediaTransportDispatch.sendCompatible({ calls.add("notification"); false },
+            { calls.add("system"); false }, { calls.add("session"); false }))
+        assertEquals(listOf("notification", "system", "session"), calls)
+    }
+
+    @Test fun notificationLabelsMustBeExactTransportActions() {
+        assertTrue(MediaNotificationActions.matches("Next track", PlaybackState.ACTION_SKIP_TO_NEXT))
+        assertTrue(MediaNotificationActions.matches("PAUSE", PlaybackState.ACTION_PAUSE))
+        assertFalse(MediaNotificationActions.matches("Play playlist", PlaybackState.ACTION_PLAY))
+        assertFalse(MediaNotificationActions.matches("Next chapter and delete", PlaybackState.ACTION_SKIP_TO_NEXT))
+        assertFalse(MediaNotificationActions.matches("Previous", PlaybackState.ACTION_SKIP_TO_NEXT))
+    }
+
     @Test fun combinedPlayPauseIsRecognizedWithoutSeparateActions() {
         val toggle = PlaybackState.ACTION_PLAY_PAUSE
         assertTrue(MediaTransportDispatch.usesCombinedToggle(toggle, PlaybackState.ACTION_PLAY))
