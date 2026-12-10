@@ -263,7 +263,8 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
         useAdaptiveAlbumColors = settings.useAdaptiveAlbumColors,
         presetAccentColor = settings.automotiveThemePreset.color,
         reducedMotion = settings.reducedMotion || performance.decision.reduceMotion,
-        performance = performance
+        performance = performance,
+        highContrast = settings.daylightHighContrast
     ) {
         if (showBootSplash) {
             BootSplashScreen(onBootComplete = { viewModel.finishBootSplash() })

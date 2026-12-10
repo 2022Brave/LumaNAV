@@ -11,6 +11,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 
 @Immutable
@@ -39,6 +41,20 @@ val AuvionyxShapes = Shapes(
     extraLarge = RoundedCornerShape(34.dp)
 )
 
+/** Keep user/artwork hue while ensuring legible accents on graphite/black. */
+internal fun readableCockpitAccent(color: Color, highContrast: Boolean = false): Color {
+    val opaque = color.copy(alpha = 1f)
+    val target = if (highContrast) 0.56f else 0.35f
+    if (opaque.luminance() >= target) return opaque
+    var low = 0f
+    var high = 1f
+    repeat(12) {
+        val mid = (low + high) / 2f
+        if (lerp(opaque, Color.White, mid).luminance() >= target) high = mid else low = mid
+    }
+    return lerp(opaque, Color.White, high)
+}
+
 @Composable
 fun AuvionyxTheme(
     adaptiveAccentColor: Color? = null,
@@ -46,14 +62,14 @@ fun AuvionyxTheme(
     presetAccentColor: Color = ElectricCyan,
     reducedMotion: Boolean = false,
     performance: DisplayPerformanceState = DisplayPerformanceState(),
+    highContrast: Boolean = false,
     content: @Composable () -> Unit
 ) {
     // Always default to official Electric Cyan / Ice Blue / Deep Blue on pure #000000 AMOLED black
-    val activePrimary = if (useAdaptiveAlbumColors && adaptiveAccentColor != null) {
-        adaptiveAccentColor
-    } else {
-        presetAccentColor
-    }
+    val activePrimary = readableCockpitAccent(
+        if (useAdaptiveAlbumColors && adaptiveAccentColor != null) adaptiveAccentColor else presetAccentColor,
+        highContrast
+    )
 
     val palette = AuvionyxBrandPalette(
         accentPrimary = activePrimary,

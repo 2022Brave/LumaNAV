@@ -186,16 +186,15 @@ fun SettingsScreen(
             ) {
                 SettingsToggleRow(
                     title = "Official Default Palette Lock",
-                    subtitle = "Pure #000000 AMOLED black with Electric Cyan #00D9F5",
+                    subtitle = "Keep the selected automotive palette instead of album-art colours",
                     checked = !settings.useAdaptiveAlbumColors,
                     testTag = "settings_official_theme_toggle",
                     onCheckedChange = { locked -> onSetAdaptiveAlbumColors(!locked) }
                 )
                 Spacer(Modifier.height(10.dp))
-                Spacer(Modifier.height(10.dp))
                 SettingsToggleRow(
                     title = "Daylight High-Contrast",
-                    subtitle = "Brighter secondary text, borders and controls for IPS screens",
+                    subtitle = "Increase accent contrast for bright conditions",
                     checked = settings.daylightHighContrast,
                     testTag = "settings_daylight_contrast_toggle",
                     onCheckedChange = onSetDaylightHighContrast

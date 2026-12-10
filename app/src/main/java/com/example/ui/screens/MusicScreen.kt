@@ -86,6 +86,7 @@ import com.example.ui.components.formatDuration
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.GlassWhite
 import com.example.ui.theme.LocalAuvionyxMotion
+import com.example.ui.theme.readableCockpitAccent
 import com.example.ui.theme.LocalAuvionyxPalette
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextSecondary
@@ -109,6 +110,7 @@ fun MusicScreen(
     onChromeInteraction: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val reducedMotion = LocalAuvionyxMotion.current.reducedMotion
     val track = mediaState.currentTrack
     val duration = track.durationSec.coerceAtLeast(1)
     val artwork = mediaState.externalArtwork
@@ -120,21 +122,21 @@ fun MusicScreen(
             ObsidianPaletteColors()
         } else {
             withContext(Dispatchers.Default) {
-                val palette = Palette.from(artwork).generate()
+                val palette = runCatching { Palette.from(artwork).maximumColorCount(16).resizeBitmapArea(16384).generate() }.getOrNull()
                 ObsidianPaletteColors(
-                    dominant = Color(palette.darkVibrantSwatch?.rgb
-                        ?: palette.darkMutedSwatch?.rgb ?: 0xFF002B36.toInt()),
-                    secondary = Color(palette.darkMutedSwatch?.rgb
-                        ?: palette.darkVibrantSwatch?.rgb ?: 0xFF001820.toInt()),
-                    accent = Color(palette.vibrantSwatch?.rgb
-                        ?: palette.lightVibrantSwatch?.rgb ?: 0xFF00D9F5.toInt())
+                    dominant = Color(palette?.darkVibrantSwatch?.rgb
+                        ?: palette?.darkMutedSwatch?.rgb ?: 0xFF002B36.toInt()),
+                    secondary = Color(palette?.darkMutedSwatch?.rgb
+                        ?: palette?.darkVibrantSwatch?.rgb ?: 0xFF001820.toInt()),
+                    accent = Color(palette?.vibrantSwatch?.rgb
+                        ?: palette?.lightVibrantSwatch?.rgb ?: 0xFF00D9F5.toInt())
                 )
             }
         }
     }
-    val panelTop by animateColorAsState(paletteColors.dominant, tween(450), label = "obsidianPanelTop")
-    val panelBottom by animateColorAsState(paletteColors.secondary, tween(450), label = "obsidianPanelBottom")
-    val mediaAccent by animateColorAsState(paletteColors.accent, tween(450), label = "obsidianMediaAccent")
+    val panelTop by animateColorAsState(paletteColors.dominant, tween(if (reducedMotion) 0 else 450), label = "obsidianPanelTop")
+    val panelBottom by animateColorAsState(paletteColors.secondary, tween(if (reducedMotion) 0 else 450), label = "obsidianPanelBottom")
+    val mediaAccent by animateColorAsState(readableCockpitAccent(paletteColors.accent, settings.daylightHighContrast), tween(if (reducedMotion) 0 else 450), label = "obsidianMediaAccent")
 
     Box(
         modifier = modifier.fillMaxSize()
@@ -153,7 +155,7 @@ fun MusicScreen(
             Box(
                 Modifier.fillMaxHeight().fillMaxWidth(0.69f).align(Alignment.CenterStart)
             ) {
-                Crossfade(targetState = artwork, animationSpec = tween(350), label = "musicFullBleedArt") { image ->
+                Crossfade(targetState = artwork, animationSpec = tween(if (reducedMotion) 0 else 350), label = "musicFullBleedArt") { image ->
                     if (image != null) {
                         Image(image.asImageBitmap(), "Album artwork", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     } else {
@@ -182,7 +184,7 @@ fun MusicScreen(
                     MediaSourcePill(mediaState, if (mediaState.userStartedLocalPlayback) "LumaNAV player" else "No active player", mediaAccent)
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(track.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold,
-                            maxLines = 1, modifier = Modifier.fillMaxWidth().basicMarquee())
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
                         Text(track.artist, color = Color.White.copy(alpha = 0.80f), style = MaterialTheme.typography.titleMedium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (track.album.isNotBlank()) Text(track.album, color = Color.White.copy(alpha = 0.58f),
@@ -194,7 +196,7 @@ fun MusicScreen(
             }
         } else {
             Box(Modifier.fillMaxWidth().fillMaxHeight(0.65f).align(Alignment.TopCenter)) {
-                Crossfade(targetState = artwork, animationSpec = tween(350), label = "musicPortraitFullBleedArt") { image ->
+                Crossfade(targetState = artwork, animationSpec = tween(if (reducedMotion) 0 else 350), label = "musicPortraitFullBleedArt") { image ->
                     if (image != null) {
                         Image(image.asImageBitmap(), "Album artwork", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     } else {
@@ -226,7 +228,7 @@ fun MusicScreen(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(track.title, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold,
-                        maxLines = 1, modifier = Modifier.fillMaxWidth().basicMarquee())
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
                     Text(track.artist, color = Color.White.copy(alpha = 0.80f), style = MaterialTheme.typography.titleMedium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -277,21 +279,21 @@ private fun WavyMusicProgressBar(
     onSeek: (Int) -> Unit
 ) {
     val reducedMotion = LocalAuvionyxMotion.current.reducedMotion
-    val targetAmplitude = if (state.isPlaying) 1f else 0.72f
-    val animatedAmplitude by animateFloatAsState(
+    val targetAmplitude = if (state.isPlaying) 1f else 0.45f
+    val amplitude by animateFloatAsState(
         targetValue = targetAmplitude,
-        animationSpec = tween(480, easing = LivingFlow.LaminarEasing),
+        animationSpec = tween(if (reducedMotion) 0 else 480, easing = LivingFlow.LaminarEasing),
         label = "musicWaveAmplitude"
     )
-    val transition = rememberInfiniteTransition(label = "musicWavePhase")
-    val animatedPhase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * Math.PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(2200, easing = LinearEasing)),
-        label = "musicWavePhaseValue"
-    )
-    val amplitude = if (reducedMotion) targetAmplitude else animatedAmplitude
-    val phase = if (reducedMotion) 0f else animatedPhase
+    val phase = if (state.isPlaying && !reducedMotion) {
+        val transition = rememberInfiniteTransition(label = "musicWavePhase")
+        val animatedPhase by transition.animateFloat(
+            initialValue = 0f, targetValue = (2f * Math.PI).toFloat(),
+            animationSpec = infiniteRepeatable(tween(2200, easing = LinearEasing)),
+            label = "musicWavePhaseValue"
+        )
+        animatedPhase
+    } else 0f
     val progress = (state.effectivePositionSec.toFloat() / duration.coerceAtLeast(1)).coerceIn(0f, 1f)
 
     Canvas(
