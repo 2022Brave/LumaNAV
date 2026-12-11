@@ -2,6 +2,8 @@ package com.example.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.example.core.performance.DisplayPerformanceState
+import com.example.core.cockpit.CockpitAdaptationState
+import com.example.core.cockpit.LocalCockpitAdaptation
 import com.example.core.performance.LocalDisplayPerformance
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -63,6 +65,7 @@ fun AuvionyxTheme(
     reducedMotion: Boolean = false,
     performance: DisplayPerformanceState = DisplayPerformanceState(),
     highContrast: Boolean = false,
+    cockpit: CockpitAdaptationState = CockpitAdaptationState(),
     content: @Composable () -> Unit
 ) {
     // Always default to official Electric Cyan / Ice Blue / Deep Blue on pure #000000 AMOLED black
@@ -106,7 +109,8 @@ fun AuvionyxTheme(
     CompositionLocalProvider(
         LocalAuvionyxPalette provides palette,
         LocalAuvionyxMotion provides AuvionyxMotionSpec(reducedMotion = reducedMotion),
-        LocalDisplayPerformance provides performance
+        LocalDisplayPerformance provides performance,
+        LocalCockpitAdaptation provides cockpit
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

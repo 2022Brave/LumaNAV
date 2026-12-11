@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import com.example.core.UpdateManager
 import com.example.core.performance.PerformanceProfile
 import com.example.core.performance.LocalDisplayPerformance
+import com.example.core.cockpit.LocalCockpitAdaptation
 import com.example.core.BluetoothDriveSettings
 import com.example.data.trip.TripRecord
 import com.example.data.model.DashboardSplitRatio
@@ -102,13 +103,17 @@ fun SettingsScreen(
     onSetOptionalLauncher: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     onSetPerformanceProfile: (PerformanceProfile) -> Unit = {},
-    allowRenderingLab: Boolean = false
+    allowRenderingLab: Boolean = false,
+    onSetAutomaticDayNight: (Boolean) -> Unit = {},
+    onSetNightDimming: (Boolean) -> Unit = {},
+    onSetDrivingFocus: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val accent = LocalAuvionyxPalette.current.accentPrimary
 
     var performanceExpanded by remember { mutableStateOf(false) }
     val performance = LocalDisplayPerformance.current
+    val cockpit = LocalCockpitAdaptation.current
     var appearanceExpanded by remember { mutableStateOf(true) }
     var dashboardExpanded by remember { mutableStateOf(false) }
     var mapsMediaExpanded by remember { mutableStateOf(false) }
@@ -197,6 +202,27 @@ fun SettingsScreen(
                     onCheckedChange = { locked -> onSetAdaptiveAlbumColors(!locked) }
                 )
                 Spacer(Modifier.height(10.dp))
+                SettingsToggleRow(
+                    title = "Automatic Day / Night",
+                    subtitle = "Ambient light sensor with local-clock fallback · ${cockpit.lightMode.label} · ${cockpit.lightSource}",
+                    checked = settings.automaticDayNight,
+                    testTag = "settings_auto_day_night",
+                    onCheckedChange = onSetAutomaticDayNight
+                )
+                if (settings.automaticDayNight) SettingsToggleRow(
+                    title = "Night Dimming",
+                    subtitle = "Limit app brightness in darkness when Android uses manual brightness. Automatic brightness, HUD and AOD remain unchanged.",
+                    checked = settings.nightDimming,
+                    testTag = "settings_night_dimming",
+                    onCheckedChange = onSetNightDimming
+                )
+                SettingsToggleRow(
+                    title = "Driving Focus",
+                    subtitle = "Reduce motion and defer updates, settings and detailed map search while moving. GPS-based aid, not a driving safety guarantee.",
+                    checked = settings.drivingFocus,
+                    testTag = "settings_driving_focus",
+                    onCheckedChange = onSetDrivingFocus
+                )
                 SettingsToggleRow(
                     title = "Daylight High-Contrast",
                     subtitle = "Increase accent contrast for bright conditions",

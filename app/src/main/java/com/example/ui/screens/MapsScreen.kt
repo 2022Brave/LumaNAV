@@ -146,6 +146,7 @@ fun MapsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val drivingRestricted = com.example.core.cockpit.LocalCockpitAdaptation.current.drivingRestricted
     var mapFullscreen by remember { mutableStateOf(false) }
     var showSavedPlaces by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
@@ -154,6 +155,14 @@ fun MapsScreen(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(drivingRestricted) {
+        if (drivingRestricted) {
+            searchActive = false
+            showSavedPlaces = false
+            keyboardController?.hide()
+            focusManager.clearFocus()
+        }
+    }
     LaunchedEffect(imeBottom) {
         val visible = imeBottom > 0
         if (imeWasVisible && !visible) {
@@ -211,7 +220,9 @@ fun MapsScreen(
             }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (isLandscapeWide) {
+            if (drivingRestricted) Text("Driving focus · detailed search available after stopping", color = TextSecondary,
+                style = MaterialTheme.typography.bodySmall)
+            if (isLandscapeWide && !drivingRestricted) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -242,7 +253,7 @@ fun MapsScreen(
                     }
                 }
             }
-            Row(
+            if (!drivingRestricted) Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -432,7 +443,7 @@ fun MapsScreen(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                    if (target.latitude != null && target.longitude != null) {
+                                    if (!drivingRestricted && target.latitude != null && target.longitude != null) {
                                         IconButton(onClick = { onSaveDestination(target) }) {
                                             Icon(Icons.Outlined.BookmarkBorder, contentDescription = "Save destination", tint = accent)
                                         }
@@ -504,7 +515,7 @@ fun MapsScreen(
             }
 
             // Continuous Morph between Candidate Disambiguation List & Route Alternatives
-            if (!searchActive && (!mapsPulse.isExternalGoogleMapsSyncActive || mapsPulse.destinationCandidates.isNotEmpty())) AnimatedContent(
+            if (!drivingRestricted && !searchActive && (!mapsPulse.isExternalGoogleMapsSyncActive || mapsPulse.destinationCandidates.isNotEmpty())) AnimatedContent(
                 targetState = mapsPulse.destinationCandidates.isNotEmpty(),
                 transitionSpec = {
                     if (reducedMotion) {
@@ -630,7 +641,7 @@ fun MapsScreen(
         }
     }
 
-    if (showSavedPlaces) {
+    if (showSavedPlaces && !drivingRestricted) {
         AlertDialog(
             onDismissRequest = { showSavedPlaces = false },
             title = { Text("Saved Places", color = GlassWhite) },
@@ -710,7 +721,7 @@ fun MapsScreen(
                     show3DBuildings = activeMapStyle.first == "STREETS",
                 wireframeMode = activeMapStyle.first == "WIREFRAME"
             )
-            GlassChoicePopover(
+            if (!drivingRestricted) GlassChoicePopover(
                 title = "MAP",
                 labels = mapStyles.map { it.first },
                 selectedIndex = mapStyleIndex,
@@ -751,7 +762,7 @@ fun MapsScreen(
                     show3DBuildings = activeMapStyle.first == "STREETS",
                     wireframeMode = activeMapStyle.first == "WIREFRAME"
                 )
-                GlassChoicePopover(
+                if (!drivingRestricted) GlassChoicePopover(
                 title = "MAP",
                 labels = mapStyles.map { it.first },
                 selectedIndex = mapStyleIndex,
@@ -765,19 +776,7 @@ fun MapsScreen(
                     color = Color(0xE609111B), shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, accent.copy(alpha = 0.55f))
                 ) { Text("FULLSCREEN", color = accent, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.labelSmall) }
-                if (mapsPulse.confirmedDestination != null) {
-                    Surface(
-                        modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(14.dp),
-                        color = Color(0xE609111B),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, accent.copy(alpha = 0.48f))
-                    ) {
-                        Column(Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) {
-                            Text("NAVIGATING TO", style = MaterialTheme.typography.labelSmall, color = accent)
-                            Text(mapsPulse.confirmedDestination.name, style = MaterialTheme.typography.titleSmall, color = GlassWhite, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
+
             }
         }
     } else {
@@ -793,7 +792,7 @@ fun MapsScreen(
                 show3DBuildings = activeMapStyle.first == "STREETS",
                 wireframeMode = activeMapStyle.first == "WIREFRAME"
             )
-            if (!isLandscapeWide) {
+            if (!isLandscapeWide && !drivingRestricted) {
             BoxWithConstraints(
                 modifier = Modifier.fillMaxSize().zIndex(4f)
             ) {
@@ -928,7 +927,7 @@ fun MapsScreen(
             }
             }
 
-            if (!searchActive) GlassChoicePopover(
+            if (!searchActive && !drivingRestricted) GlassChoicePopover(
                 title = "MAP",
                 labels = mapStyles.map { it.first },
                 selectedIndex = mapStyleIndex,
@@ -947,7 +946,7 @@ fun MapsScreen(
 
 
             AnimatedVisibility(
-                visible = !mapFullscreen && !searchActive,
+                visible = !mapFullscreen && (!searchActive || drivingRestricted),
                 enter = fadeIn(tween(if (reducedMotion) 0 else LivingFlow.StandardDurationMs, easing = LivingFlow.LaminarEasing)),
                 exit = fadeOut(tween(if (reducedMotion) 0 else LivingFlow.CompactDurationMs, easing = LivingFlow.LaminarEasing)),
                 modifier = Modifier.align(Alignment.BottomCenter).zIndex(1f)

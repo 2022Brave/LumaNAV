@@ -96,6 +96,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.UpdateManager
 import com.example.core.performance.rememberDisplayPerformance
+import com.example.core.cockpit.rememberCockpitAdaptation
+import com.example.core.cockpit.ApplyNightDimming
+import com.example.core.cockpit.LocalCockpitAdaptation
+import com.example.core.cockpit.CockpitLightMode
 import com.example.core.configureAppCheck
 import com.example.core.BluetoothDriveReceiver
 import com.example.data.model.AuvionyxModule
@@ -194,6 +198,10 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
 
     val activity = context as? ComponentActivity
     val performance = rememberDisplayPerformance(activity, settings.performanceProfile, activeModule == AuvionyxModule.AOD)
+    val cockpit = rememberCockpitAdaptation(settings.automaticDayNight, settings.drivingFocus,
+        telemetry.isLiveGpsActive && !telemetry.isLocationFallback, telemetry.gpsAccuracyMeters, telemetry.speedKmh)
+    ApplyNightDimming(activity, settings.automaticDayNight && settings.nightDimming && cockpit.lightMode == CockpitLightMode.NIGHT &&
+        activeModule != AuvionyxModule.HUD && activeModule != AuvionyxModule.AOD && !showBootSplash)
     val isHudMode = activeModule == AuvionyxModule.HUD
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
@@ -262,16 +270,17 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
         adaptiveAccentColor = mediaState.currentTrack.adaptiveColor,
         useAdaptiveAlbumColors = settings.useAdaptiveAlbumColors,
         presetAccentColor = settings.automotiveThemePreset.color,
-        reducedMotion = settings.reducedMotion || performance.decision.reduceMotion,
+        reducedMotion = settings.reducedMotion || performance.decision.reduceMotion || cockpit.drivingRestricted,
         performance = performance,
-        highContrast = settings.daylightHighContrast
+        highContrast = settings.daylightHighContrast || (settings.automaticDayNight && cockpit.lightMode == CockpitLightMode.DAY),
+        cockpit = cockpit
     ) {
         if (showBootSplash) {
             BootSplashScreen(onBootComplete = { viewModel.finishBootSplash() })
             return@AuvionyxTheme
         }
 
-        if (updateState.updateAvailable && dismissedUpdateVersion != updateState.latestVersion) {
+        if (!cockpit.drivingRestricted && updateState.updateAvailable && dismissedUpdateVersion != updateState.latestVersion) {
             AlertDialog(
                 onDismissRequest = { dismissedUpdateVersion = updateState.latestVersion },
                 containerColor = Color(0xFF0A0D12),
@@ -375,7 +384,8 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                     }
             ) {
                 // Covers 1280x800 Blaupunkt across all DPI tiers (560dp+ landscape) as well as wide tablets
-                val isLandscapeWide = (maxWidth > maxHeight) && (maxWidth >= 560.dp)
+                val isLandscapeWide = (maxWidth > maxHeight) && (maxWidth >= 480.dp)
+                val compactLandscape = maxHeight < 310.dp || maxWidth < 680.dp
 
                 // Automatically enter Immersive Idle Cockpit after 6s untouched on landscape Drive Cockpit
                 LaunchedEffect(lastInteractionTimeMs, activeModule, isLandscapeWide) {
@@ -402,7 +412,7 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                                 .fillMaxWidth()
                                 .weight(1f)
                                 .padding(
-                                    horizontal = if (cockpitIdleActive || isHudMode || isMapsFullscreen) 0.dp else 14.dp,
+                                    horizontal = if (cockpitIdleActive || isHudMode || isMapsFullscreen) 0.dp else if (compactLandscape) 4.dp else 14.dp,
                                     vertical = if (cockpitIdleActive || isHudMode || isMapsFullscreen) 0.dp else 4.dp
                                 ),
                             horizontalArrangement = Arrangement.spacedBy(if (cockpitIdleActive || isHudMode || isMapsFullscreen) 0.dp else 12.dp)
@@ -420,7 +430,7 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                                 GlassNavigationRail(
                                     activeModule = activeModule,
                                     onSelectModule = { viewModel.navigateTo(it) },
-                                    modifier = Modifier.width(64.dp)
+                                    modifier = Modifier.width(if (compactLandscape) 56.dp else 64.dp)
                                 )
                             }
 
@@ -518,6 +528,7 @@ private fun ModuleContentRouter(
     val mapsPulse by viewModel.mapsPulse.collectAsStateWithLifecycle()
     val permissions by viewModel.permissions.collectAsStateWithLifecycle()
     val reducedMotion = LocalAuvionyxMotion.current.reducedMotion
+    val drivingRestricted = LocalCockpitAdaptation.current.drivingRestricted
 
     AnimatedContent(
         targetState = activeModule,
@@ -613,7 +624,15 @@ private fun ModuleContentRouter(
                 onPrevTrack = { viewModel.previousTrack() }
             )
 
-            AuvionyxModule.SETTINGS -> SettingsScreen(
+            AuvionyxModule.SETTINGS -> if (drivingRestricted) {
+                Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Driving focus", color = GlassWhite, style = MaterialTheme.typography.titleLarge)
+                    Text("Settings are available after a confirmed stop. Navigation and playback remain available.",
+                        color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                    Button(onClick = { viewModel.navigateTo(AuvionyxModule.DRIVE) }) { Text("Return to Drive") }
+                }
+            } else SettingsScreen(
                 settings = settings,
                 permissions = permissions,
                 tripHistory = viewModel.tripHistory.collectAsStateWithLifecycle().value,
@@ -624,6 +643,9 @@ private fun ModuleContentRouter(
                 onSetAutomotiveThemePreset = { viewModel.setAutomotiveThemePreset(it) },
                 onSetOverspeedThreshold = { viewModel.setOverspeedThreshold(it) },
                 onSetDaylightHighContrast = { viewModel.setDaylightHighContrast(it) },
+                onSetAutomaticDayNight = { viewModel.setAutomaticDayNight(it) },
+                onSetNightDimming = { viewModel.setNightDimming(it) },
+                onSetDrivingFocus = { viewModel.setDrivingFocus(it) },
                 onSetReducedMotion = { viewModel.setReducedMotion(it) },
                 onSetPerformanceProfile = { viewModel.setPerformanceProfile(it) },
                 allowRenderingLab = activeModule == AuvionyxModule.SETTINGS && !mapsPulse.isNavigating && telemetry.isLiveGpsActive && telemetry.speedKmh == 0,
@@ -689,7 +711,8 @@ private fun SmartphoneBottomNavBar(
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
             .opticalGlass(28.dp, GlassWhite).padding(horizontal = 4.dp, vertical = 3.dp)) {
-            val gap = 3.dp
+            val compact = maxWidth < 340.dp
+            val gap = if (compact) 1.dp else 3.dp
             val cell = ((maxWidth - gap * 5) / 6).coerceAtLeast(0.dp)
             Box(Modifier.offset(x = (cell + gap) * lensIndex.coerceIn(0f, 5f))
                 .width(cell).height(48.dp).clip(RoundedCornerShape(18.dp))
@@ -712,7 +735,7 @@ private fun SmartphoneBottomNavBar(
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                             Icon(imageVector = icon, contentDescription = label, tint = if (selected) navAccent else GlassWhite.copy(alpha = 0.78f), modifier = Modifier.size(21.dp))
                             Spacer(Modifier.height(2.dp))
-                            Text(text = label, style = MaterialTheme.typography.labelSmall, color = if (selected) navAccent else TextSecondary, maxLines = 1)
+                            if (!compact || selected) Text(text = label, style = MaterialTheme.typography.labelSmall, color = if (selected) navAccent else TextSecondary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                     }
                 }

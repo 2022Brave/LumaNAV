@@ -341,7 +341,8 @@ private fun LandscapeCockpitSurface(
         val cockpitWidth = maxWidth
         val short = maxHeight < 310.dp
         val instrumentWeight = if (cockpitWidth < 540.dp) 0.38f else 0.34f
-        val expanded = mediaExpanded && !short
+        val drivingRestricted = com.example.core.cockpit.LocalCockpitAdaptation.current.drivingRestricted
+        val expanded = mediaExpanded && !short && !drivingRestricted
         val mediaHeight by animateDpAsState(
             targetValue = if (expanded) 78.dp else 60.dp,
             animationSpec = tween(if (reducedMotion) 0 else LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing),
@@ -425,7 +426,7 @@ private fun LandscapeCockpitSurface(
                         IconButton(onClick = onNextTrack, modifier = Modifier.size(48.dp).testTag("precision_media_next")) {
                             Icon(Icons.Outlined.SkipNext, "Next track", tint = GlassWhite)
                         }
-                        if (!short && cockpitWidth >= 420.dp) {
+                        if (!short && cockpitWidth >= 420.dp && !drivingRestricted) {
                             IconButton(onClick = { mediaExpanded = !mediaExpanded }, modifier = Modifier.size(48.dp)) {
                                 Text(if (expanded) "⌄" else "⌃", color = accent, style = MaterialTheme.typography.titleLarge)
                             }
