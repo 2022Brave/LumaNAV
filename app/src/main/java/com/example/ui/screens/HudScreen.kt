@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -176,7 +177,7 @@ fun HudScreen(
     val unitLabel = if (settings.useMetricUnits) "KM/H" else "MPH"
 
     val isArcGauge = hudConfig.cockpitStyle == com.example.data.model.HudCockpitStyle.ARC_GAUGE
-    val isMapHud = !isArcGauge && hudConfig.layoutMode != HudLayoutMode.MINIMAL
+    val isMapHud = !isArcGauge
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -236,7 +237,7 @@ fun HudScreen(
                 HudMapGuidance(
                     telemetry = telemetry,
                     isNavigating = isNavigating,
-                    hasGps = currentLocation != null,
+                    hasGps = telemetry.isLiveGpsActive,
                     accent = hudAccent,
                     modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 12.dp, end = 64.dp, top = 8.dp)
                 )
@@ -300,11 +301,8 @@ fun HudScreen(
                 border = BorderStroke(0.7.dp, GlassWhite.copy(alpha = 0.16f))
             ) {
                 Column(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
                         Surface(
                             onClick = {
                                 val nextStyle = when (hudConfig.cockpitStyle) {
@@ -318,33 +316,32 @@ fun HudScreen(
                                 onUpdateHudConfig(hudConfig.copy(cockpitStyle = nextStyle, layoutMode = nextLayout))
                                 toolbarInteraction += 1
                             },
-                            color = Color(0x66101722), shape = RoundedCornerShape(50),
-                            border = BorderStroke(1.dp, hudAccent.copy(alpha = 0.42f))
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            color = Color(0x66101722), shape = RoundedCornerShape(50)
                         ) {
-                            Text(hudConfig.cockpitStyle.label.uppercase(), color = hudAccent,
-                                style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(if (isArcGauge) "Arc" else "Map", color = hudAccent, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            }
                         }
-                        Surface(
-                            onClick = { mirrorForWindshield = !mirrorForWindshield; toolbarInteraction += 1 },
+                        Surface(onClick = { mirrorForWindshield = !mirrorForWindshield; toolbarInteraction += 1 },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             color = if (mirrorForWindshield) hudAccent.copy(alpha = 0.22f) else Color(0x66101722),
-                            shape = RoundedCornerShape(50), border = BorderStroke(1.dp, hudAccent.copy(alpha = 0.42f))
-                        ) {
-                            Text(if (mirrorForWindshield) "MIRROR · ON" else "MIRROR · OFF", color = GlassWhite,
-                                style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
+                            shape = RoundedCornerShape(50)) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(if (mirrorForWindshield) "Mirrored" else "Mirror", color = GlassWhite, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
-                        Spacer(Modifier.weight(1f))
                         Surface(onClick = { showDisplayControls = !showDisplayControls; toolbarInteraction += 1 },
-                            color = Color.Transparent, shape = RoundedCornerShape(50)) {
-                            Text(if (showDisplayControls) "Hide" else "Adjust", color = GlassWhite,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp), color = Color(0x66101722), shape = RoundedCornerShape(50)) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(if (showDisplayControls) "Hide" else "Adjust", color = GlassWhite, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            }
                         }
-                        Surface(
-                            onClick = onExitHud,
-                            color = Color(0x66101722), shape = RoundedCornerShape(50),
-                            border = BorderStroke(1.dp, hudAccent.copy(alpha = 0.42f))
-                        ) {
-                            Text("✕ EXIT", color = GlassWhite, style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                        Surface(onClick = onExitHud, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            color = Color(0x66101722), shape = RoundedCornerShape(50)) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text("Exit", color = GlassWhite, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            }
                         }
                     }
                     AnimatedVisibility(visible = showDisplayControls,
@@ -394,7 +391,7 @@ private fun ArcGaugeHudLayout(
             if (availableHeight > availableWidth) {
                 Column(
                     modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     val gaugeSize = minOf(availableWidth * 0.76f, availableHeight * 0.40f)
@@ -449,16 +446,16 @@ private fun ArcGaugeTelemetryPanel(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                ArcGaugeMetric("TOP SPEED", if (telemetry.isTripActive) telemetry.tripTopSpeedKmh.toString() else "--", "km/h", accent, Modifier.weight(1f).fillMaxHeight())
-                ArcGaugeMetric("AVG SPEED", if (telemetry.isTripActive) "%.1f".format(telemetry.tripAverageSpeedKmh) else "--", "km/h", accent, Modifier.weight(1f).fillMaxHeight())
+            Row(modifier = Modifier.fillMaxWidth()) {
+                ArcGaugeMetric("TOP SPEED", if (telemetry.isTripActive) telemetry.tripTopSpeedKmh.toString() else "--", "km/h", accent, Modifier.weight(1f))
+                ArcGaugeMetric("AVG SPEED", if (telemetry.isTripActive) "%.1f".format(telemetry.tripAverageSpeedKmh) else "--", "km/h", accent, Modifier.weight(1f))
             }
-            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                ArcGaugeMetric("TRIP DIST", distanceValue, "km", accent, Modifier.weight(1f).fillMaxHeight())
-                ArcGaugeMetric("HEADING", "${telemetry.headingCardinal} ${headingDegrees}°", "", accent, Modifier.weight(1f).fillMaxHeight())
+            Row(modifier = Modifier.fillMaxWidth()) {
+                ArcGaugeMetric("TRIP DIST", distanceValue, "km", accent, Modifier.weight(1f))
+                ArcGaugeMetric("HEADING", "${telemetry.headingCardinal} ${headingDegrees}°", "", accent, Modifier.weight(1f))
             }
         }
         val turnMeters = telemetry.nextTurnDistanceLabel
@@ -531,7 +528,7 @@ private fun HudFloatingSpeedOverlay(
             Box(
                 Modifier.size(diameter).background(
                     Brush.radialGradient(
-                        colors = listOf(Color.Black.copy(alpha = 0.80f), Color.Black.copy(alpha = 0.34f), Color.Transparent)
+                        colors = listOf(Color.Black.copy(alpha = 0.96f), Color.Black.copy(alpha = 0.92f), Color.Black.copy(alpha = 0.76f))
                     ),
                     CircleShape
                 ),
@@ -553,10 +550,10 @@ private fun ArcGaugeMetric(
     accent: Color,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier = modifier.padding(vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, color = TextSecondary, style = MaterialTheme.typography.labelSmall)
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(value, color = GlassWhite, fontWeight = FontWeight.Bold, fontSize = 26.sp, maxLines = 1)
+            Text(value, color = GlassWhite, fontWeight = FontWeight.Bold, fontSize = 23.sp, maxLines = 1)
             if (unit.isNotBlank()) Text(unit, color = accent, style = MaterialTheme.typography.labelSmall)
         }
     }
@@ -599,8 +596,9 @@ private fun HudMapGuidance(
                 )
                 if (isNavigating) {
                     Text(
-                        text = "ETA ${telemetry.etaTimeLabel} · ${formatNavigationDistance(telemetry.remainingDistanceKm)}" +
-                            if (telemetry.destinationLabel.isNotBlank()) " · TO ${telemetry.destinationLabel}" else "",
+                        text = listOfNotNull(telemetry.etaTimeLabel.takeIf { it.isNotBlank() && it != "--:--" }?.let { "ETA $it" },
+                            telemetry.remainingDistanceKm.takeIf { it > 0f }?.let { formatNavigationDistance(it) },
+                            telemetry.destinationLabel.takeIf { it.isNotBlank() }?.let { "TO $it" }).joinToString(" · "),
                         color = accent, style = MaterialTheme.typography.labelSmall,
                         maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
@@ -644,7 +642,7 @@ private fun HudSpeedometerGauge(
             val cy = size.height / 2f
 
             drawArc(
-                color = GlassWhite.copy(alpha = 0.10f),
+                color = GlassWhite.copy(alpha = 0.32f),
                 startAngle = startAngle,
                 sweepAngle = sweepTotal,
                 useCenter = false,
@@ -671,6 +669,15 @@ private fun HudSpeedometerGauge(
                 style = Stroke(width = stroke, cap = StrokeCap.Round)
             )
 
+            for (i in 0..20) {
+                val angle = (startAngle + sweepTotal * i / 20f) * PI / 180.0
+                val outer = (radius - stroke).coerceAtLeast(0f)
+                val inner = (outer - (if (i % 5 == 0) 6.dp else 3.dp).toPx()).coerceAtLeast(0f)
+                drawLine(GlassWhite.copy(alpha = if (i % 5 == 0) 0.65f else 0.32f),
+                    Offset(cx + cos(angle).toFloat() * inner, cy + sin(angle).toFloat() * inner),
+                    Offset(cx + cos(angle).toFloat() * outer, cy + sin(angle).toFloat() * outer),
+                    strokeWidth = 1.dp.toPx())
+            }
             if (speed < 0) return@Canvas
             val tipAngleRad = (startAngle + sweepTotal * fraction) * (PI / 180.0)
             val tipCenter = Offset(

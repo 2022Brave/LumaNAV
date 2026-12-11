@@ -3,6 +3,14 @@ package com.example.ui.components
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.North
+import androidx.compose.material.icons.outlined.NorthEast
+import androidx.compose.material.icons.outlined.East
+import androidx.compose.material.icons.outlined.SouthEast
+import androidx.compose.material.icons.outlined.South
+import androidx.compose.material.icons.outlined.SouthWest
+import androidx.compose.material.icons.outlined.West
+import androidx.compose.material.icons.outlined.NorthWest
 import androidx.compose.material.icons.outlined.TurnLeft
 import androidx.compose.material.icons.outlined.TurnRight
 import androidx.compose.material.icons.outlined.TurnSharpLeft
@@ -22,5 +30,13 @@ internal fun maneuverIcon(instruction: String, active: Boolean = true): ImageVec
         ManeuverDirection.SHARP_LEFT -> Icons.Outlined.TurnSharpLeft
         ManeuverDirection.SHARP_RIGHT -> Icons.Outlined.TurnSharpRight
         ManeuverDirection.STRAIGHT -> Icons.Outlined.ArrowUpward
+        ManeuverDirection.NORTH -> Icons.Outlined.North
+        ManeuverDirection.NORTH_EAST -> Icons.Outlined.NorthEast
+        ManeuverDirection.EAST -> Icons.Outlined.East
+        ManeuverDirection.SOUTH_EAST -> Icons.Outlined.SouthEast
+        ManeuverDirection.SOUTH -> Icons.Outlined.South
+        ManeuverDirection.SOUTH_WEST -> Icons.Outlined.SouthWest
+        ManeuverDirection.WEST -> Icons.Outlined.West
+        ManeuverDirection.NORTH_WEST -> Icons.Outlined.NorthWest
         ManeuverDirection.UNKNOWN -> Icons.Outlined.Info
     }

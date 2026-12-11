@@ -138,8 +138,8 @@ internal fun PrecisionSpeedInstrument(
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(if (live) "$speed" else "—", color = GlassWhite,
-                        fontSize = if (diameter < 110.dp) 29.sp else if (diameter < 160.dp) 44.sp else 64.sp,
-                        fontWeight = FontWeight.Medium, maxLines = 1)
+                        fontSize = (diameter.value * if (analog) 0.34f else 0.48f).coerceIn(26f, 96f).sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1)
                     Text(unit.uppercase(), color = TextSecondary, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     Text(if (live) heading else "GPS pending", color = accent,
                         style = MaterialTheme.typography.labelSmall, maxLines = 1)

@@ -398,33 +398,20 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                     remainingMinutes = liveNav.remainingMinutes ?: 0,
                     remainingDistanceKm = liveNav.remainingDistanceKm ?: 0f,
                     etaTimeLabel = liveNav.etaTimeLabel ?: "--:--",
-                    destinationLabel = liveNav.headline,
+                    destinationLabel = "",
                     journeyProgress = 0f
                 )
             }
             _mapsPulse.update { state ->
-                val updatedRoutes = listOf(
-                    RouteAlternative(
-                        id = "external_live_route",
-                        name = liveNav.headline,
-                        viaRoad = liveNav.turnInstruction,
-                        durationMin = liveNav.remainingMinutes ?: 0,
-                        distanceKm = liveNav.remainingDistanceKm ?: 0f,
-                        etaLabel = liveNav.etaTimeLabel ?: "--:--",
-                        trafficState = TrafficSeverity.CLEAR,
-                        isSelected = true
-                    )
-                )
                 state.copy(
-                    destinationQuery = liveNav.headline,
                     isNavigating = true,
                     isExternalGoogleMapsSyncActive = true,
                     routePolylineGeo = emptyList(),
                     hasArrived = false,
                     navigationSourceLabel = "${liveNav.providerLabel} Sync",
                     mapsServiceState = ServiceAvailabilityState.LIVE,
-                    routes = updatedRoutes,
-                    destinationSearchMessage = liveNav.remainingSummary.ifBlank { liveNav.turnInstruction }
+                    routes = emptyList(),
+                    destinationSearchMessage = liveNav.remainingSummary.takeIf { it.isNotBlank() }
                 )
             }
         } else if (_mapsPulse.value.isExternalGoogleMapsSyncActive) {
@@ -934,6 +921,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
 
     fun selectRoute(routeId: String) {
         _mapsPulse.update { state ->
+            if (state.isExternalGoogleMapsSyncActive) return@update state
             val updated = state.routes.map { it.copy(isSelected = it.id == routeId) }
             val chosen = updated.firstOrNull { it.isSelected }
             if (chosen != null) {

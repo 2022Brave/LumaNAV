@@ -188,8 +188,23 @@ fun MapsScreen(
             modifier = contentMod.animateContentSize(
                 animationSpec = if (reducedMotion) tween(0) else LivingFlow.LaminarSizeSpec
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            if (!mapsPulse.isExternalGoogleMapsSyncActive && mapsPulse.confirmedDestination != null && (!mapsPulse.hasArrived || mapsPulse.resumeDestination != null)) {
+            GlassActionButton(
+                label = when {
+                    mapsPulse.hasArrived && mapsPulse.resumeDestination != null -> "Resume journey"
+                    mapsPulse.isNavigating -> "Pause Guidance"
+                    else -> "Start Navigation"
+                },
+                onClick = onToggleNavigation,
+                icon = Icons.Outlined.Navigation,
+                accent = accent,
+                modifier = Modifier.fillMaxWidth().testTag("maps_nav_toggle")
+            )
+            }
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (isLandscapeWide) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -469,7 +484,7 @@ fun MapsScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${telemetry.nextTurnDistanceLabel} · ${mapsPulse.destinationSearchMessage.orEmpty()}",
+                                    text = listOfNotNull(telemetry.nextTurnDistanceLabel.takeIf { it.isNotBlank() && it != "--" }, mapsPulse.destinationSearchMessage?.takeIf { it.isNotBlank() }).joinToString(" · ").ifBlank { "Guidance managed by source app" },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextSecondary,
                                     maxLines = 2,
@@ -483,7 +498,7 @@ fun MapsScreen(
             }
 
             // Continuous Morph between Candidate Disambiguation List & Route Alternatives
-            if (!searchActive) AnimatedContent(
+            if (!searchActive && (!mapsPulse.isExternalGoogleMapsSyncActive || mapsPulse.destinationCandidates.isNotEmpty())) AnimatedContent(
                 targetState = mapsPulse.destinationCandidates.isNotEmpty(),
                 transitionSpec = {
                     if (reducedMotion) {
@@ -494,7 +509,7 @@ fun MapsScreen(
                     }
                 },
                 label = "mapsCandidateVsRoutesMorph",
-                modifier = Modifier.weight(1f, fill = false)
+                modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)
             ) { showingCandidates ->
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -604,19 +619,8 @@ fun MapsScreen(
                 }
             }
 
-            GlassActionButton(
-                label = when {
-                    mapsPulse.isExternalGoogleMapsSyncActive -> "Guidance managed by source app"
-                    mapsPulse.hasArrived && mapsPulse.resumeDestination != null -> "Resume journey"
-                    mapsPulse.hasArrived -> "Destination reached"
-                    mapsPulse.isNavigating -> "Pause Guidance"
-                    else -> "Start Navigation"
-                },
-                onClick = onToggleNavigation,
-                icon = Icons.Outlined.Navigation,
-                accent = accent,
-                modifier = Modifier.fillMaxWidth().testTag("maps_nav_toggle")
-            )
+            }
+
         }
     }
 
@@ -723,10 +727,10 @@ fun MapsScreen(
         ) {
             GlassCard(
                 modifier = Modifier
-                    .fillMaxWidth(0.38f)
+                    .fillMaxWidth(0.42f)
                     .fillMaxHeight(),
-                cornerRadius = 24.dp,
-                contentPadding = PaddingValues(16.dp)
+                cornerRadius = 20.dp,
+                contentPadding = PaddingValues(8.dp)
             ) {
                 routeContent(Modifier.fillMaxSize())
             }
@@ -955,9 +959,9 @@ fun MapsScreen(
                 modifier = Modifier.align(Alignment.BottomCenter).zIndex(1f)
             ) {
                 DraggableLaminarSheet(
-                    minHeight = 180.dp,
-                    maxHeight = 480.dp,
-                    initialFraction = 0.15f,
+                    minHeight = 168.dp,
+                    maxHeight = 440.dp,
+                    initialFraction = 0f,
                     modifier = Modifier.testTag("maps_portrait_laminar_sheet")
                 ) {
                     routeContent(Modifier.fillMaxSize())

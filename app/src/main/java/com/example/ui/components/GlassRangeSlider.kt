@@ -41,8 +41,8 @@ internal fun GlassRangeSlider(
     val pressed by interaction.collectIsPressedAsState()
     val active = dragging || pressed
     val reduced = LocalAuvionyxMotion.current.reducedMotion
-    val width by animateDpAsState(if (active) 32.dp else 18.dp, tween(if (reduced) 0 else 150), label = "glassSliderWidth")
-    val height by animateDpAsState(if (active) 26.dp else 18.dp, tween(if (reduced) 0 else 150), label = "glassSliderHeight")
+    val width by animateDpAsState(if (active) 24.dp else 16.dp, tween(if (reduced) 0 else 150), label = "glassSliderWidth")
+    val height by animateDpAsState(if (active) 22.dp else 16.dp, tween(if (reduced) 0 else 150), label = "glassSliderHeight")
     Slider(
         value = value.coerceIn(valueRange),
         onValueChange = onValueChange,
@@ -52,7 +52,7 @@ internal fun GlassRangeSlider(
         colors = SliderDefaults.colors(activeTrackColor = accent, inactiveTrackColor = GlassWhite.copy(alpha = 0.18f)),
         modifier = modifier.heightIn(min = 48.dp),
         thumb = {
-            Box(Modifier.size(36.dp, 28.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            Box(Modifier.size(24.dp, 24.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
                 Box(Modifier.size(width, height).clip(RoundedCornerShape(50))
                     .background(Color(0xFFD3DDE0)).opticalGlass(16.dp, GlassWhite))
             }

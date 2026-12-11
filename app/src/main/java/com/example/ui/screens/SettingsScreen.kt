@@ -210,32 +210,22 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(10.dp))
                 Text("Automotive Theme", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    AutomotiveThemePreset.entries.forEach { preset ->
-                        LiquidGlassLens(
-                            selected = settings.automotiveThemePreset == preset,
-                            onClick = { onSetAutomotiveThemePreset(preset) },
-                            cornerRadius = 12.dp,
-                            modifier = Modifier.height(44.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(7.dp)
-                            ) {
-                                Surface(
-                                    modifier = Modifier.size(10.dp),
-                                    color = preset.color,
-                                    shape = RoundedCornerShape(50)
-                                ) {}
-                                Text(preset.label, style = MaterialTheme.typography.labelSmall,
-                                    color = if (settings.automotiveThemePreset == preset) GlassWhite else TextSecondary,
-                                    maxLines = 1, softWrap = false)
+                AutomotiveThemePreset.entries.chunked(2).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { preset ->
+                            LiquidGlassLens(selected = settings.automotiveThemePreset == preset,
+                                onClick = { onSetAutomotiveThemePreset(preset) }, cornerRadius = 12.dp,
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                                Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Surface(Modifier.size(10.dp), color = preset.color, shape = RoundedCornerShape(50)) {}
+                                    Text(preset.label, style = MaterialTheme.typography.labelMedium,
+                                        color = if (settings.automotiveThemePreset == preset) GlassWhite else GlassWhite.copy(alpha = 0.80f),
+                                        maxLines = 2)
+                                }
                             }
                         }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -574,6 +564,7 @@ private fun PermissionRow(
 private fun SoftwareUpdatesCard() {
     val context = LocalContext.current
     val update by UpdateManager.state.collectAsState()
+    var notesExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (update.latestVersion == null && !update.checking) {
             UpdateManager.check(context.applicationContext)
@@ -581,9 +572,9 @@ private fun SoftwareUpdatesCard() {
     }
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(16.dp)
+        contentPadding = PaddingValues(10.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Software Updates", color = GlassWhite, style = MaterialTheme.typography.titleLarge)
             Text(update.statusMessage, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
             Text("Installed version · ${update.currentVersion}", color = GlassWhite, style = MaterialTheme.typography.bodyMedium)
@@ -591,6 +582,10 @@ private fun SoftwareUpdatesCard() {
                 Text("Latest release · $it", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
             }
             if (update.releaseNotes.isNotBlank()) {
+                Text(if (notesExpanded) "Hide release notes" else "View release notes", color = GlassWhite,
+                    style = MaterialTheme.typography.labelLarge, modifier = Modifier.fillMaxWidth().clickable { notesExpanded = !notesExpanded }.padding(vertical = 10.dp))
+            }
+            if (notesExpanded && update.releaseNotes.isNotBlank()) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = Color(0x66101822),

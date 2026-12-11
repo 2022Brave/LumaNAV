@@ -386,10 +386,10 @@ private fun applyLumaNavWireframe(style: Style) {
             is RasterLayer -> layer.setProperties(visibility(Property.NONE))
             is SymbolLayer -> layer.setProperties(visibility(Property.NONE))
             is LineLayer -> if (layer.id != ROUTE_LAYER_ID) layer.setProperties(
-                lineColor("#00D9F5"),
-                lineOpacity(0.92f),
-                lineWidth(1.15f),
-                lineBlur(1.3f),
+                lineColor("#00AABD"),
+                lineOpacity(0.85f),
+                lineWidth(1.5f),
+                lineBlur(0f),
                 lineCap(Property.LINE_CAP_ROUND),
                 lineJoin(Property.LINE_JOIN_ROUND)
             )
