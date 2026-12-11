@@ -48,6 +48,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
+import com.example.ui.theme.LocalAuvionyxMotion
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.runtime.DisposableEffect
@@ -145,25 +146,30 @@ fun HudScreen(
         }
     }
     var toolbarVisible by remember { mutableStateOf(true) }
+    var showDisplayControls by remember { mutableStateOf(false) }
     var toolbarInteraction by remember { mutableStateOf(0) }
     LaunchedEffect(toolbarInteraction) {
         delay(4_000L)
         toolbarVisible = false
+        showDisplayControls = false
     }
     val calibratedSpeedKmh = (telemetry.speedKmh *
         (1f + hudConfig.speedometerMatchPercent.coerceIn(0f, 10f) / 100f)).toInt()
-    val overspeedActive = settings.overspeedThresholdKmh > 0 &&
+    val reducedMotion = LocalAuvionyxMotion.current.reducedMotion
+    val overspeedActive = telemetry.isLiveGpsActive && settings.overspeedThresholdKmh > 0 &&
         calibratedSpeedKmh > settings.overspeedThresholdKmh
-    val overspeedTransition = rememberInfiniteTransition(label = "hudOverspeedPulse")
-    val overspeedPulse by overspeedTransition.animateFloat(
-        initialValue = 0.38f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(620), RepeatMode.Reverse),
-        label = "hudOverspeedPulseAlpha"
-    )
+    val overspeedPulse = if (overspeedActive && !reducedMotion) {
+        val transition = rememberInfiniteTransition(label = "hudOverspeedPulse")
+        val pulse by transition.animateFloat(
+            initialValue = 0.55f, targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(620), RepeatMode.Reverse),
+            label = "hudOverspeedPulseAlpha"
+        )
+        pulse
+    } else 1f
     val hudAccent = if (overspeedActive) Color(0xFFFF2A4B).copy(alpha = overspeedPulse)
         else ElectricCyan.copy(alpha = glowIntensity.coerceIn(0.25f, 1f))
-    val speedDisplay = if (settings.useMetricUnits) calibratedSpeedKmh
+    val speedDisplay = if (!telemetry.isLiveGpsActive) -1 else if (settings.useMetricUnits) calibratedSpeedKmh
         else (calibratedSpeedKmh * 0.621371f).toInt()
     val unitLabel = if (settings.useMetricUnits) "KM/H" else "MPH"
 
@@ -287,9 +293,9 @@ fun HudScreen(
         ) {
             Surface(
                 modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 12.dp),
-                color = Color(0x80101722),
-                shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, hudAccent.copy(alpha = 0.34f))
+                color = Color(0x99090B0D),
+                shape = RoundedCornerShape(22.dp),
+                border = BorderStroke(0.7.dp, GlassWhite.copy(alpha = 0.16f))
             ) {
                 Column(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(
@@ -325,6 +331,11 @@ fun HudScreen(
                                 style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
                         }
                         Spacer(Modifier.weight(1f))
+                        Surface(onClick = { showDisplayControls = !showDisplayControls; toolbarInteraction += 1 },
+                            color = Color.Transparent, shape = RoundedCornerShape(50)) {
+                            Text(if (showDisplayControls) "−" else "+", color = GlassWhite,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
+                        }
                         Surface(
                             onClick = onExitHud,
                             color = Color(0x66101722), shape = RoundedCornerShape(50),
@@ -334,7 +345,7 @@ fun HudScreen(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (showDisplayControls) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("DISPLAY", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
                             Slider(value = hudBrightness, onValueChange = { hudBrightness = it; toolbarInteraction += 1 }, valueRange = 0.05f..1f)
@@ -379,7 +390,7 @@ private fun ArcGaugeHudLayout(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    val gaugeSize = minOf(availableWidth * 0.58f, availableHeight * 0.34f)
+                    val gaugeSize = minOf(availableWidth * 0.76f, availableHeight * 0.40f)
                     Box(
                         modifier = Modifier.size(gaugeSize).aspectRatio(1f),
                         contentAlignment = Alignment.Center
@@ -400,7 +411,7 @@ private fun ArcGaugeHudLayout(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
-                    Box(Modifier.weight(0.38f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    Box(Modifier.weight(0.44f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                         HudSpeedometerGauge(speed, maxSpeed, unitLabel, accent)
                     }
                     ArcGaugeTelemetryPanel(
@@ -408,7 +419,7 @@ private fun ArcGaugeHudLayout(
                         headingDegrees = headingDegrees,
                         isNavigating = isNavigating,
                         accent = accent,
-                        modifier = Modifier.weight(0.62f).fillMaxHeight()
+                        modifier = Modifier.weight(0.56f).fillMaxHeight()
                     )
                 }
             }
@@ -448,8 +459,8 @@ private fun ArcGaugeTelemetryPanel(
             .filter { it.isDigit() || it == '.' }
             .toFloatOrNull()
             ?.let { if (telemetry.nextTurnDistanceLabel.contains("km", ignoreCase = true)) it * 1000f else it }
-        val pulseEnabled = isNavigating && turnMeters != null && turnMeters < 200f
-        val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "hudTurnPulse")
+        val pulseEnabled = !LocalAuvionyxMotion.current.reducedMotion && isNavigating && turnMeters != null && turnMeters < 200f
+        val pulse = if (pulseEnabled) androidx.compose.animation.core.rememberInfiniteTransition(label = "hudTurnPulse")
             .animateFloat(
                 initialValue = 1f,
                 targetValue = 1.10f,
@@ -458,10 +469,10 @@ private fun ArcGaugeTelemetryPanel(
                     repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
                 ),
                 label = "hudTurnArrowScale"
-            ).value
+            ).value else 1f
         Surface(
             modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            color = accent.copy(alpha = 0.13f),
+            color = Color.Black.copy(alpha = 0.66f),
             shape = RoundedCornerShape(18.dp)
         ) {
             Row(
@@ -508,7 +519,7 @@ private fun HudFloatingSpeedOverlay(
     landscape: Boolean
 ) {
     BoxWithConstraints(contentAlignment = Alignment.Center) {
-        val diameter = minOf(maxWidth, maxHeight, if (landscape) 188.dp else 150.dp)
+        val diameter = minOf(maxWidth, maxHeight, if (landscape) 220.dp else 184.dp)
         if (diameter >= 48.dp) {
             Box(
                 Modifier.size(diameter).background(
@@ -522,7 +533,7 @@ private fun HudFloatingSpeedOverlay(
                 HudSpeedometerGauge(speed, maxSpeed, unitLabel, accent, compact = diameter < 160.dp)
             }
         } else {
-            Text("$speed $unitLabel", color = GlassWhite, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            Text(if (speed < 0) "— $unitLabel" else "$speed $unitLabel", color = GlassWhite, style = MaterialTheme.typography.titleMedium, maxLines = 1)
         }
     }
 }
@@ -600,11 +611,11 @@ private fun HudSpeedometerGauge(
     accent: Color,
     compact: Boolean = false
 ) {
-    val boxSize = if (compact) 114.dp else 188.dp
-    val fontSize = if (compact) 34.sp else 56.sp
+    val boxSize = if (compact) 140.dp else 220.dp
+    val fontSize = if (compact) 38.sp else 68.sp
     val speedGlow by androidx.compose.animation.core.animateFloatAsState(
         targetValue = 0.20f + (speed.toFloat() / maxSpeed.coerceAtLeast(1)).coerceIn(0f, 1f) * 0.48f,
-        animationSpec = androidx.compose.animation.core.tween(420),
+        animationSpec = androidx.compose.animation.core.tween(if (LocalAuvionyxMotion.current.reducedMotion) 0 else 250),
         label = "speedReactiveArcGlow"
     )
     Box(
@@ -653,6 +664,7 @@ private fun HudSpeedometerGauge(
                 style = Stroke(width = stroke, cap = StrokeCap.Round)
             )
 
+            if (speed < 0) return@Canvas
             val tipAngleRad = (startAngle + sweepTotal * fraction) * (PI / 180.0)
             val tipCenter = Offset(
                 cx + cos(tipAngleRad).toFloat() * radius,
@@ -662,7 +674,7 @@ private fun HudSpeedometerGauge(
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "$speed",
+                text = if (speed < 0) "—" else "$speed",
                 fontFamily = SpaceGroteskFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = fontSize,

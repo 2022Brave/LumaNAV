@@ -212,7 +212,7 @@ fun LiquidGlassLens(
     val shape = RoundedCornerShape(cornerRadius)
 
     val fill by animateColorAsState(
-        targetValue = if (selected && showSelectionSurface) accent.copy(alpha = 0.15f) else Color.Transparent,
+        targetValue = if (selected && showSelectionSurface) GlassWhite.copy(alpha = 0.09f) else Color.Transparent,
         animationSpec = if (reducedMotion) tween(0) else tween(
             durationMillis = LivingFlow.CompactDurationMs,
             easing = LivingFlow.LaminarEasing
@@ -402,11 +402,8 @@ fun ExpandableGlassPanel(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val palette = LocalAuvionyxPalette.current
-    GlassCard(
-        modifier = modifier.fillMaxWidth(),
-        highlighted = expanded,
-        contentPadding = PaddingValues(14.dp)
-    ) {
+    val reduced = LocalAuvionyxMotion.current.reducedMotion
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -420,18 +417,19 @@ fun ExpandableGlassPanel(
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
             }
             Text(
-                text = if (expanded) "Hide" else "Configure",
-                style = MaterialTheme.typography.labelLarge,
-                color = palette.accentPrimary
+                text = if (expanded) "−" else "+",
+                style = MaterialTheme.typography.titleLarge,
+                color = GlassWhite
             )
         }
         AnimatedVisibility(
             visible = expanded,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
+            enter = if (reduced) androidx.compose.animation.EnterTransition.None else expandVertically() + fadeIn(),
+            exit = if (reduced) androidx.compose.animation.ExitTransition.None else shrinkVertically() + fadeOut()
         ) {
-            Column(modifier = Modifier.padding(top = 12.dp), content = content)
+            Column(modifier = Modifier.padding(top = 8.dp, bottom = 8.dp), content = content)
         }
+        Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(1.dp).background(GlassWhite.copy(alpha = 0.09f)))
     }
 }
 
@@ -733,14 +731,14 @@ fun GlassNavigationRail(
         Triple(AuvionyxModule.SETTINGS, Icons.Outlined.Settings, "Settings")
     )
     LiquidGlassCockpitCard(
-        modifier = modifier.fillMaxHeight(),
-        cornerRadius = 18.dp,
+        modifier = modifier.fillMaxHeight().padding(vertical = 6.dp),
+        cornerRadius = 26.dp,
         bottomCyanBloom = false,
         translucentFloating = true,
         contentPadding = PaddingValues(vertical = 5.dp, horizontal = 4.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxHeight().heightIn(min = 328.dp).verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(2.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

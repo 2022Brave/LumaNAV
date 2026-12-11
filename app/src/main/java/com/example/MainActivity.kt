@@ -681,18 +681,18 @@ private fun SmartphoneBottomNavBar(
         label = "liquidDockLens"
     )
     Surface(
-        modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 12.dp, vertical = 6.dp),
-        color = Color(0xF211161B),
-        shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(0.7.dp, GlassWhite.copy(alpha = 0.10f))
+        modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 14.dp, vertical = 4.dp),
+        color = Color(0x99101519),
+        shape = RoundedCornerShape(28.dp),
+        border = BorderStroke(0.7.dp, GlassWhite.copy(alpha = 0.20f))
     ) {
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(6.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+            .opticalGlass(28.dp, GlassWhite).padding(horizontal = 4.dp, vertical = 3.dp)) {
             val gap = 3.dp
             val cell = ((maxWidth - gap * 5) / 6).coerceAtLeast(0.dp)
             Box(Modifier.offset(x = (cell + gap) * lensIndex)
                 .width(cell).height(48.dp).clip(RoundedCornerShape(18.dp))
-                .background(navAccent.copy(alpha = 0.13f))
-                .opticalGlass(18.dp, navAccent))
+                .background(GlassWhite.copy(alpha = 0.10f)))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(gap),
@@ -709,7 +709,7 @@ private fun SmartphoneBottomNavBar(
                         modifier = Modifier.weight(1f).height(48.dp)
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Icon(imageVector = icon, contentDescription = label, tint = if (selected) navAccent else TextSecondary, modifier = Modifier.size(21.dp))
+                            Icon(imageVector = icon, contentDescription = label, tint = if (selected) navAccent else GlassWhite.copy(alpha = 0.78f), modifier = Modifier.size(21.dp))
                             Spacer(Modifier.height(2.dp))
                             Text(text = label, style = MaterialTheme.typography.labelSmall, color = if (selected) navAccent else TextSecondary, maxLines = 1)
                         }
