@@ -1,9 +1,9 @@
 {
-  "versionCode": 179692135,
-  "versionName": "1.0.179692135",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-48597432111/LumaNAV-dev-1.0.179692135.apk",
-  "notes": "# What's New in This Update\n\n- Simplify HUD and AOD presets with legacy preference fallback\n\n- Group portrait cockpit, contrast, compact media and motion efficiency upgrades\n\n- Follow active music app and add notification and verified media-key transport\n\n- Keep HUD map full size and separate guidance from speed and controls\n\n- Balance native map lifecycle and serialize style loads\n\n- Improve media playback command compatibility\n* Improve session-specific media transport compatibility\n\n* Preserve media-key routing for unadvertised transport actions\n- Match navigation arrows to actual turn instructions\n\n- Keep LumaNAV display awake throughout foreground use\n\n- Avoid repeated failed optical draws and skip flat-mode allocations\n\n- Add adaptive optical glass shaders and animated navigation lens",
-  "commit": "283f33a02fbd71c2eb898a484457580fc988555c",
+  "versionCode": 179695072,
+  "versionName": "1.0.179695072",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-48686185155/LumaNAV-dev-1.0.179695072.apk",
+  "notes": "# What's New in This Update\n\n- Improve native map compositing, synced guidance and transparent selectable Drive instruments\n\n- Simplify HUD and AOD presets with legacy preference fallback\n\n- Group portrait cockpit, contrast, compact media and motion efficiency upgrades\n\n- Follow active music app and add notification and verified media-key transport\n\n- Keep HUD map full size and separate guidance from speed and controls\n\n- Balance native map lifecycle and serialize style loads\n\n- Improve media playback command compatibility\n* Improve session-specific media transport compatibility\n\n* Preserve media-key routing for unadvertised transport actions\n- Match navigation arrows to actual turn instructions\n\n- Keep LumaNAV display awake throughout foreground use\n\n- Avoid repeated failed optical draws and skip flat-mode allocations",
+  "commit": "4926e9efcedc3fb7ff8e7615aca10a282fd13adc",
   "channel": "development",
-  "buildNumber": "560"
+  "buildNumber": "562"
 }
