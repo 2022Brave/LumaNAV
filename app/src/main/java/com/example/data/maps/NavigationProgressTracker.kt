@@ -1,0 +1,67 @@
+package com.example.data.maps
+
+import kotlin.math.ceil
+
+data class RouteManeuver(val distanceFromStartMeters: Double, val road: String, val instruction: String)
+
+data class NavigationProgress(
+    val fraction: Double, val remainingMeters: Double, val remainingMinutes: Int,
+    val maneuver: RouteManeuver?, val distanceToManeuver: Double, val arrived: Boolean
+)
+
+fun isTrustedNavigationFix(fresh: Boolean, ageMillis: Long, accuracyMeters: Float?): Boolean =
+    fresh && ageMillis in 0..10_000L && accuracyMeters != null && accuracyMeters.isFinite() && accuracyMeters in 0f..35f
+
+/** Provider distances are mapped onto geometric progress. Reject abrupt forward jumps
+ * (loops/parallel roads), preserve monotonic progress, and require sustained endpoint proximity.
+ * ETA is an estimate scaled from the provider's initial duration, not live traffic.
+ */
+class NavigationProgressTracker(
+    private val routeMeters: Double,
+    private val initialMinutes: Int,
+    maneuvers: List<RouteManeuver>
+) {
+    private val steps = maneuvers.filter { it.distanceFromStartMeters.isFinite() &&
+        it.distanceFromStartMeters in 0.0..(routeMeters + 100.0) }.sortedBy { it.distanceFromStartMeters }
+    private var along = 0.0
+    private var lastAcceptedAt: Long? = null
+    private var nearEndSince: Long? = null
+    private var arrivalFixes = 0
+    private var stepIndex = 0
+
+    fun invalidateFix() {
+        nearEndSince = null
+        arrivalFixes = 0
+    }
+
+    fun update(match: RouteMatch, accuracy: Float?, distanceToEndpoint: Double, now: Long): NavigationProgress? {
+        if (!isTrustedNavigationFix(true, 0L, accuracy) || !routeMeters.isFinite() || routeMeters <= 0.0 ||
+            !match.progressFraction.isFinite() || !match.distanceToRouteMeters.isFinite() ||
+            match.distanceToRouteMeters > maxOf(30.0, accuracy!! * 1.5)) {
+            invalidateFix()
+            return null
+        }
+        val projected = match.progressFraction.coerceIn(0.0, 1.0) * routeMeters
+        val previous = lastAcceptedAt
+        if (previous != null && now <= previous) return null
+        val allowed = if (previous == null) 200.0 else 60.0 + ((now - previous) / 1000.0).coerceIn(0.0, 120.0) * 55.0
+        if (projected > along + allowed || projected < along - 80.0) {
+            invalidateFix()
+            return null
+        }
+        lastAcceptedAt = now
+        along = maxOf(along, projected)
+        while (stepIndex < steps.lastIndex && along > steps[stepIndex].distanceFromStartMeters + 15.0) stepIndex++
+        val remaining = (routeMeters - along).coerceAtLeast(0.0)
+        val nearEnd = remaining <= 35.0 && distanceToEndpoint.isFinite() && distanceToEndpoint <= 35.0 && accuracy <= 20f
+        if (nearEnd) {
+            if (nearEndSince == null) nearEndSince = now
+            arrivalFixes++
+        } else invalidateFix()
+        val arrived = nearEnd && arrivalFixes >= 3 && now - (nearEndSince ?: now) >= 4_000L
+        val next = steps.getOrNull(stepIndex)
+        return NavigationProgress(along / routeMeters, remaining,
+            ceil(initialMinutes.coerceAtLeast(1) * remaining / routeMeters).toInt(),
+            next, ((next?.distanceFromStartMeters ?: along) - along).coerceAtLeast(0.0), arrived)
+    }
+}

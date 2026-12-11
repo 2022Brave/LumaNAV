@@ -404,7 +404,7 @@ fun MapsScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(target.name, style = MaterialTheme.typography.titleSmall, color = GlassWhite)
                                         Text(
-                                            text = target.addressSummary,
+                                            text = if (mapsPulse.hasArrived) mapsPulse.destinationSearchMessage.orEmpty() else target.addressSummary,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = TextSecondary,
                                             maxLines = 1,
@@ -605,7 +605,13 @@ fun MapsScreen(
             }
 
             GlassActionButton(
-                label = if (mapsPulse.isNavigating) "Pause Guidance" else "Start Navigation",
+                label = when {
+                    mapsPulse.isExternalGoogleMapsSyncActive -> "Guidance managed by source app"
+                    mapsPulse.hasArrived && mapsPulse.resumeDestination != null -> "Resume journey"
+                    mapsPulse.hasArrived -> "Destination reached"
+                    mapsPulse.isNavigating -> "Pause Guidance"
+                    else -> "Start Navigation"
+                },
                 onClick = onToggleNavigation,
                 icon = Icons.Outlined.Navigation,
                 accent = accent,

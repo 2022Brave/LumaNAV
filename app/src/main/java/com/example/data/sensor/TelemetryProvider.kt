@@ -54,7 +54,7 @@ class TelemetryProvider(private val context: Context) {
 
     @SuppressLint("MissingPermission")
     fun observeGpsLocation(): Flow<LiveGpsReading?> = callbackFlow {
-        var lastAcceptedTimestampMillis = 0L
+        var lastAcceptedFixElapsedMillis = -1L
         var lastLiveFixElapsedMillis: Long? = null
         val acceptedSpeedSamples = ArrayDeque<Float>(3)
         if (!hasLocationPermission()) {
@@ -74,7 +74,7 @@ class TelemetryProvider(private val context: Context) {
             val fixElapsedMillis = location.elapsedRealtimeNanos / 1_000_000L
             val ageMillis = SystemClock.elapsedRealtime() - fixElapsedMillis
             val accuracy = if (location.hasAccuracy()) location.accuracy else null
-            if (!isLastKnown && location.time < lastAcceptedTimestampMillis) return
+            if (!isLastKnown && fixElapsedMillis <= lastAcceptedFixElapsedMillis) return
             if (!GpsReadingPolicy.isAcceptableFix(
                     latitude = location.latitude,
                     longitude = location.longitude,
@@ -84,7 +84,7 @@ class TelemetryProvider(private val context: Context) {
                 )
             ) return
 
-            lastAcceptedTimestampMillis = maxOf(lastAcceptedTimestampMillis, location.time)
+            if (!isLastKnown) lastAcceptedFixElapsedMillis = fixElapsedMillis
             if (GpsReadingPolicy.isFreshLiveFix(isLastKnown, ageMillis)) {
                 lastLiveFixElapsedMillis = fixElapsedMillis
             }
