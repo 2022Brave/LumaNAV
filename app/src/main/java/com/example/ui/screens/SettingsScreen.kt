@@ -73,6 +73,7 @@ import com.example.ui.components.LiquidGlassLens
 import com.example.ui.components.LiquidGlassToggle
 import com.example.ui.components.GlassSegmentedControl
 import com.example.ui.components.GlassRangeSlider
+import com.example.ui.components.RenderingLabPanel
 import com.example.ui.theme.GlassWhite
 import com.example.ui.theme.IceBlue
 import com.example.ui.theme.LocalAuvionyxPalette
@@ -100,7 +101,8 @@ fun SettingsScreen(
     onSetSatelliteGrid: (Boolean) -> Unit,
     onSetOptionalLauncher: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    onSetPerformanceProfile: (PerformanceProfile) -> Unit = {}
+    onSetPerformanceProfile: (PerformanceProfile) -> Unit = {},
+    allowRenderingLab: Boolean = false
 ) {
     val context = LocalContext.current
     val accent = LocalAuvionyxPalette.current.accentPrimary
@@ -175,6 +177,7 @@ fun SettingsScreen(
                 Text("Policy: ${performance.decision.reason}", style = MaterialTheme.typography.bodySmall, color = accent)
                 Text("Display refresh is not measured rendering FPS. Android may override requests.",
                     style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                RenderingLabPanel(allowRenderingLab, accent)
             }
         }
 

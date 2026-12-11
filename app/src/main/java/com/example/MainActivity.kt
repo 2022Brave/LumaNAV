@@ -626,6 +626,7 @@ private fun ModuleContentRouter(
                 onSetDaylightHighContrast = { viewModel.setDaylightHighContrast(it) },
                 onSetReducedMotion = { viewModel.setReducedMotion(it) },
                 onSetPerformanceProfile = { viewModel.setPerformanceProfile(it) },
+                allowRenderingLab = activeModule == AuvionyxModule.SETTINGS && !mapsPulse.isNavigating && telemetry.isLiveGpsActive && telemetry.speedKmh == 0,
                 onSetDashboardRatio = { viewModel.setDashboardRatio(it) },
                 onSetHudConfig = { viewModel.updateHudConfig(it) },
                 onSetMetricUnits = { viewModel.setMetricUnits(it) },
