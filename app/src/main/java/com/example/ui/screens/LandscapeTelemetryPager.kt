@@ -60,10 +60,11 @@ internal fun LandscapeTelemetryPager(
     modifier: Modifier = Modifier,
     speedDisplay: Int = telemetry.speedKmh,
     speedUnit: String = "km/h",
-    maxSpeed: Int = 160
+    maxSpeed: Int = 160,
+    analog: Boolean = true
 ) {
     val pagerState = rememberPagerState(pageCount = { 3 })
-    val overspeedActive = overspeedThresholdKmh > 0 && telemetry.speedKmh > overspeedThresholdKmh
+    val overspeedActive = telemetry.isLiveGpsActive && overspeedThresholdKmh > 0 && telemetry.speedKmh > overspeedThresholdKmh
     val ringAccent = if (overspeedActive) Color(0xFFFF2A4B) else LocalAuvionyxPalette.current.accentPrimary
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HorizontalPager(state = pagerState, modifier = Modifier.weight(1f).fillMaxWidth(), pageSpacing = 8.dp) { page ->
@@ -71,7 +72,7 @@ internal fun LandscapeTelemetryPager(
                 0 -> PrecisionSpeedInstrument(
                     speed = speedDisplay, maxSpeed = maxSpeed, unit = speedUnit,
                     live = telemetry.isLiveGpsActive, heading = telemetry.headingCardinal,
-                    accent = ringAccent, onOpenHud = onOpenHud, modifier = Modifier.fillMaxSize()
+                    accent = ringAccent, onOpenHud = onOpenHud, analog = analog, modifier = Modifier.fillMaxSize()
                 )
                 1 -> TelemetryPanel("TRIP COMPUTER", if (telemetry.isTripActive) "RECORDING · AUTO TRIP" else "WAITING FOR 15 KM/H") {
                     MetricGrid {
@@ -103,9 +104,9 @@ internal fun LandscapeTelemetryPager(
 }
 
 @Composable
-private fun PrecisionSpeedInstrument(
+internal fun PrecisionSpeedInstrument(
     speed: Int, maxSpeed: Int, unit: String, live: Boolean, heading: String,
-    accent: Color, onOpenHud: () -> Unit, modifier: Modifier = Modifier
+    accent: Color, onOpenHud: () -> Unit, modifier: Modifier = Modifier, analog: Boolean = true
 ) {
     val reduced = LocalAuvionyxMotion.current.reducedMotion
     val fraction by animateFloatAsState(
@@ -113,13 +114,13 @@ private fun PrecisionSpeedInstrument(
         animationSpec = tween(if (reduced || !live) 0 else LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing),
         label = "precisionSpeedArc"
     )
-    Surface(modifier.clickable(onClick = onOpenHud), color = Color(0xFF11161B),
+    Surface(modifier.clickable(onClick = onOpenHud), color = Color.Transparent,
         shape = RoundedCornerShape(18.dp)) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(5.dp), contentAlignment = Alignment.Center) {
             val diameter = minOf(maxWidth, maxHeight).coerceAtMost(240.dp)
             Box(Modifier.size(diameter), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val stroke = 4.dp.toPx()
+                if (analog) Canvas(Modifier.fillMaxSize()) {
+                    val stroke = 3.dp.toPx()
                     val radius = (size.minDimension / 2f - 12.dp.toPx()).coerceAtLeast(1f)
                     val topLeft = Offset(center.x - radius, center.y - radius)
                     val arcSize = Size(radius * 2, radius * 2)
@@ -137,7 +138,7 @@ private fun PrecisionSpeedInstrument(
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(if (live) "$speed" else "—", color = GlassWhite,
-                        fontSize = if (diameter < 110.dp) 28.sp else if (diameter < 160.dp) 40.sp else 58.sp,
+                        fontSize = if (diameter < 110.dp) 29.sp else if (diameter < 160.dp) 44.sp else 64.sp,
                         fontWeight = FontWeight.Medium, maxLines = 1)
                     Text(unit.uppercase(), color = TextSecondary, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     Text(if (live) heading else "GPS pending", color = accent,

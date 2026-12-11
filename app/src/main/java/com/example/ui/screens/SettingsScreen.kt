@@ -285,6 +285,22 @@ fun SettingsScreen(
                     }
                 }
                 Spacer(Modifier.height(12.dp))
+                Text("Drive speedometer", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(true to "Analog", false to "Digital").forEach { (analog, label) ->
+                        LiquidGlassLens(
+                            selected = settings.hudConfig.driveAnalogSpeedometer == analog,
+                            onClick = { onSetHudConfig(settings.hudConfig.copy(driveAnalogSpeedometer = analog)) },
+                            cornerRadius = 12.dp,
+                            testTag = "drive_speed_style_$label",
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) {
+                            Text(label, color = GlassWhite, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
                 Text("HUD Style", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

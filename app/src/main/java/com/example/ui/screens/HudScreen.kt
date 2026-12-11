@@ -120,7 +120,8 @@ fun HudScreen(
     onPlayPause: () -> Unit,
     onNextTrack: () -> Unit,
     onPrevTrack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isNavigating: Boolean = routePoints.size >= 2
 ) {
     var mirrorForWindshield by remember { mutableStateOf(hudConfig.mirrorFlipForWindshield) }
     val activity = LocalContext.current as? Activity
@@ -194,7 +195,7 @@ fun HudScreen(
                 headingDegrees = headingDegrees,
                 accent = hudAccent,
                 modifier = Modifier.matchParentSize().graphicsLayer { alpha = if (isArcGauge) 0.28f else 1f },
-                show3DBuildings = hudConfig.cockpitStyle != com.example.data.model.HudCockpitStyle.WIREFRAME_MAP,
+                show3DBuildings = false,
                 wireframeMode = hudConfig.cockpitStyle == com.example.data.model.HudCockpitStyle.WIREFRAME_MAP,
                 attributionBottomMarginDp = 96
             )
@@ -209,7 +210,7 @@ fun HudScreen(
                     maxSpeed = if (settings.useMetricUnits) 160 else 100,
                     unitLabel = unitLabel,
                     telemetry = telemetry,
-                    routePoints = routePoints,
+                    isNavigating = isNavigating,
                     headingDegrees = headingDegrees,
                     accent = hudAccent,
                     modifier = Modifier.fillMaxWidth().weight(1f)
@@ -226,7 +227,7 @@ fun HudScreen(
             } else {
                 HudMapGuidance(
                     telemetry = telemetry,
-                    isNavigating = routePoints.size >= 2,
+                    isNavigating = isNavigating,
                     hasGps = currentLocation != null,
                     accent = hudAccent,
                     modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 12.dp, end = 64.dp, top = 8.dp)
@@ -356,7 +357,7 @@ private fun ArcGaugeHudLayout(
     maxSpeed: Int,
     unitLabel: String,
     telemetry: VehicleTelemetry,
-    routePoints: List<Pair<Double, Double>>,
+    isNavigating: Boolean,
     headingDegrees: Int,
     accent: Color,
     modifier: Modifier = Modifier
@@ -388,7 +389,7 @@ private fun ArcGaugeHudLayout(
                     ArcGaugeTelemetryPanel(
                         telemetry = telemetry,
                         headingDegrees = headingDegrees,
-                        routePoints = routePoints,
+                        isNavigating = isNavigating,
                         accent = accent,
                         modifier = Modifier.fillMaxWidth().weight(1f)
                     )
@@ -405,7 +406,7 @@ private fun ArcGaugeHudLayout(
                     ArcGaugeTelemetryPanel(
                         telemetry = telemetry,
                         headingDegrees = headingDegrees,
-                        routePoints = routePoints,
+                        isNavigating = isNavigating,
                         accent = accent,
                         modifier = Modifier.weight(0.62f).fillMaxHeight()
                     )
@@ -418,11 +419,11 @@ private fun ArcGaugeHudLayout(
 private fun ArcGaugeTelemetryPanel(
     telemetry: VehicleTelemetry,
     headingDegrees: Int,
-    routePoints: List<Pair<Double, Double>>,
+    isNavigating: Boolean,
     accent: Color,
     modifier: Modifier = Modifier
 ) {
-    val distanceValue = telemetry.remainingDistanceKm.takeIf { it > 0f }?.let {
+    val distanceValue = telemetry.tripDistanceKm.takeIf { it > 0f }?.let {
         String.format(java.util.Locale.getDefault(), "%.1f", it)
     } ?: "--"
     Column(
@@ -434,8 +435,8 @@ private fun ArcGaugeTelemetryPanel(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                ArcGaugeMetric("TOP SPEED", "--", "km/h", accent, Modifier.weight(1f).fillMaxHeight())
-                ArcGaugeMetric("AVG SPEED", "--", "km/h", accent, Modifier.weight(1f).fillMaxHeight())
+                ArcGaugeMetric("TOP SPEED", if (telemetry.isTripActive) telemetry.tripTopSpeedKmh.toString() else "--", "km/h", accent, Modifier.weight(1f).fillMaxHeight())
+                ArcGaugeMetric("AVG SPEED", if (telemetry.isTripActive) "%.1f".format(telemetry.tripAverageSpeedKmh) else "--", "km/h", accent, Modifier.weight(1f).fillMaxHeight())
             }
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 ArcGaugeMetric("TRIP DIST", distanceValue, "km", accent, Modifier.weight(1f).fillMaxHeight())
@@ -447,7 +448,7 @@ private fun ArcGaugeTelemetryPanel(
             .filter { it.isDigit() || it == '.' }
             .toFloatOrNull()
             ?.let { if (telemetry.nextTurnDistanceLabel.contains("km", ignoreCase = true)) it * 1000f else it }
-        val pulseEnabled = routePoints.size >= 2 && turnMeters != null && turnMeters < 200f
+        val pulseEnabled = isNavigating && turnMeters != null && turnMeters < 200f
         val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "hudTurnPulse")
             .animateFloat(
                 initialValue = 1f,
@@ -469,7 +470,7 @@ private fun ArcGaugeTelemetryPanel(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Icon(
-                    maneuverIcon(telemetry.nextTurnInstruction, routePoints.size >= 2),
+                    maneuverIcon(telemetry.nextTurnInstruction, isNavigating),
                     contentDescription = "Next turn",
                     tint = accent,
                     modifier = Modifier.size(32.dp).graphicsLayer {
@@ -480,12 +481,12 @@ private fun ArcGaugeTelemetryPanel(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (routePoints.size >= 2) telemetry.nextTurnDistanceLabel else "READY",
+                        text = if (isNavigating) telemetry.nextTurnDistanceLabel else "READY",
                         color = accent,
                         style = MaterialTheme.typography.labelLarge
                     )
                     Text(
-                        text = if (routePoints.size >= 2) telemetry.nextTurnInstruction else "NO ACTIVE ROUTE",
+                        text = if (isNavigating) telemetry.nextTurnInstruction else "NO ACTIVE ROUTE",
                         color = GlassWhite,
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 2,
