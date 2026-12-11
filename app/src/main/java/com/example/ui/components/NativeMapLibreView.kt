@@ -39,6 +39,7 @@ import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.BackgroundLayer
@@ -91,7 +92,7 @@ fun NativeMapLibreView(
     headingDegrees: Int,
     accent: Color,
     modifier: Modifier = Modifier,
-    show3DBuildings: Boolean = true,
+    show3DBuildings: Boolean = false,
     styleUri: String = AUVIONYX_DARK_STYLE,
     attributionBottomMarginDp: Int = 0,
     wireframeMode: Boolean = false
@@ -101,7 +102,8 @@ fun NativeMapLibreView(
     val lifecycleOwner = LocalLifecycleOwner.current
     val mapView = remember(context, lifecycleOwner) {
         MapLibre.getInstance(context.applicationContext)
-        MapView(context).apply { onCreate(null) }
+        // Compose clips, transforms and overlays this native view during module transitions.
+        MapView(context, MapLibreMapOptions().textureMode(true)).apply { onCreate(null) }
     }
     val mapLifecycle = remember(mapView) {
         MapLifecycleBalance(mapView::onStart, mapView::onResume, mapView::onPause, mapView::onStop, mapView::onDestroy)
@@ -167,6 +169,7 @@ fun NativeMapLibreView(
             loadedStyle = null
             map.setStyle(Style.Builder().fromUri(styleUri)) { style ->
                 if (mapLifecycle.isDestroyed || !styleRequests.isCurrent(request)) return@setStyle
+                if (show3DBuildings) addLumaNav3DBuildings(style)
                 if (style.getSource(ROUTE_SOURCE_ID) == null) {
                     style.addSource(GeoJsonSource(ROUTE_SOURCE_ID, emptyFeatureCollection()))
                     style.addLayer(
@@ -189,7 +192,6 @@ fun NativeMapLibreView(
                         )
                     )
                 }
-                if (show3DBuildings) addLumaNav3DBuildings(style)
                 if (wireframeMode) applyLumaNavWireframe(style)
                 styleError = null
                 loadedStyle = style
@@ -238,7 +240,7 @@ fun NativeMapLibreView(
                     .target(LatLng(latitude, longitude))
                     .zoom(16.2)
                     .bearing(headingDegrees.toDouble())
-                    .tilt(48.0)
+                    .tilt(if (show3DBuildings) 40.0 else 0.0)
                     .build()
                 if (!hasCenteredOnFix) {
                     mapLibreMap?.moveCamera(CameraUpdateFactory.newCameraPosition(camera))
@@ -273,7 +275,7 @@ fun NativeMapLibreView(
                         map.uiSettings.setAttributionMargins(12, 0, 0, bottomMarginPx)
                     }
                     map.uiSettings.isRotateGesturesEnabled = true
-                    map.uiSettings.isTiltGesturesEnabled = true
+                    map.uiSettings.isTiltGesturesEnabled = show3DBuildings
                     map.addOnCameraMoveStartedListener(cameraGestureListener)
                     map.cameraPosition = CameraPosition.Builder()
                         .target(LatLng(28.6139, 77.2090))
@@ -303,7 +305,7 @@ fun NativeMapLibreView(
                                     .target(LatLng(lat, lon))
                                     .zoom(16.2)
                                     .bearing(headingDegrees.toDouble())
-                                    .tilt(32.0)
+                                    .tilt(if (show3DBuildings) 40.0 else 0.0)
                                     .build()
                             ),
                             500
@@ -320,6 +322,15 @@ fun NativeMapLibreView(
             }
         }
 
+        if (styleLoaded && styleError != null) {
+            Surface(
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 68.dp, end = 12.dp)
+                    .clickable { retryToken += 1; hasCenteredOnFix = false },
+                color = Color(0xDD07111D), shape = CircleShape
+            ) {
+                Text("Retry map tiles", color = Color.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+            }
+        }
         if (!styleLoaded) {
             Surface(
                 modifier = Modifier.align(Alignment.Center),

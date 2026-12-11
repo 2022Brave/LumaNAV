@@ -134,8 +134,8 @@ private fun CockpitNativeMapPanel(
             shape = RoundedCornerShape(12.dp)
         ) {
             Text(
-                text = if (isNavigating && routePoints.size >= 2) {
-                    "$nextTurnDistance · $nextTurnRoad"
+                text = if (isNavigating) {
+                    "$nextTurnDistance · $nextTurnRoad" + if (routePoints.size < 2) " · SYNC" else ""
                 } else if (currentLocation != null) {
                     "GPS FIXED · NO ACTIVE ROUTE"
                 } else {
@@ -191,7 +191,7 @@ private fun resolveCockpitDisplay(
     val remMinutes = if (mapsPulse.isNavigating && telemetry.remainingMinutes > 0) telemetry.remainingMinutes else 0
     val remKm = if (mapsPulse.isNavigating && telemetry.remainingDistanceKm > 0f) telemetry.remainingDistanceKm else 0f
     val eta = if (mapsPulse.isNavigating && telemetry.etaTimeLabel != "--:--") telemetry.etaTimeLabel else "--:--"
-    val limit = telemetry.speedLimitKmh
+    val limit = telemetry.speedLimitKmh?.let { if (settings.useMetricUnits) it else (it * 0.621371f).toInt() }
 
     return ResolvedCockpitDisplay(
         speedDisplay = speedDisplay,
@@ -337,7 +337,7 @@ private fun LandscapeCockpitSurface(
     ) {
         val cockpitWidth = maxWidth
         val short = maxHeight < 310.dp
-        val instrumentWeight = if (cockpitWidth < 540.dp) 0.40f else 0.35f
+        val instrumentWeight = if (cockpitWidth < 540.dp) 0.36f else 0.31f
         val expanded = mediaExpanded && !short
         val mediaHeight by animateDpAsState(
             targetValue = if (expanded) 90.dp else 64.dp,
@@ -354,6 +354,7 @@ private fun LandscapeCockpitSurface(
                     speedDisplay = resolved.speedDisplay,
                     speedUnit = resolved.unitLabel,
                     maxSpeed = resolved.maxSpeed,
+                    analog = settings.hudConfig.driveAnalogSpeedometer,
                     modifier = Modifier.weight(instrumentWeight).fillMaxHeight()
                 )
                 Column(Modifier.weight(1f - instrumentWeight).fillMaxHeight(),
@@ -516,31 +517,25 @@ private fun SmartphonePortraitDriveDashboard(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.Top
         ) {
-            Surface(onClick = { onSelectModule(AuvionyxModule.HUD) },
-                color = Color(0xCC0B1014), shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.width(112.dp).testTag("portrait_precision_speed")) {
-                Column(Modifier.fillMaxWidth().opticalGlass(18.dp, accent)
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (telemetry.isLiveGpsActive) "${resolved.speedDisplay}" else "—",
-                        color = GlassWhite, fontSize = 38.sp, lineHeight = 43.sp,
-                        fontWeight = FontWeight.Medium, maxLines = 1)
-                    Text(resolved.unitLabel.uppercase(), color = TextSecondary,
-                        style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                    Text(if (telemetry.isLiveGpsActive) "${resolved.headingCardinal} · HUD" else "GPS pending",
-                        color = accent, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                }
-            }
+            PrecisionSpeedInstrument(
+                speed = resolved.speedDisplay, maxSpeed = resolved.maxSpeed, unit = resolved.unitLabel,
+                live = telemetry.isLiveGpsActive, heading = resolved.headingCardinal,
+                accent = if (telemetry.isLiveGpsActive && settings.overspeedThresholdKmh > 0 &&
+                    telemetry.speedKmh > settings.overspeedThresholdKmh) Color(0xFFFF2A4B) else accent,
+                onOpenHud = { onSelectModule(AuvionyxModule.HUD) },
+                analog = settings.hudConfig.driveAnalogSpeedometer,
+                modifier = Modifier.size(132.dp).testTag("portrait_precision_speed")
+            )
             Surface(onClick = { onSelectModule(AuvionyxModule.MAPS) },
                 modifier = Modifier.weight(1f), color = Color(0xE611161B), shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(if (mapsPulse.isNavigating) "NEXT MANOEUVRE" else "NAVIGATION",
+                    Text(if (mapsPulse.isExternalGoogleMapsSyncActive) "LIVE SYNC" else if (mapsPulse.isNavigating) "NEXT MANOEUVRE" else "NAVIGATION",
                         color = accent, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     Text(if (mapsPulse.isNavigating) resolved.nextTurnDistance else "Ready",
                         color = GlassWhite, style = MaterialTheme.typography.titleLarge, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
-                    Text(if (mapsPulse.isNavigating) resolved.nextTurnRoad else "Tap to open Maps",
+                    Text(if (mapsPulse.isNavigating) telemetry.nextTurnInstruction.ifBlank { resolved.nextTurnRoad } else "Tap to open Maps",
                         color = GlassWhite, style = MaterialTheme.typography.bodySmall, maxLines = 2,
                         overflow = TextOverflow.Ellipsis)
                 }

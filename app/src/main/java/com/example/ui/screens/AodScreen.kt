@@ -134,9 +134,10 @@ fun AodScreen(
                 headingDegrees = headingDegrees,
                 accent = ElectricCyan,
                 modifier = Modifier.fillMaxSize(),
-                attributionBottomMarginDp = 88
+                attributionBottomMarginDp = 88,
+                wireframeMode = true,
+                show3DBuildings = false
             )
-            Box(Modifier.fillMaxSize().background(Color(0x55000000)))
         }
         Column(
             modifier = Modifier
@@ -152,7 +153,7 @@ fun AodScreen(
             )
 
             Text(
-                text = "$speedVal $unit",
+                text = if (telemetry.isLiveGpsActive) "$speedVal $unit" else "— $unit",
                 fontFamily = SpaceGroteskFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = if (aodStyle == AodStyle.MAP) 40.sp else 34.sp,
@@ -170,7 +171,7 @@ fun AodScreen(
             when (aodStyle) {
                 AodStyle.MAP -> {
                     Text(
-                        text = if (isNavigating && routePoints.size >= 2) "TO · " + telemetry.destinationLabel.ifBlank { "ACTIVE NAVIGATION" } else "NO ACTIVE ROUTE",
+                        text = if (isNavigating) "TO · " + telemetry.destinationLabel.ifBlank { "ACTIVE NAVIGATION" } else "NO ACTIVE ROUTE",
                         style = MaterialTheme.typography.titleLarge,
                         color = GlassWhite,
                         modifier = Modifier.padding(top = 56.dp)
@@ -186,13 +187,13 @@ fun AodScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Icon(
-                                imageVector = maneuverIcon(telemetry.nextTurnInstruction, isNavigating && routePoints.size >= 2),
+                                imageVector = maneuverIcon(telemetry.nextTurnInstruction, isNavigating),
                                 contentDescription = "Next turn",
                                 tint = ElectricCyan,
                                 modifier = Modifier.size(28.dp)
                             )
                             Text(
-                                text = if (isNavigating && routePoints.size >= 2) "${telemetry.nextTurnDistanceLabel} · ${telemetry.nextTurnInstruction}" else "No active route",
+                                text = if (isNavigating) "${telemetry.nextTurnDistanceLabel} · ${telemetry.nextTurnInstruction}" else "No active route",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = GlassWhite.copy(alpha = 0.92f),
                                 maxLines = 2

@@ -420,7 +420,7 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                                 GlassNavigationRail(
                                     activeModule = activeModule,
                                     onSelectModule = { viewModel.navigateTo(it) },
-                                    modifier = Modifier.width(76.dp)
+                                    modifier = Modifier.width(64.dp)
                                 )
                             }
 
@@ -604,6 +604,7 @@ private fun ModuleContentRouter(
                 currentLocation = mapsPulse.currentLatLon,
                 routePoints = mapsPulse.routePolylineGeo,
                 headingDegrees = telemetry.headingDegrees,
+                isNavigating = mapsPulse.isNavigating,
                 onSelectModule = { viewModel.navigateTo(it) },
                 onExitHud = { viewModel.navigateToPreviousModule() },
                 onUpdateHudConfig = { viewModel.updateHudConfig(it) },
@@ -689,7 +690,7 @@ private fun SmartphoneBottomNavBar(
             val gap = 3.dp
             val cell = ((maxWidth - gap * 5) / 6).coerceAtLeast(0.dp)
             Box(Modifier.offset(x = (cell + gap) * lensIndex)
-                .width(cell).height(52.dp).clip(RoundedCornerShape(18.dp))
+                .width(cell).height(48.dp).clip(RoundedCornerShape(18.dp))
                 .background(navAccent.copy(alpha = 0.13f))
                 .opticalGlass(18.dp, navAccent))
             Row(
@@ -705,7 +706,7 @@ private fun SmartphoneBottomNavBar(
                         cornerRadius = 18.dp,
                         testTag = "phone_nav_${module.route}",
                         showSelectionSurface = false,
-                        modifier = Modifier.weight(1f).height(52.dp)
+                        modifier = Modifier.weight(1f).height(48.dp)
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                             Icon(imageVector = icon, contentDescription = label, tint = if (selected) navAccent else TextSecondary, modifier = Modifier.size(21.dp))

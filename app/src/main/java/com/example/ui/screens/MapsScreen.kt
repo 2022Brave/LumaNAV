@@ -700,7 +700,7 @@ fun MapsScreen(
                 accent = accent,
                 modifier = Modifier.fillMaxSize(),
                 styleUri = activeMapStyle.second,
-                    show3DBuildings = activeMapStyle.first != "WIREFRAME",
+                    show3DBuildings = activeMapStyle.first == "STREETS",
                 wireframeMode = activeMapStyle.first == "WIREFRAME"
             )
             Surface(
@@ -724,7 +724,7 @@ fun MapsScreen(
         ) {
             GlassCard(
                 modifier = Modifier
-                    .width(350.dp)
+                    .fillMaxWidth(0.38f)
                     .fillMaxHeight(),
                 cornerRadius = 24.dp,
                 contentPadding = PaddingValues(16.dp)
@@ -739,7 +739,7 @@ fun MapsScreen(
                     accent = accent,
                     modifier = Modifier.fillMaxSize(),
                     styleUri = activeMapStyle.second,
-                    show3DBuildings = activeMapStyle.first != "WIREFRAME",
+                    show3DBuildings = activeMapStyle.first == "STREETS",
                     wireframeMode = activeMapStyle.first == "WIREFRAME"
                 )
                 Surface(
@@ -779,7 +779,7 @@ fun MapsScreen(
                 accent = accent,
                 modifier = Modifier.fillMaxSize().zIndex(0f),
                 styleUri = activeMapStyle.second,
-                show3DBuildings = activeMapStyle.first != "WIREFRAME",
+                show3DBuildings = activeMapStyle.first == "STREETS",
                 wireframeMode = activeMapStyle.first == "WIREFRAME"
             )
             if (!isLandscapeWide) {
@@ -924,7 +924,7 @@ fun MapsScreen(
             Surface(
                 onClick = { mapFullscreen = !mapFullscreen },
                 modifier = Modifier.align(Alignment.BottomEnd)
-                    .padding(end = 14.dp, bottom = if (mapsPulse.confirmedDestination != null) 356.dp else 14.dp)
+                    .padding(end = 14.dp, bottom = if (mapsPulse.confirmedDestination != null && !mapFullscreen) 220.dp else 14.dp)
                     .zIndex(3f),
                 color = Color(0xE609111B), shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, accent.copy(alpha = 0.55f))
@@ -950,9 +950,9 @@ fun MapsScreen(
                 modifier = Modifier.align(Alignment.BottomCenter).zIndex(1f)
             ) {
                 DraggableLaminarSheet(
-                    minHeight = 250.dp,
-                    maxHeight = 520.dp,
-                    initialFraction = 0.42f,
+                    minHeight = 180.dp,
+                    maxHeight = 480.dp,
+                    initialFraction = 0.15f,
                     modifier = Modifier.testTag("maps_portrait_laminar_sheet")
                 ) {
                     routeContent(Modifier.fillMaxSize())
