@@ -10,6 +10,7 @@ internal class MapLifecycleBalance(
 ) {
     private var started = false
     private var resumed = false
+    val isResumed: Boolean get() = resumed && !isDestroyed
     var isDestroyed = false
         private set
 

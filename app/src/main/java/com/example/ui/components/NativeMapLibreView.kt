@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -95,10 +96,13 @@ fun NativeMapLibreView(
     show3DBuildings: Boolean = false,
     styleUri: String = AUVIONYX_DARK_STYLE,
     attributionBottomMarginDp: Int = 0,
-    wireframeMode: Boolean = false
+    wireframeMode: Boolean = false,
+    ambientMode: Boolean = false
 ) {
     val context = LocalContext.current
-    val mapFps = LocalDisplayPerformance.current.decision.mapFps
+    val performance = LocalDisplayPerformance.current.decision
+    val mapFps = if (ambientMode) minOf(30, performance.mapFps) else performance.mapFps
+    val reducedMotion = performance.reduceMotion || com.example.ui.theme.LocalAuvionyxMotion.current.reducedMotion
     val lifecycleOwner = LocalLifecycleOwner.current
     val mapView = remember(context, lifecycleOwner) {
         MapLibre.getInstance(context.applicationContext)
@@ -116,11 +120,15 @@ fun NativeMapLibreView(
     var cameraFollowEnabled by remember(mapView) { mutableStateOf(true) }
     var retryToken by remember(mapView) { mutableStateOf(0) }
     var hasCenteredOnFix by remember(mapView) { mutableStateOf(false) }
+    val cameraPolicy = remember(mapView) { MapCameraUpdatePolicy() }
+    val recovery = remember(mapView, styleUri, wireframeMode, show3DBuildings) { MapRecoveryBudget() }
+    val currentTiltEnabled by rememberUpdatedState(show3DBuildings)
 
     val cameraGestureListener = remember(mapView) {
         MapLibreMap.OnCameraMoveStartedListener { reason ->
             if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
                 cameraFollowEnabled = false
+                cameraPolicy.reset()
             }
         }
     }
@@ -137,9 +145,14 @@ fun NativeMapLibreView(
     DisposableEffect(lifecycleOwner, mapView) {
         val observer = object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) = mapLifecycle.start()
-            override fun onResume(owner: LifecycleOwner) = mapLifecycle.resume()
+            override fun onResume(owner: LifecycleOwner) {
+                mapLifecycle.resume()
+                if (styleError != null) { recovery.reset(); retryToken += 1 }
+                cameraPolicy.reset()
+            }
             override fun onPause(owner: LifecycleOwner) = mapLifecycle.pause()
             override fun onStop(owner: LifecycleOwner) = mapLifecycle.stop()
+            override fun onDestroy(owner: LifecycleOwner) { styleRequests.invalidate(); mapLifecycle.destroy() }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         mapView.addOnDidFailLoadingMapListener(mapFailureListener)
@@ -156,7 +169,11 @@ fun NativeMapLibreView(
 
 
     LaunchedEffect(mapLibreMap, mapFps) {
-        if (mapLibreMap != null) mapView.setMaximumFps(mapFps)
+        if (mapLibreMap != null && !mapLifecycle.isDestroyed) mapView.setMaximumFps(mapFps.coerceAtLeast(1))
+    }
+
+    LaunchedEffect(mapLibreMap, show3DBuildings) {
+        if (!mapLifecycle.isDestroyed) mapLibreMap?.uiSettings?.isTiltGesturesEnabled = show3DBuildings
     }
 
     // Exactly one style request path, including the initial load and retry.
@@ -164,6 +181,7 @@ fun NativeMapLibreView(
         val map = mapLibreMap ?: return@LaunchedEffect
         if (!mapLifecycle.isDestroyed) {
             val request = styleRequests.begin()
+            cameraPolicy.reset()
             styleLoaded = false
             styleError = null
             loadedStyle = null
@@ -209,6 +227,16 @@ fun NativeMapLibreView(
         }
     }
 
+    // Retry at most once per style selection, only while the map is resumed.
+    LaunchedEffect(styleError, retryToken, recovery) {
+        if (styleError != null && ambientMode && recovery.tryConsume()) {
+            delay(5_000L)
+            if (!mapLifecycle.isDestroyed && lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) && styleError != null) {
+                retryToken += 1
+            }
+        }
+    }
+
     // Only rebuild the full route geometry when the route or style actually changes.
     LaunchedEffect(loadedStyle, routePoints) {
         val style = loadedStyle ?: return@LaunchedEffect
@@ -225,37 +253,41 @@ fun NativeMapLibreView(
 
     }
 
-    LaunchedEffect(loadedStyle, currentLocation, headingDegrees, cameraFollowEnabled, routePoints.firstOrNull()) {
+    LaunchedEffect(loadedStyle, currentLocation) {
         val style = loadedStyle ?: return@LaunchedEffect
+        if (mapLifecycle.isDestroyed) return@LaunchedEffect
         val positionSource = style.getSourceAs<GeoJsonSource>(POSITION_SOURCE_ID)
+        positionSource?.setGeoJson(currentLocation?.let { (latitude, longitude) ->
+            FeatureCollection.fromFeatures(arrayOf(Feature.fromGeometry(Point.fromLngLat(longitude, latitude))))
+        } ?: emptyFeatureCollection())
+    }
+    LaunchedEffect(loadedStyle, accent) {
+        if (!mapLifecycle.isDestroyed) loadedStyle?.getLayerAs<CircleLayer>(POSITION_LAYER_ID)?.setProperties(circleColor(accent.toHexColor()))
+    }
+    LaunchedEffect(loadedStyle, currentLocation, headingDegrees, cameraFollowEnabled, routePoints.firstOrNull(), show3DBuildings, ambientMode, reducedMotion) {
+        if (loadedStyle == null || mapLifecycle.isDestroyed || !cameraFollowEnabled) return@LaunchedEffect
+        val map = mapLibreMap ?: return@LaunchedEffect
         if (currentLocation != null) {
             val (latitude, longitude) = currentLocation
-            positionSource?.setGeoJson(
-                FeatureCollection.fromFeatures(
-                    arrayOf(Feature.fromGeometry(Point.fromLngLat(longitude, latitude)))
-                )
-            )
-            if (cameraFollowEnabled) {
+            val shouldMove = cameraPolicy.shouldUpdate(latitude, longitude, headingDegrees.toDouble(), show3DBuildings, ambientMode)
+            if (shouldMove) {
                 val camera = CameraPosition.Builder()
                     .target(LatLng(latitude, longitude))
                     .zoom(16.2)
                     .bearing(headingDegrees.toDouble())
                     .tilt(if (show3DBuildings) 40.0 else 0.0)
                     .build()
-                if (!hasCenteredOnFix) {
-                    mapLibreMap?.moveCamera(CameraUpdateFactory.newCameraPosition(camera))
-                    hasCenteredOnFix = true
+                if (!hasCenteredOnFix || ambientMode || reducedMotion) {
+                    map.moveCamera(CameraUpdateFactory.newCameraPosition(camera))
                 } else {
-                    mapLibreMap?.animateCamera(CameraUpdateFactory.newCameraPosition(camera), 700)
+                    map.animateCamera(CameraUpdateFactory.newCameraPosition(camera), 350)
                 }
-            }
-        } else {
-            positionSource?.setGeoJson(emptyFeatureCollection())
-            if (routePoints.size >= 2 && !hasCenteredOnFix) {
-                val (lat, lon) = routePoints.first()
-                mapLibreMap?.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lon), 12.0))
                 hasCenteredOnFix = true
             }
+        } else if (routePoints.size >= 2 && !hasCenteredOnFix) {
+            val (lat, lon) = routePoints.first()
+            map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lon), 12.0))
+            hasCenteredOnFix = true
         }
     }
 
@@ -275,7 +307,7 @@ fun NativeMapLibreView(
                         map.uiSettings.setAttributionMargins(12, 0, 0, bottomMarginPx)
                     }
                     map.uiSettings.isRotateGesturesEnabled = true
-                    map.uiSettings.isTiltGesturesEnabled = show3DBuildings
+                    map.uiSettings.isTiltGesturesEnabled = currentTiltEnabled
                     map.addOnCameraMoveStartedListener(cameraGestureListener)
                     map.cameraPosition = CameraPosition.Builder()
                         .target(LatLng(28.6139, 77.2090))
@@ -288,7 +320,7 @@ fun NativeMapLibreView(
             update = { /* Native map view is retained. */ }
         )
         }
-        Surface(
+        if (!ambientMode) Surface(
             modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
             shape = CircleShape,
             color = Color(0xCC07111D),
@@ -297,6 +329,7 @@ fun NativeMapLibreView(
             IconButton(
                 onClick = {
                     cameraFollowEnabled = true
+                    cameraPolicy.reset()
                     currentLocation?.let { (lat, lon) ->
                         hasCenteredOnFix = true
                         mapLibreMap?.animateCamera(
@@ -325,7 +358,7 @@ fun NativeMapLibreView(
         if (styleLoaded && styleError != null) {
             Surface(
                 modifier = Modifier.align(Alignment.TopEnd).padding(top = 68.dp, end = 12.dp)
-                    .clickable { retryToken += 1; hasCenteredOnFix = false },
+                    .clickable { recovery.reset(); retryToken += 1; hasCenteredOnFix = false },
                 color = Color(0xDD07111D), shape = CircleShape
             ) {
                 Text("Retry map tiles", color = Color.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
@@ -350,7 +383,7 @@ fun NativeMapLibreView(
             }
             if (styleError != null) {
                 Surface(
-                    modifier = Modifier.align(Alignment.Center).padding(top = 76.dp).clickable { retryToken += 1; hasCenteredOnFix = false },
+                    modifier = Modifier.align(Alignment.Center).padding(top = 76.dp).clickable { recovery.reset(); retryToken += 1; hasCenteredOnFix = false },
                     color = accent.copy(alpha = 0.18f),
                     shape = CircleShape,
                     contentColor = Color.White

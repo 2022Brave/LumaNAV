@@ -44,9 +44,13 @@ float sd(float2 p) {
     return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - radius;
 }
 float2 edgeNormal(float2 p) {
-    float2 n = float2(sd(p + float2(1.0, 0.0)) - sd(p - float2(1.0, 0.0)),
-                      sd(p + float2(0.0, 1.0)) - sd(p - float2(0.0, 1.0)));
-    return n / max(length(n), 0.001);
+    float2 delta = p - bounds * 0.5;
+    float2 q = abs(delta) - max(bounds * 0.5 - radius, float2(0.0));
+    float2 outside = max(q, float2(0.0));
+    float len = length(outside);
+    if (len > 0.001) return sign(delta) * outside / len;
+    if (q.x > q.y) return float2(sign(delta.x), 0.0);
+    return float2(0.0, sign(delta.y));
 }
 float edgeWeight(float d) {
     return 1.0 - smoothstep(0.0, bevel, max(-d, 0.0));
@@ -58,7 +62,7 @@ uniform float3 tint;
 half4 main(float2 p) {
     float d = sd(p);
     float edge = edgeWeight(d);
-    float2 n = edgeNormal(p);
+    float2 n = edge > 0.0 ? edgeNormal(p) : float2(0.0);
     float lit = clamp(dot(n, float2(-0.6, -0.8)), 0.0, 1.0);
     float opposite = clamp(dot(n, float2(0.6, 0.8)), 0.0, 1.0);
     float crest = exp(-abs(d + 1.5) / max(1.0, bevel * 0.13));
@@ -76,6 +80,7 @@ uniform shader artwork;
 half4 main(float2 p) {
     float d = sd(p);
     float edge = edgeWeight(d);
+    if (edge <= 0.001) return half4(artwork.eval(p).rgb * 0.24, 1.0);
     float2 n = edgeNormal(p);
     float bend = edge * edge * bevel * 0.58;
     float2 warped = clamp(p - n * bend, float2(0.0), bounds);
@@ -122,6 +127,7 @@ internal fun Modifier.opticalGlass(
 ): Modifier {
     if (!enabled) return this
     val quality = currentGlassQuality()
+    if (quality == GlassQuality.FLAT) return this
     return drawWithCache {
         // Skip allocation entirely in low-power mode and before layout has a valid size.
         if (quality == GlassQuality.FLAT || !size.width.isFinite() || !size.height.isFinite() ||

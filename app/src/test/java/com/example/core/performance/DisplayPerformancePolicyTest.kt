@@ -15,7 +15,11 @@ class DisplayPerformancePolicyTest {
         val result = decide(PerformanceProfile.ADAPTIVE)
         assertEquals(0, result.requestedModeId)
         assertEquals(120f, result.requestedHz, .01f)
-        assertEquals(120, result.mapFps)
+        assertEquals(60, result.mapFps)
+    }
+
+    @Test fun maximumRetainsHighMapFrameBudget() {
+        assertEquals(120, decide(PerformanceProfile.MAXIMUM).mapFps)
     }
 
     @Test fun maximumPicksHighestResolutionAtEqualRefresh() {
