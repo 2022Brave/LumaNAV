@@ -43,7 +43,8 @@ data class LiveDrivingRoute(
     val nextTurnDistanceLabel: String,
     val nextTurnRoad: String,
     val nextTurnInstruction: String,
-    val routingProvider: String
+    val routingProvider: String,
+    val maneuvers: List<RouteManeuver> = emptyList()
 )
 
 data class LiveWeatherReading(
@@ -389,6 +390,18 @@ class DestinationSearchRepository(private val context: Context) {
             ?: "Continue to $destinationFallbackName"
         // The first maneuver describes the distance from the current position to the next turn.
         val turnDistance = (maneuvers?.optJSONObject(0)?.optDouble("length", 0.0) ?: 0.0) * 1000.0
+        var along = 0.0
+        val fullManeuvers = buildList {
+            for (i in 0 until (maneuvers?.length() ?: 0)) {
+                val item = maneuvers?.optJSONObject(i) ?: continue
+                if (i > 0) {
+                    val text = item.optString("instruction").takeIf { it.isNotBlank() } ?: continue
+                    add(RouteManeuver(along, item.optJSONArray("street_names")?.optString(0)
+                        ?.takeIf { it.isNotBlank() } ?: destinationFallbackName, text))
+                }
+                along += item.optDouble("length", 0.0).takeIf { it.isFinite() && it >= 0.0 }?.times(1000.0) ?: 0.0
+            }
+        }
         val eta = SimpleDateFormat("HH:mm", Locale.getDefault()).format(
             Date(System.currentTimeMillis() + durationMinutes * 60_000L)
         )
@@ -400,7 +413,8 @@ class DestinationSearchRepository(private val context: Context) {
             nextTurnDistanceLabel = formatDistanceMeters(turnDistance),
             nextTurnRoad = road,
             nextTurnInstruction = instruction,
-            routingProvider = "Valhalla"
+            routingProvider = "Valhalla",
+            maneuvers = fullManeuvers
         )
     }
 
@@ -436,6 +450,21 @@ class DestinationSearchRepository(private val context: Context) {
             if (road.isNotBlank()) "onto $road" else ""
         ).filter { it.isNotBlank() }.joinToString(" ")
             .replaceFirstChar { it.uppercase() }.ifBlank { "Continue to $destinationFallbackName" }
+        var along = 0.0
+        val fullManeuvers = buildList {
+            for (i in 0 until (steps?.length() ?: 0)) {
+                val item = steps?.optJSONObject(i) ?: continue
+                val m = item.optJSONObject("maneuver")
+                val name = item.optString("name").ifBlank { destinationFallbackName }
+                if (i > 0 && m != null) {
+                    val text = listOf(m.optString("type"), m.optString("modifier"),
+                        if (m.optString("type") == "arrive") "" else "onto $name")
+                        .filter { it.isNotBlank() }.joinToString(" ").replaceFirstChar { it.uppercase() }
+                    if (text.isNotBlank()) add(RouteManeuver(along, name, text))
+                }
+                along += item.optDouble("distance", 0.0).takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+            }
+        }
         val eta = SimpleDateFormat("HH:mm", Locale.getDefault()).format(
             Date(System.currentTimeMillis() + durationMinutes * 60_000L)
         )
@@ -447,7 +476,8 @@ class DestinationSearchRepository(private val context: Context) {
             nextTurnDistanceLabel = formatDistanceMeters(turnDistance),
             nextTurnRoad = road,
             nextTurnInstruction = instruction,
-            routingProvider = "OSRM"
+            routingProvider = "OSRM",
+            maneuvers = fullManeuvers
         )
     }
 

@@ -1,0 +1,28 @@
+package com.example.data.maps
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class NavigationProgressTrackerTest {
+    private fun match(f: Double, offset: Double = 0.0) = RouteMatch(offset, 1000.0 * (1 - f), f, 0)
+    @Test fun advancesManeuversAndRejectsLoopJump() {
+        val tracker = NavigationProgressTracker(1000.0, 10, listOf(RouteManeuver(100.0,"A","Turn left"), RouteManeuver(400.0,"B","Turn right")))
+        assertEquals("Turn left", tracker.update(match(.05), 8f, 950.0, 1000L)?.maneuver?.instruction)
+        assertNull(tracker.update(match(.9), 8f, 100.0, 2000L))
+        assertEquals("Turn right", tracker.update(match(.13), 8f, 870.0, 3000L)?.maneuver?.instruction)
+        assertNull(tracker.update(match(.01), 8f, 990.0, 4000L))
+    }
+    @Test fun arrivalRequiresSeveralAccurateFixes() {
+        val tracker = NavigationProgressTracker(100.0, 1, emptyList())
+        assertFalse(tracker.update(match(.99), 8f, 8.0, 1000L)!!.arrived)
+        assertFalse(tracker.update(match(.99), 8f, 8.0, 3000L)!!.arrived)
+        assertTrue(tracker.update(match(.99), 8f, 8.0, 5000L)!!.arrived)
+    }
+    @Test fun poorFixAndOffRouteCannotAdvance() {
+        val tracker = NavigationProgressTracker(1000.0, 10, emptyList())
+        assertNull(tracker.update(match(.1), null, 900.0, 1000L))
+        assertNull(tracker.update(match(.1, 100.0), 8f, 900.0, 2000L))
+        assertFalse(isTrustedNavigationFix(true, 12_000L, 5f))
+        assertFalse(isTrustedNavigationFix(false, 0L, 5f))
+    }
+}
