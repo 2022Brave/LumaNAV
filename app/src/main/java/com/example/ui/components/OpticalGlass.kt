@@ -31,40 +31,59 @@ internal fun currentGlassQuality(): GlassQuality {
         perf.batterySaver, perf.thermalStatus, LocalAuvionyxMotion.current.reducedMotion, perf.decision.mapFps)
 }
 
-// Analytical curved-edge lighting. This does not sample the underlying window.
-private const val LENS_SHADER = """
+// Original native implementation inspired by Liquid Glass UI's documented
+// curved rim and restrained glass controls (https://liquidglass.onemorethink.dev/docs/card).
+// Only supplied artwork is sampled; this is not a live window backdrop filter.
+private const val GLASS_GEOMETRY = """
 uniform float2 bounds;
 uniform float radius;
+uniform float bevel;
+float sd(float2 p) {
+    float2 h = bounds * 0.5;
+    float2 q = abs(p - h) - max(h - radius, float2(0.0));
+    return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - radius;
+}
+float2 edgeNormal(float2 p) {
+    float2 n = float2(sd(p + float2(1.0, 0.0)) - sd(p - float2(1.0, 0.0)),
+                      sd(p + float2(0.0, 1.0)) - sd(p - float2(0.0, 1.0)));
+    return n / max(length(n), 0.001);
+}
+float edgeWeight(float d) {
+    return 1.0 - smoothstep(0.0, bevel, max(-d, 0.0));
+}
+"""
+
+private const val LENS_SHADER = GLASS_GEOMETRY + """
 uniform float3 tint;
 half4 main(float2 p) {
-    float2 halfSize = bounds * 0.5;
-    float2 q = abs(p - halfSize) - max(halfSize - radius, float2(0.0));
-    float distance = length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - radius;
-    float edge = exp(-abs(distance + 1.5) / max(1.0, radius * 0.11));
-    float2 uv = p / max(bounds, float2(1.0));
-    float sheen = pow(clamp(1.0 - uv.y, 0.0, 1.0), 5.0);
-    float light = clamp(0.35 + (1.0 - uv.x) * 0.40 + sheen * 0.25, 0.0, 1.0);
-    float a = clamp(0.09 + 0.09 * sheen + edge * light * 0.43, 0.0, 0.65);
-    float3 rgb = mix(tint, float3(0.94, 0.98, 1.0), clamp(edge * 0.77 + sheen * 0.20, 0.0, 1.0));
+    float d = sd(p);
+    float edge = edgeWeight(d);
+    float2 n = edgeNormal(p);
+    float lit = clamp(dot(n, float2(-0.6, -0.8)), 0.0, 1.0);
+    float opposite = clamp(dot(n, float2(0.6, 0.8)), 0.0, 1.0);
+    float crest = exp(-abs(d + 1.5) / max(1.0, bevel * 0.13));
+    float sheen = pow(clamp(1.0 - p.y / max(bounds.y, 1.0), 0.0, 1.0), 4.0);
+    float a = clamp(0.035 + 0.04 * sheen + edge * (0.09 + lit * 0.18) +
+        crest * (0.07 + lit * 0.23 + opposite * 0.05), 0.0, 0.55);
+    float3 rgb = mix(float3(0.72, 0.76, 0.79), tint, 0.12);
+    rgb = mix(rgb, float3(0.98, 1.0, 1.0), clamp(lit * edge + crest * 0.45, 0.0, 1.0));
     return half4(half3(rgb * a), half(a));
 }
 """
 
-// Refract an explicitly supplied artwork bitmap, never a captured MapLibre surface.
-// Darkening keeps media controls and text in a separate readable foreground layer.
-private const val ART_SHADER = """
+private const val ART_SHADER = GLASS_GEOMETRY + """
 uniform shader artwork;
-uniform float2 bounds;
 half4 main(float2 p) {
-    float2 uv = p / max(bounds, float2(1.0));
-    float2 centered = uv - 0.5;
-    float edge = pow(clamp(abs(centered.x) * 2.0, 0.0, 1.0), 3.0);
-    float2 warped = p + centered * bounds * (0.12 + edge * 0.08);
-    float shift = 1.5 * edge;
-    half4 r = artwork.eval(warped + float2(shift, 0.0));
+    float d = sd(p);
+    float edge = edgeWeight(d);
+    float2 n = edgeNormal(p);
+    float bend = edge * edge * bevel * 0.58;
+    float2 warped = clamp(p - n * bend, float2(0.0), bounds);
+    float2 shift = n * min(1.2, bevel * 0.09) * edge;
+    half4 r = artwork.eval(clamp(warped + shift, float2(0.0), bounds));
     half4 g = artwork.eval(warped);
-    half4 b = artwork.eval(warped - float2(shift, 0.0));
-    half3 rgb = half3(r.r, g.g, b.b) * 0.30;
+    half4 b = artwork.eval(clamp(warped - shift, float2(0.0), bounds));
+    half3 rgb = half3(r.r, g.g, b.b) * 0.24;
     return half4(rgb, 1.0);
 }
 """
@@ -75,11 +94,12 @@ private object OpticalShaders {
         val shader = RuntimeShader(LENS_SHADER)
         shader.setFloatUniform("bounds", w, h)
         shader.setFloatUniform("radius", radius)
+        shader.setFloatUniform("bevel", glassBevel(w, h, radius))
         shader.setFloatUniform("tint", accent.red, accent.green, accent.blue)
         Paint(Paint.ANTI_ALIAS_FLAG).apply { this.shader = shader }
     }.getOrNull()
 
-    fun artwork(bitmap: Bitmap, w: Float, h: Float): Paint? = runCatching {
+    fun artwork(bitmap: Bitmap, w: Float, h: Float, radius: Float): Paint? = runCatching {
         if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) return null
         val input = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
         val scale = maxOf(w / bitmap.width, h / bitmap.height)
@@ -90,6 +110,8 @@ private object OpticalShaders {
         val shader = RuntimeShader(ART_SHADER)
         shader.setInputShader("artwork", input)
         shader.setFloatUniform("bounds", w, h)
+        shader.setFloatUniform("radius", radius)
+        shader.setFloatUniform("bevel", glassBevel(w, h, radius))
         Paint(Paint.ANTI_ALIAS_FLAG).apply { this.shader = shader }
     }.getOrNull()
 }
@@ -111,11 +133,11 @@ internal fun Modifier.opticalGlass(
         val lens = if (optical && Build.VERSION.SDK_INT >= 33)
             OpticalShaders.lens(size.width, size.height, corner, accent) else null
         val art = if (optical && Build.VERSION.SDK_INT >= 33 && artwork != null)
-            OpticalShaders.artwork(artwork, size.width, size.height) else null
+            OpticalShaders.artwork(artwork, size.width, size.height, corner) else null
         val rim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.48f),
-            accent.copy(alpha = 0.12f), Color.White.copy(alpha = 0.22f)))
+            Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.18f)))
         val fill = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f),
-            accent.copy(alpha = 0.09f), Color.Transparent))
+            Color.White.copy(alpha = 0.035f), Color.Transparent))
         // A failed native draw is not retried on every animation frame. A new
         // cache (size, artwork or quality change) can attempt the shader again.
         var nativeDrawFailed = false
@@ -136,7 +158,7 @@ internal fun Modifier.opticalGlass(
             if (!rendered && quality != GlassQuality.FLAT) {
                 drawRoundRect(fill, cornerRadius = CornerRadius(corner))
             }
-            if (quality != GlassQuality.FLAT) {
+            if (!rendered && quality != GlassQuality.FLAT) {
                 drawRoundRect(rim, cornerRadius = CornerRadius(corner), style = Stroke(1.dp.toPx()))
             }
         }

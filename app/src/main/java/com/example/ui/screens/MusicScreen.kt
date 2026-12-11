@@ -56,6 +56,8 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import com.example.ui.components.GlassRangeSlider
+import com.example.ui.components.opticalGlass
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -215,16 +217,12 @@ private fun MusicProgress(
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (animatedWave) {
             WavyMusicProgressBar(state, duration, accent, onSeek)
-        } else Slider(
+        } else GlassRangeSlider(
             value = state.effectivePositionSec.toFloat().coerceIn(0f, duration.toFloat()),
             onValueChange = { onSeek(it.toInt()) },
             valueRange = 0f..duration.toFloat(),
-            colors = SliderDefaults.colors(
-                thumbColor = GlassWhite,
-                activeTrackColor = accent,
-                inactiveTrackColor = GlassWhite.copy(alpha = 0.18f)
-            ),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            accent = accent,
+            modifier = Modifier.fillMaxWidth()
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatDuration(state.effectivePositionSec), style = MaterialTheme.typography.labelSmall, color = TextMuted)
@@ -353,6 +351,9 @@ private fun MusicTransport(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Row(Modifier.clip(RoundedCornerShape(32.dp)).background(Color(0x99101519))
+            .opticalGlass(32.dp, GlassWhite).padding(horizontal = 2.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onPrevTrack, modifier = Modifier.size(56.dp)) {
             Icon(Icons.Rounded.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(large.let { if (it) 34.dp else 30.dp }))
         }
@@ -374,6 +375,7 @@ private fun MusicTransport(
         }
         IconButton(onClick = onNextTrack, modifier = Modifier.size(56.dp)) {
             Icon(Icons.Rounded.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(large.let { if (it) 34.dp else 30.dp }))
+        }
         }
     }
 }

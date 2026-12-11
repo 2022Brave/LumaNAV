@@ -1,0 +1,5 @@
+# Native liquid glass reference
+
+Design reference: [Liquid Glass UI](https://liquidglass.onemorethink.dev/docs), especially [layout](https://liquidglass.onemorethink.dev/docs/layout), [tabs](https://liquidglass.onemorethink.dev/docs/tabs), [card](https://liquidglass.onemorethink.dev/docs/card), [slider](https://liquidglass.onemorethink.dev/docs/slider), and [button group](https://liquidglass.onemorethink.dev/docs/button-group).
+
+The Android implementation is original Kotlin/Compose/AGSL inspired by the documented visual behavior, not a port of the project's source code or its React/WebGL renderer. It uses a bounded signed-distance edge, directional highlights, and inward sampling only of explicitly supplied artwork. No screenshot or live map capture is performed. Native accessibility and touch controls remain in place. Android 33+ hardware shader support is gated by the existing performance policy; older and restricted devices use layered or flat rendering. Verify shader compilation, legibility and frame pacing on real hardware before declaring visual parity. Never obscure route guidance for decorative glass.

@@ -730,6 +730,10 @@ fun GlassNavigationRail(
         Triple(AuvionyxModule.AOD, Icons.Outlined.Nightlight, "AOD"),
         Triple(AuvionyxModule.SETTINGS, Icons.Outlined.Settings, "Settings")
     )
+    val reduced = LocalAuvionyxMotion.current.reducedMotion
+    val selection = railItems.indexOfFirst { it.first == activeModule }.coerceAtLeast(0)
+    val lensIndex by animateFloatAsState(selection.toFloat(),
+        animationSpec = if (reduced) tween(0) else LumaMotion.LaminarSpring, label = "railGlassLens")
     LiquidGlassCockpitCard(
         modifier = modifier.fillMaxHeight().padding(vertical = 6.dp),
         cornerRadius = 26.dp,
@@ -737,8 +741,12 @@ fun GlassNavigationRail(
         translucentFloating = true,
         contentPadding = PaddingValues(vertical = 5.dp, horizontal = 4.dp)
     ) {
+        Box(Modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
+            Box(Modifier.offset(y = 50.dp * lensIndex.coerceIn(0f, 5f))
+                .fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp))
+                .background(GlassWhite.copy(alpha = 0.08f)).opticalGlass(16.dp, GlassWhite))
         Column(
-            modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(2.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -749,7 +757,8 @@ fun GlassNavigationRail(
                     onClick = { onSelectModule(module) },
                     cornerRadius = 16.dp,
                     modifier = Modifier.fillMaxWidth().height(48.dp),
-                    testTag = "rail_${module.route}"
+                    testTag = "rail_${module.route}",
+                    showSelectionSurface = false
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center) {
@@ -760,6 +769,7 @@ fun GlassNavigationRail(
                     }
                 }
             }
+        }
         }
     }
 }

@@ -37,6 +37,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import com.example.ui.components.GlassRangeSlider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.animation.AnimatedVisibility
@@ -348,11 +349,11 @@ fun HudScreen(
                     if (showDisplayControls) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("DISPLAY", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
-                            Slider(value = hudBrightness, onValueChange = { hudBrightness = it; toolbarInteraction += 1 }, valueRange = 0.05f..1f)
+                            GlassRangeSlider(value = hudBrightness, onValueChange = { hudBrightness = it; toolbarInteraction += 1 }, valueRange = 0.05f..1f, accent = hudAccent)
                         }
                         Column(Modifier.weight(1f)) {
                             Text("ACCENT GLOW", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
-                            Slider(value = glowIntensity, onValueChange = { glowIntensity = it; toolbarInteraction += 1 }, valueRange = 0.25f..1f)
+                            GlassRangeSlider(value = glowIntensity, onValueChange = { glowIntensity = it; toolbarInteraction += 1 }, valueRange = 0.25f..1f, accent = hudAccent)
                         }
                     }
                 }
@@ -828,7 +829,7 @@ private fun HudMinimalTurnCard(
                 verticalAlignment = Alignment.Bottom
             ) {
                 Text(
-                    text = speed.toString(),
+                    text = if (speed < 0) "—" else speed.toString(),
                     color = accent,
                     fontSize = 76.sp,
                     fontWeight = FontWeight.Bold,
