@@ -38,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import com.example.ui.components.GlassRangeSlider
+import com.example.ui.components.opticalGlass
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.animation.AnimatedVisibility
@@ -334,7 +335,7 @@ fun HudScreen(
                         Spacer(Modifier.weight(1f))
                         Surface(onClick = { showDisplayControls = !showDisplayControls; toolbarInteraction += 1 },
                             color = Color.Transparent, shape = RoundedCornerShape(50)) {
-                            Text(if (showDisplayControls) "−" else "+", color = GlassWhite,
+                            Text(if (showDisplayControls) "Hide" else "Adjust", color = GlassWhite,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
                         }
                         Surface(
@@ -346,7 +347,11 @@ fun HudScreen(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                         }
                     }
-                    if (showDisplayControls) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AnimatedVisibility(visible = showDisplayControls,
+                        enter = fadeIn(tween(if (reducedMotion) 0 else 150)),
+                        exit = fadeOut(tween(if (reducedMotion) 0 else 100))) {
+                    Row(Modifier.clip(RoundedCornerShape(16.dp)).opticalGlass(16.dp, GlassWhite)
+                        .padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("DISPLAY", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
                             GlassRangeSlider(value = hudBrightness, onValueChange = { hudBrightness = it; toolbarInteraction += 1 }, valueRange = 0.05f..1f, accent = hudAccent)
@@ -355,6 +360,7 @@ fun HudScreen(
                             Text("ACCENT GLOW", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
                             GlassRangeSlider(value = glowIntensity, onValueChange = { glowIntensity = it; toolbarInteraction += 1 }, valueRange = 0.25f..1f, accent = hudAccent)
                         }
+                    }
                     }
                 }
             }

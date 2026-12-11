@@ -33,7 +33,8 @@ internal fun GlassRangeSlider(
     onValueChange: (Float) -> Unit,
     valueRange: ClosedFloatingPointRange<Float>,
     accent: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    steps: Int = 0
 ) {
     val interaction = remember { MutableInteractionSource() }
     val dragging by interaction.collectIsDraggedAsState()
@@ -46,6 +47,7 @@ internal fun GlassRangeSlider(
         value = value.coerceIn(valueRange),
         onValueChange = onValueChange,
         valueRange = valueRange,
+        steps = steps,
         interactionSource = interaction,
         colors = SliderDefaults.colors(activeTrackColor = accent, inactiveTrackColor = GlassWhite.copy(alpha = 0.18f)),
         modifier = modifier.heightIn(min = 48.dp),

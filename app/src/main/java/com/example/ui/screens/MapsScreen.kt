@@ -96,6 +96,10 @@ import com.example.data.model.VehicleTelemetry
 import com.example.data.preferences.AuvionyxSettingsState
 import com.example.ui.components.DraggableLaminarSheet
 import com.example.ui.components.GlassCard
+import com.example.ui.components.GlassActionButton
+import com.example.ui.components.GlassChoicePopover
+import com.example.ui.components.opticalGlass
+import androidx.activity.compose.BackHandler
 import com.example.ui.components.NativeMapLibreView
 import com.example.ui.components.LivingFlow
 import com.example.ui.components.ServiceStateBadge
@@ -157,6 +161,11 @@ fun MapsScreen(
             focusManager.clearFocus()
         }
         imeWasVisible = visible
+    }
+    BackHandler(enabled = searchActive && !isLandscapeWide) {
+        searchActive = false
+        keyboardController?.hide()
+        focusManager.clearFocus()
     }
     LaunchedEffect(mapFullscreen) { onMapFullscreenChanged(mapFullscreen) }
     val mapStyles = listOf(
@@ -595,31 +604,13 @@ fun MapsScreen(
                 }
             }
 
-            Button(
+            GlassActionButton(
+                label = if (mapsPulse.isNavigating) "Pause Guidance" else "Start Navigation",
                 onClick = onToggleNavigation,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = accent,
-                    contentColor = ObsidianBlack
-                ),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .photonLuminousTouch(pressScale = 0.96f, glowColor = GlassWhite)
-                    .testTag("maps_nav_toggle")
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Navigation,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = if (mapsPulse.isNavigating) "Pause Guidance" else "Start Navigation",
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
+                icon = Icons.Outlined.Navigation,
+                accent = accent,
+                modifier = Modifier.fillMaxWidth().testTag("maps_nav_toggle")
+            )
         }
     }
 
@@ -703,12 +694,14 @@ fun MapsScreen(
                     show3DBuildings = activeMapStyle.first == "STREETS",
                 wireframeMode = activeMapStyle.first == "WIREFRAME"
             )
-            Surface(
-                onClick = { mapStyleIndex = (mapStyleIndex + 1) % mapStyles.size },
-                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(14.dp),
-                color = Color(0xE609111B), shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, accent.copy(alpha = 0.55f))
-            ) { Text("MAP · ${activeMapStyle.first}", color = accent, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.labelSmall) }
+            GlassChoicePopover(
+                title = "MAP",
+                labels = mapStyles.map { it.first },
+                selectedIndex = mapStyleIndex,
+                onSelect = { mapStyleIndex = it },
+                accent = accent,
+                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(14.dp)
+            )
             Surface(
                 onClick = { mapFullscreen = false },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(14.dp),
@@ -742,12 +735,14 @@ fun MapsScreen(
                     show3DBuildings = activeMapStyle.first == "STREETS",
                     wireframeMode = activeMapStyle.first == "WIREFRAME"
                 )
-                Surface(
-                    onClick = { mapStyleIndex = (mapStyleIndex + 1) % mapStyles.size },
-                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(14.dp),
-                    color = Color(0xE609111B), shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, accent.copy(alpha = 0.55f))
-                ) { Text("MAP · ${activeMapStyle.first}", color = accent, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.labelSmall) }
+                GlassChoicePopover(
+                title = "MAP",
+                labels = mapStyles.map { it.first },
+                selectedIndex = mapStyleIndex,
+                onSelect = { mapStyleIndex = it },
+                accent = accent,
+                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(14.dp)
+            )
                 Surface(
                     onClick = { mapFullscreen = true },
                     modifier = Modifier.align(Alignment.BottomEnd).padding(14.dp),
@@ -789,8 +784,7 @@ fun MapsScreen(
                 val searchBarY by animateDpAsState(
                     targetValue = when {
                         searchActive -> 0.dp
-                        mapsPulse.confirmedDestination != null -> 92.dp
-                        else -> (maxHeight - 152.dp).coerceAtLeast(0.dp)
+                        else -> 56.dp
                     },
                     animationSpec = tween(
                         durationMillis = if (reducedMotion) 0 else LivingFlow.StandardDurationMs,
@@ -813,13 +807,15 @@ fun MapsScreen(
                         .zIndex(8f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (mapsPulse.confirmedDestination != null && !searchActive) {
+                    if (!searchActive) {
                         Surface(
                             onClick = { searchActive = true },
-                            modifier = Modifier.align(Alignment.End),
-                            color = Color(0xF20A1019),
-                            shape = RoundedCornerShape(50),
-                            border = BorderStroke(1.dp, accent.copy(alpha = 0.48f))
+                            modifier = Modifier.align(Alignment.CenterHorizontally).fillMaxWidth().heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(26.dp)).opticalGlass(26.dp, GlassWhite)
+                                .testTag("maps_search_expand"),
+                            color = Color(0xDB101419),
+                            shape = RoundedCornerShape(26.dp),
+                            border = BorderStroke(0.8.dp, GlassWhite.copy(alpha = 0.20f))
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
@@ -827,12 +823,13 @@ fun MapsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(Icons.Outlined.Search, contentDescription = null, tint = accent, modifier = Modifier.size(17.dp))
-                                Text("SEARCH DESTINATION", color = GlassWhite, style = MaterialTheme.typography.labelSmall)
+                                Text("Search destination", color = GlassWhite, style = MaterialTheme.typography.bodyMedium)
                             }
                         }
                     } else {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                            .opticalGlass(24.dp, GlassWhite),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -880,11 +877,11 @@ fun MapsScreen(
                                 .fillMaxWidth()
                                 .heightIn(max = 340.dp)
                                 .zIndex(9f)
-                                .shadow(18.dp, RoundedCornerShape(18.dp)),
-                            color = Color(0xF20A1019),
-                            tonalElevation = 10.dp,
+                                .clip(RoundedCornerShape(18.dp)).opticalGlass(18.dp, GlassWhite),
+                            color = Color(0xF2101419),
+                            tonalElevation = 0.dp,
                             shape = RoundedCornerShape(18.dp),
-                            border = BorderStroke(1.dp, accent.copy(alpha = 0.42f))
+                            border = BorderStroke(0.8.dp, GlassWhite.copy(alpha = 0.18f))
                         ) {
                             LazyColumn(
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp).padding(8.dp),
@@ -892,7 +889,7 @@ fun MapsScreen(
                             ) {
                                 items(mapsPulse.destinationCandidates, key = { it.id }) { candidate ->
                                     Surface(
-                                        color = Color(0xFF111B28),
+                                        color = Color(0xFF15191D),
                                         shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                                             .photonLuminousTouch(pressScale = 0.97f, onClick = {
@@ -915,12 +912,14 @@ fun MapsScreen(
             }
             }
 
-            if (!searchActive) Surface(
-                onClick = { mapStyleIndex = (mapStyleIndex + 1) % mapStyles.size },
-                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(14.dp).zIndex(2f),
-                color = Color(0xE609111B), shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, accent.copy(alpha = 0.55f))
-            ) { Text("MAP · ${activeMapStyle.first}", color = accent, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.labelSmall) }
+            if (!searchActive) GlassChoicePopover(
+                title = "MAP",
+                labels = mapStyles.map { it.first },
+                selectedIndex = mapStyleIndex,
+                onSelect = { mapStyleIndex = it },
+                accent = accent,
+                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(14.dp).zIndex(2f)
+            )
             Surface(
                 onClick = { mapFullscreen = !mapFullscreen },
                 modifier = Modifier.align(Alignment.BottomEnd)

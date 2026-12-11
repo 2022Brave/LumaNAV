@@ -21,6 +21,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -306,47 +308,33 @@ fun LiquidGlassToggle(
     modifier: Modifier = Modifier,
     testTag: String? = null
 ) {
-    val palette = LocalAuvionyxPalette.current
-    val reducedMotion = LocalAuvionyxMotion.current.reducedMotion
-    val accent = palette.accentPrimary
-
-    val thumbOffset by animateFloatAsState(
-        targetValue = if (checked) 22f else 0f,
-        animationSpec = if (reducedMotion) tween(0) else spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "toggleThumb"
+    val reduced = LocalAuvionyxMotion.current.reducedMotion
+    val accent = LocalAuvionyxPalette.current.accentPrimary
+    val offset by animateFloatAsState(
+        targetValue = if (checked) 24f else 0f,
+        animationSpec = if (reduced) tween(0) else LumaMotion.LaminarSpring,
+        label = "glassSwitchPosition"
     )
-    val trackColor by animateColorAsState(
-        targetValue = if (checked) accent.copy(alpha = 0.85f) else GlassSurfaceMedium,
-        label = "toggleTrack"
+    val track by animateColorAsState(
+        targetValue = if (checked) accent.copy(alpha = 0.22f) else Color(0xFF20252A),
+        animationSpec = tween(if (reduced) 0 else 150),
+        label = "glassSwitchTrack"
     )
-
     Box(
         modifier = modifier
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-            .minimumInteractiveComponentSize()
-            .width(54.dp)
-            .height(30.dp)
-            .clip(CircleShape)
-            .background(trackColor)
-            .border(
-                1.dp,
-                if (checked) GlassWhite.copy(alpha = 0.55f) else GlassBorderSubtle,
-                CircleShape
-            )
-            .clickable { onCheckedChange(!checked) }
-            .padding(3.dp),
-        contentAlignment = Alignment.CenterStart
+            .size(width = 60.dp, height = 48.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .offset(x = thumbOffset.dp)
-                .size(24.dp)
-                .clip(CircleShape)
-                .background(GlassWhite)
-        )
+        Box(Modifier.size(56.dp, 30.dp).clip(CircleShape).background(track)
+            .border(0.8.dp, if (checked) accent.copy(alpha = 0.65f) else GlassWhite.copy(alpha = 0.22f), CircleShape)
+            .padding(3.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.offset(x = offset.coerceIn(0f, 24f).dp)
+                .size(24.dp).clip(CircleShape)
+                .background(if (checked) GlassWhite else Color(0xFFB9C3C8))
+                .opticalGlass(12.dp, GlassWhite))
+        }
     }
 }
 

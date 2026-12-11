@@ -71,6 +71,8 @@ import com.example.ui.components.ExpandableGlassPanel
 import com.example.ui.components.GlassCard
 import com.example.ui.components.LiquidGlassLens
 import com.example.ui.components.LiquidGlassToggle
+import com.example.ui.components.GlassSegmentedControl
+import com.example.ui.components.GlassRangeSlider
 import com.example.ui.theme.GlassWhite
 import com.example.ui.theme.IceBlue
 import com.example.ui.theme.LocalAuvionyxPalette
@@ -262,69 +264,36 @@ fun SettingsScreen(
                     color = TextSecondary
                 )
                 Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    DashboardSplitRatio.entries.forEach { ratio ->
-                        LiquidGlassLens(
-                            selected = settings.dashboardRatio == ratio,
-                            onClick = { onSetDashboardRatio(ratio) },
-                            cornerRadius = 12.dp,
-                            testTag = "designer_ratio_${ratio.name}",
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                        ) {
-                            Text(
-                                text = ratio.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (settings.dashboardRatio == ratio) GlassWhite else TextSecondary
-                            )
-                        }
-                    }
-                }
+                GlassSegmentedControl(
+                    labels = DashboardSplitRatio.entries.map { it.label },
+                    selectedIndex = DashboardSplitRatio.entries.indexOf(settings.dashboardRatio),
+                    onSelect = { onSetDashboardRatio(DashboardSplitRatio.entries[it]) },
+                    testTags = DashboardSplitRatio.entries.map { "designer_ratio_${it.name}" }
+                )
                 Spacer(Modifier.height(12.dp))
                 Text("Drive speedometer", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
                 Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(true to "Analog", false to "Digital").forEach { (analog, label) ->
-                        LiquidGlassLens(
-                            selected = settings.hudConfig.driveAnalogSpeedometer == analog,
-                            onClick = { onSetHudConfig(settings.hudConfig.copy(driveAnalogSpeedometer = analog)) },
-                            cornerRadius = 12.dp,
-                            testTag = "drive_speed_style_$label",
-                            modifier = Modifier.weight(1f).height(48.dp)
-                        ) {
-                            Text(label, color = GlassWhite, style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                }
+                GlassSegmentedControl(
+                    labels = listOf("Analog", "Digital"),
+                    selectedIndex = if (settings.hudConfig.driveAnalogSpeedometer) 0 else 1,
+                    onSelect = { onSetHudConfig(settings.hudConfig.copy(driveAnalogSpeedometer = it == 0)) },
+                    testTags = listOf("drive_speed_style_Analog", "drive_speed_style_Digital")
+                )
                 Spacer(Modifier.height(12.dp))
                 Text("HUD Style", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HudCockpitStyle.entries.forEach { style ->
-                        LiquidGlassLens(
-                            selected = settings.hudConfig.cockpitStyle == style,
-                            onClick = {
-                                val layout = when (style) {
-                                    HudCockpitStyle.ARC_GAUGE -> HudLayoutMode.ADVANCED
-                                    HudCockpitStyle.WIREFRAME_MAP -> HudLayoutMode.NAVIGATION
-                                }
-                                onSetHudConfig(settings.hudConfig.copy(cockpitStyle = style, layoutMode = layout))
-                            },
-                            cornerRadius = 12.dp,
-                            modifier = Modifier.weight(1f).height(48.dp)
-                        ) {
-                            Text(
-                                style.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (settings.hudConfig.cockpitStyle == style) GlassWhite else TextSecondary
-                            )
+                GlassSegmentedControl(
+                    labels = HudCockpitStyle.entries.map { it.label },
+                    selectedIndex = HudCockpitStyle.entries.indexOf(settings.hudConfig.cockpitStyle),
+                    onSelect = { index ->
+                        val style = HudCockpitStyle.entries[index]
+                        val layout = when (style) {
+                            HudCockpitStyle.ARC_GAUGE -> HudLayoutMode.ADVANCED
+                            HudCockpitStyle.WIREFRAME_MAP -> HudLayoutMode.NAVIGATION
                         }
+                        onSetHudConfig(settings.hudConfig.copy(cockpitStyle = style, layoutMode = layout))
                     }
-                }
+                )
                 Spacer(Modifier.height(14.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -345,7 +314,8 @@ fun SettingsScreen(
                         color = accent
                     )
                 }
-                Slider(
+                GlassRangeSlider(
+                    accent = accent,
                     value = settings.hudConfig.speedometerMatchPercent.coerceIn(0f, 10f),
                     onValueChange = { onSetHudConfig(settings.hudConfig.copy(speedometerMatchPercent = it)) },
                     valueRange = 0f..10f,
@@ -359,23 +329,12 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf(0, 80, 100, 120).forEach { threshold ->
-                        LiquidGlassLens(
-                            selected = settings.overspeedThresholdKmh == threshold,
-                            onClick = { onSetOverspeedThreshold(threshold) },
-                            cornerRadius = 12.dp,
-                            modifier = Modifier.weight(1f).height(42.dp)
-                        ) {
-                            Text(if (threshold == 0) "OFF" else "$threshold",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (settings.overspeedThresholdKmh == threshold) GlassWhite else TextSecondary)
-                        }
-                    }
-                }
+                val thresholds = listOf(0, 80, 100, 120)
+                GlassSegmentedControl(
+                    labels = thresholds.map { if (it == 0) "OFF" else "$it" },
+                    selectedIndex = thresholds.indexOf(settings.overspeedThresholdKmh),
+                    onSelect = { onSetOverspeedThreshold(thresholds[it]) }
+                )
                 Spacer(Modifier.height(10.dp))
                 SettingsToggleRow(
                     title = "Lay flat to start HUD",
