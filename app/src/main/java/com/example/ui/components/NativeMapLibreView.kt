@@ -35,6 +35,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.delay
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.example.data.maps.MapCacheConfiguration
+import com.example.data.maps.MapOfflineRecoveryPolicy
+import com.example.data.maps.ROUTE_ONLY_STYLE
+import com.example.data.maps.hasValidatedInternet
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -124,6 +130,18 @@ fun NativeMapLibreView(
     var retryToken by remember(mapView) { mutableStateOf(0) }
     var hasCenteredOnFix by remember(mapView) { mutableStateOf(false) }
     var resumeEpoch by remember(mapView) { mutableStateOf(0) }
+    var online by remember(mapView) { mutableStateOf(hasValidatedInternet(context)) }
+    var routeOnly by remember(mapView) { mutableStateOf(false) }
+    var routeOnlyReady by remember(mapView) { mutableStateOf(false) }
+    val offlineRecovery = remember(mapView) { MapOfflineRecoveryPolicy() }
+    LaunchedEffect(lifecycleOwner, mapView) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                online = hasValidatedInternet(context)
+                delay(2_000L)
+            }
+        }
+    }
     val cameraPolicy = remember(mapView) { MapCameraUpdatePolicy() }
     val recovery = remember(mapView, styleUri, wireframeMode, show3DBuildings) { MapRecoveryBudget() }
     val currentTiltEnabled by rememberUpdatedState(show3DBuildings)
@@ -164,7 +182,11 @@ fun NativeMapLibreView(
             override fun onStart(owner: LifecycleOwner) = mapLifecycle.start()
             override fun onResume(owner: LifecycleOwner) {
                 mapLifecycle.resume()
-                if (styleError != null) { currentRecovery.reset(); retryToken += 1 }
+                // Preserve a usable cached/route-only style across resume. Reconnect
+                // and explicit retry are the only recovery paths for loaded styles.
+                if (!styleLoaded && !routeOnly && styleError != null && hasValidatedInternet(context)) {
+                    currentRecovery.reset(); retryToken += 1
+                }
                 cameraPolicy.reset()
                 resumeEpoch++
             }
@@ -206,7 +228,7 @@ fun NativeMapLibreView(
     }
 
     // Exactly one style request path, including the initial load and retry.
-    LaunchedEffect(retryToken, mapLibreMap, styleUri, wireframeMode, show3DBuildings) {
+    LaunchedEffect(retryToken, mapLibreMap, styleUri, wireframeMode, show3DBuildings, routeOnly) {
         val map = mapLibreMap ?: return@LaunchedEffect
         if (!mapLifecycle.isDestroyed) {
             val request = styleRequests.begin()
@@ -215,9 +237,12 @@ fun NativeMapLibreView(
             styleLoaded = false
             styleError = null
             loadedStyle = null
-            map.setStyle(Style.Builder().fromUri(styleUri)) { style ->
+            routeOnlyReady = false
+            val loadingFallback = routeOnly
+            val builder = if (loadingFallback) Style.Builder().fromJson(ROUTE_ONLY_STYLE) else Style.Builder().fromUri(styleUri)
+            map.setStyle(builder) { style ->
                 if (mapLifecycle.isDestroyed || !styleRequests.isCurrent(request)) return@setStyle
-                if (show3DBuildings) addLumaNav3DBuildings(style)
+                if (!loadingFallback && show3DBuildings) addLumaNav3DBuildings(style)
                 if (style.getSource(ROUTE_SOURCE_ID) == null) {
                     style.addSource(GeoJsonSource(ROUTE_SOURCE_ID, emptyFeatureCollection()))
                     style.addLayer(
@@ -244,30 +269,51 @@ fun NativeMapLibreView(
                 styleError = null
                 loadedStyle = style
                 styleLoaded = true
-                MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.STYLE_READY)
+                routeOnlyReady = loadingFallback
+                MapRenderDiagnostics.record(diagnosticKind, if (loadingFallback) MapDiagnosticEvent.ROUTE_ONLY_READY else MapDiagnosticEvent.STYLE_READY)
             }
         }
     }
 
-    LaunchedEffect(styleLoaded, styleError, retryToken) {
-        if (!styleLoaded && styleError == null) {
-            delay(15_000L)
+    LaunchedEffect(styleLoaded, styleError, retryToken, routeOnly, mapLibreMap) {
+        if (mapLibreMap != null && !styleLoaded && styleError == null) {
+            delay(if (routeOnly) 8_000L else if (online) 15_000L else 5_000L)
             if (!styleLoaded && styleError == null) {
                 MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.TIMEOUT)
-                styleError = "Map is taking too long. Check your internet and retry."
+                styleError = if (routeOnly) "Route display unavailable" else "Map is taking too long."
             }
         }
     }
 
-    // Retry at most once per style selection, only while the map is resumed.
-    LaunchedEffect(styleError, retryToken, recovery, resumeEpoch, ambientMode) {
-        if (styleError != null && ambientMode) {
-            delay(5_000L)
-            if (mapLifecycle.isResumed && styleError != null && recovery.tryConsume()) {
-                MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.AUTO_RETRY)
+    // A cached or partially rendered map is preferable to destroying a working style.
+    // Only fall back when the remote style has not loaded at all. Never imply a
+    // route-only display contains roads. No network downloads are initiated here.
+    LaunchedEffect(styleLoaded, styleError, routeOnly, mapLibreMap) {
+        if (mapLibreMap != null && !mapLifecycle.isDestroyed &&
+            offlineRecovery.shouldUseFallback(styleLoaded, styleError != null, routeOnly)) {
+            styleRequests.invalidate()
+            routeOnly = true
+            MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.ROUTE_ONLY_REQUEST)
+        }
+    }
+    LaunchedEffect(online, resumeEpoch) {
+        if (offlineRecovery.onConnectivity(online) && !mapLifecycle.isDestroyed &&
+            (routeOnly || (!styleLoaded && styleError != null))) {
+            if (mapLifecycle.isResumed) {
+                MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.RECONNECT_RETRY)
+                recovery.reset()
+                routeOnly = false
                 retryToken += 1
             }
         }
+    }
+
+    fun retryRemoteStyle() {
+        if (mapLifecycle.isDestroyed || !hasValidatedInternet(context)) return
+        recovery.reset()
+        routeOnly = false
+        hasCenteredOnFix = false
+        retryToken += 1
     }
 
     // Only rebuild the full route geometry when the route or style actually changes.
@@ -393,13 +439,23 @@ fun NativeMapLibreView(
             }
         }
 
-        if (styleLoaded && styleError != null) {
+        if (styleLoaded && (routeOnlyReady || !online || styleError != null)) {
             Surface(
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = 68.dp, end = 12.dp)
-                    .clickable { recovery.reset(); retryToken += 1; hasCenteredOnFix = false },
-                color = Color(0xDD07111D), shape = CircleShape
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = (attributionBottomMarginDp + 26).dp)
+                    .clickable(enabled = online && (routeOnlyReady || styleError != null)) { retryRemoteStyle() },
+                color = Color(0xEE07111D), shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
             ) {
-                Text("Retry map tiles", color = Color.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+                Text(
+                    when {
+                        routeOnlyReady && online -> "Route only · no roads · tap to retry map"
+                        routeOnlyReady -> "Offline · route only · no roads"
+                        !online -> "Offline · cached map may be incomplete"
+                        else -> "Map resources incomplete · retry"
+                    },
+                    color = Color.White, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                    maxLines = 2
+                )
             }
         }
         if (!styleLoaded) {
@@ -419,9 +475,9 @@ fun NativeMapLibreView(
                     }
                 }
             }
-            if (styleError != null) {
+            if (styleError != null && online) {
                 Surface(
-                    modifier = Modifier.align(Alignment.Center).padding(top = 76.dp).clickable { recovery.reset(); retryToken += 1; hasCenteredOnFix = false },
+                    modifier = Modifier.align(Alignment.Center).padding(top = 76.dp).clickable { retryRemoteStyle() },
                     color = accent.copy(alpha = 0.18f),
                     shape = CircleShape,
                     contentColor = Color.White

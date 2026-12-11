@@ -1,7 +1,7 @@
 package com.example.ui.components
 
 internal enum class MapDiagnosticKind { NORMAL, AOD, PREVIEW }
-internal enum class MapDiagnosticEvent { CREATED, DISPOSED, STYLE_REQUEST, STYLE_READY, FAILURE, TIMEOUT, AUTO_RETRY }
+internal enum class MapDiagnosticEvent { CREATED, DISPOSED, STYLE_REQUEST, STYLE_READY, FAILURE, TIMEOUT, AUTO_RETRY, ROUTE_ONLY_REQUEST, ROUTE_ONLY_READY, RECONNECT_RETRY }
 
 /** Process-local aggregate counters. No map coordinates, routes, user data or network logging. */
 internal class MapDiagnosticCounters {
