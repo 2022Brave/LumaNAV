@@ -14,6 +14,7 @@ import com.example.data.ai.ParsedNaturalVoiceIntent
 import com.example.data.maps.DestinationSearchRepository
 import com.example.data.maps.OffRouteGuard
 import com.example.data.maps.RouteMatcher
+import com.example.data.maps.PreparedRoute
 import com.example.data.maps.NavigationProgressTracker
 import com.example.data.maps.isTrustedNavigationFix
 import android.os.SystemClock
@@ -230,6 +231,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     private val destinationSearchRepo = DestinationSearchRepository(application)
     private val offRouteGuard = OffRouteGuard()
     private var navigationProgress: NavigationProgressTracker? = null
+    private var preparedRoute: PreparedRoute? = null
+    private var lastTrustedFixElapsed: Long? = null
     private var lastRouteAttemptElapsed = -60_000L
     private var resumeAfterExternal = false
     private val mediaSessionBridge = MediaSessionBridge(application)
@@ -388,6 +391,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 routeJob?.cancel()
                 routeJob = null
                 navigationProgress = null
+                preparedRoute = null
                 offRouteGuard.reset()
             }
             _telemetry.update { current ->
@@ -571,6 +575,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         }
 
         gpsJob?.cancel()
+        lastTrustedFixElapsed = null
         if (locGranted) {
             gpsJob = viewModelScope.launch {
                 telemetryProvider.observeGpsLocation().collect { reading ->
@@ -618,6 +623,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             )
                         }
                         val trusted = isTrustedNavigationFix(isFreshLiveFix, reading.ageMillis, reading.accuracyMeters)
+                        if (trusted) lastTrustedFixElapsed = SystemClock.elapsedRealtime() - reading.ageMillis
                         _mapsPulse.update { state ->
                             state.copy(
                                 currentLatLon = if (trusted || state.currentLatLon == null) latLon else state.currentLatLon,
@@ -628,11 +634,11 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                         }
                         val routeState = _mapsPulse.value
                         val now = SystemClock.elapsedRealtime()
+                        val tracker = navigationProgress
                         val match = if (trusted && routeState.isNavigating && !routeState.isExternalGoogleMapsSyncActive)
-                            RouteMatcher.matchLocationToRoute(reading.latitude, reading.longitude, routeState.routePolylineGeo)
+                            preparedRoute?.match(reading.latitude, reading.longitude, tracker?.progressFraction, tracker?.matchWindow(now))
                         else null
                         if (match != null) {
-                            val tracker = navigationProgress
                             val endpoint = routeState.routePolylineGeo.lastOrNull()
                             val distanceToEnd = endpoint?.let {
                                 DestinationSearchRepository.haversineKm(reading.latitude, reading.longitude, it.first, it.second) * 1000.0
@@ -660,7 +666,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                 }
                             }
                             if (_mapsPulse.value.isNavigating && routeJob?.isActive != true &&
-                                offRouteGuard.shouldReroute(match.distanceToRouteMeters, reading.accuracyMeters, now)) {
+                                offRouteGuard.shouldReroute(match.distanceToRouteMeters, reading.accuracyMeters, now,
+                                    progressMismatch = tracker != null && guidance == null && match.distanceToRouteMeters <= 25.0)) {
                                 routeState.confirmedDestination?.let { computeOsrmRouteToDestination(it) }
                             }
                         } else {
@@ -675,6 +682,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             maybeReverseGeocodeAndWeather(reading.latitude, reading.longitude)
                         }
                     } else {
+                        lastTrustedFixElapsed = null
                         offRouteGuard.reset()
                         navigationProgress?.invalidateFix()
                         _telemetry.update {
@@ -693,6 +701,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             _telemetry.update {
                 it.copy(
                     isLiveGpsActive = false,
+                    isLocationFallback = true,
                     speedKmh = 0,
                     gpsAccuracyMeters = null,
                     currentLocationLabel = "Location Permission Required"
@@ -920,22 +929,11 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun selectRoute(routeId: String) {
-        _mapsPulse.update { state ->
-            if (state.isExternalGoogleMapsSyncActive) return@update state
-            val updated = state.routes.map { it.copy(isSelected = it.id == routeId) }
-            val chosen = updated.firstOrNull { it.isSelected }
-            if (chosen != null) {
-                _telemetry.update {
-                    it.copy(
-                        remainingMinutes = chosen.durationMin,
-                        remainingDistanceKm = chosen.distanceKm,
-                        etaTimeLabel = chosen.etaLabel,
-                        nextTurnRoad = chosen.viaRoad.substringBefore("->").trim()
-                    )
-                }
-            }
-            if (chosen != null && state.routePolylineGeo.size >= 2 && !state.hasArrived && !state.isExternalGoogleMapsSyncActive) state.copy(routes = updated, isNavigating = true) else state
-        }
+        // A route card is not a new route request. Do not rewind live telemetry.
+        val state = _mapsPulse.value
+        if (state.isExternalGoogleMapsSyncActive || state.hasArrived || state.routePolylineGeo.size < 2) return
+        if (state.routes.none { it.id == routeId && it.isSelected }) return
+        if (!state.isNavigating) toggleNavigation()
     }
 
     fun toggleNavigation() {
@@ -985,7 +983,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         val resumeDestination = if (previous.isPitStopSearch && previous.isNavigating && !previous.isExternalGoogleMapsSyncActive)
             previous.resumeDestination ?: previous.confirmedDestination else null
         navigationProgress = null
-        offRouteGuard.reset()
+        preparedRoute = null
+        offRouteGuard.resetForNewJourney()
         lastRouteAttemptElapsed = -60_000L
         // Cancel an in-flight route for the previous destination.
         routeJob?.cancel()
@@ -1061,7 +1060,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         if (_mapsPulse.value.isExternalGoogleMapsSyncActive || _mapsPulse.value.hasArrived) return
         val currentGeo = _mapsPulse.value.currentLatLon
         if (currentGeo == null || !_telemetry.value.isLiveGpsActive || _telemetry.value.isLocationFallback ||
-            !isTrustedNavigationFix(true, 0L, _telemetry.value.gpsAccuracyMeters)) {
+            !isTrustedNavigationFix(true, lastTrustedFixElapsed?.let { SystemClock.elapsedRealtime() - it } ?: Long.MAX_VALUE, _telemetry.value.gpsAccuracyMeters)) {
             _mapsPulse.update { it.copy(isNavigating = false, navigationSourceLabel = "Waiting for GPS fix", destinationSearchMessage = "Destination selected. Waiting for a fresh GPS fix before calculating your route.") }
             return
         }
@@ -1078,7 +1077,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                     endLat = endLat, endLon = endLon, destinationFallbackName = candidate.name
                 )
                 if (!isActive || _mapsPulse.value.confirmedDestination != candidate || _mapsPulse.value.isExternalGoogleMapsSyncActive) return@launch
-                if (liveRoute == null || liveRoute.polylinePoints.size < 2) {
+                val geometry = liveRoute?.let { RouteMatcher.prepare(it.polylinePoints) }
+                if (liveRoute == null || geometry == null) {
                     _mapsPulse.update { it.copy(isNavigating = retainingRoute, navigationSourceLabel = if (retainingRoute) "Reroute unavailable · previous route" else "Route unavailable", mapsServiceState = ServiceAvailabilityState.API_UNAVAILABLE, destinationSearchMessage = "The routing service did not return a drivable route. Check your internet connection and try again.") }
                     return@launch
                 }
@@ -1089,7 +1089,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                     durationMin = liveRoute.durationMinutes, distanceKm = routeDistanceKm,
                     etaLabel = liveRoute.etaTimeLabel, trafficState = TrafficSeverity.CLEAR, isSelected = true
                 )
-                navigationProgress = NavigationProgressTracker(liveRoute.distanceKm * 1000.0, liveRoute.durationMinutes, liveRoute.maneuvers)
+                preparedRoute = geometry
+                navigationProgress = NavigationProgressTracker(liveRoute.distanceKm * 1000.0, liveRoute.durationMinutes, liveRoute.maneuvers, now)
                 offRouteGuard.reset()
                 _mapsPulse.update { it.copy(routePolylineGeo = liveRoute.polylinePoints, routes = listOf(routeItem), isNavigating = true, mapsServiceState = ServiceAvailabilityState.LIVE, navigationSourceLabel = "LumaNAV · ${liveRoute.routingProvider}", destinationSearchMessage = "Route ready · " + routeDistanceKm + " km · " + liveRoute.durationMinutes + " min") }
                 _telemetry.update { it.copy(nextTurnDistanceLabel = liveRoute.nextTurnDistanceLabel, nextTurnRoad = liveRoute.nextTurnRoad, nextTurnInstruction = liveRoute.nextTurnInstruction, remainingDistanceKm = routeDistanceKm, remainingMinutes = liveRoute.durationMinutes, etaTimeLabel = liveRoute.etaTimeLabel, journeyProgress = 0f) }
@@ -1112,8 +1113,10 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     fun clearDestinationSearch() {
         routeJob?.cancel()
         routeJob = null
+        voiceJob?.cancel()
         navigationProgress = null
-        offRouteGuard.reset()
+        preparedRoute = null
+        offRouteGuard.resetForNewJourney()
         resumeAfterExternal = false
         _mapsPulse.update {
             it.copy(
@@ -1138,6 +1141,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 nextTurnDistanceLabel = "--",
                 nextTurnRoad = "No Active Route",
                 nextTurnInstruction = "Set a destination in Maps or external navigation",
+                destinationLabel = "",
                 etaTimeLabel = "--:--",
                 remainingMinutes = 0,
                 remainingDistanceKm = 0f,

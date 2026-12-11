@@ -372,7 +372,7 @@ class DestinationSearchRepository(private val context: Context) {
         val leg = legs.optJSONObject(0) ?: return null
         val shape = leg.optString("shape").takeIf { it.isNotBlank() } ?: return null
         val points = decodePolyline6(shape)
-        if (points.size < 2) return null
+        if (RouteMatcher.prepare(points) == null) return null
 
         val distanceKm = summary.optDouble("length", 0.0).toFloat()
         val seconds = summary.optDouble("time", Double.NaN)
@@ -395,8 +395,8 @@ class DestinationSearchRepository(private val context: Context) {
             for (i in 0 until (maneuvers?.length() ?: 0)) {
                 val item = maneuvers?.optJSONObject(i) ?: continue
                 if (i > 0) {
-                    val text = item.optString("instruction").takeIf { it.isNotBlank() } ?: continue
-                    add(RouteManeuver(along, item.optJSONArray("street_names")?.optString(0)
+                    val text = item.optString("instruction").takeIf { it.isNotBlank() }
+                    if (text != null) add(RouteManeuver(along, item.optJSONArray("street_names")?.optString(0)
                         ?.takeIf { it.isNotBlank() } ?: destinationFallbackName, text))
                 }
                 along += item.optDouble("length", 0.0).takeIf { it.isFinite() && it >= 0.0 }?.times(1000.0) ?: 0.0
@@ -433,7 +433,7 @@ class DestinationSearchRepository(private val context: Context) {
                 points.add(pair.optDouble(1) to pair.optDouble(0))
             }
         }
-        if (points.size < 2) return null
+        if (RouteMatcher.prepare(points) == null) return null
         val steps = route.optJSONArray("legs")?.optJSONObject(0)?.optJSONArray("steps")
         val next = when {
             steps != null && steps.length() > 1 -> steps.optJSONObject(1)
