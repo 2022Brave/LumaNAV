@@ -690,9 +690,9 @@ private fun SmartphoneBottomNavBar(
             .opticalGlass(28.dp, GlassWhite).padding(horizontal = 4.dp, vertical = 3.dp)) {
             val gap = 3.dp
             val cell = ((maxWidth - gap * 5) / 6).coerceAtLeast(0.dp)
-            Box(Modifier.offset(x = (cell + gap) * lensIndex)
+            Box(Modifier.offset(x = (cell + gap) * lensIndex.coerceIn(0f, 5f))
                 .width(cell).height(48.dp).clip(RoundedCornerShape(18.dp))
-                .background(GlassWhite.copy(alpha = 0.10f)))
+                .background(GlassWhite.copy(alpha = 0.08f)).opticalGlass(18.dp, GlassWhite))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(gap),
