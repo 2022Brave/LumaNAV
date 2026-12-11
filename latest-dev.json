@@ -1,9 +1,9 @@
 {
-  "versionCode": 179696027,
-  "versionName": "1.0.179696027",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-48707172066/LumaNAV-dev-1.0.179696027.apk",
-  "notes": "# What's New in This Update\n\n- Fix recorded cockpit layout, HUD controls, external guidance and wireframe readability\n\n- Add full route maneuver progression, trusted GPS, arrival and pit-stop resumption\n\n- Extend native glass switches, segmented settings, search and map popovers\n\n- Implement native curved-rim glass optics, moving lenses and morphing controls\n\n- Refine floating glass navigation, HUD, balanced music and quiet settings\n\n- Improve native map compositing, synced guidance and transparent selectable Drive instruments\n\n- Simplify HUD and AOD presets with legacy preference fallback\n\n- Group portrait cockpit, contrast, compact media and motion efficiency upgrades\n\n- Follow active music app and add notification and verified media-key transport\n\n- Keep HUD map full size and separate guidance from speed and controls",
-  "commit": "700e04780cf7d354f92250f888d9fc813c4de8f5",
+  "versionCode": 179696806,
+  "versionName": "1.0.179696806",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-48723279009/LumaNAV-dev-1.0.179696806.apk",
+  "notes": "# What's New in This Update\n\n- Restore ambient recenter and preserve thermal protection across mode changes\n\n- Keep optical glass eligible with independent adaptive map FPS budget\n\n- Optimize adaptive map rendering, thermal recovery, AOD lifecycle and optical shaders\n\n- Fix recorded cockpit layout, HUD controls, external guidance and wireframe readability\n\n- Add full route maneuver progression, trusted GPS, arrival and pit-stop resumption\n\n- Extend native glass switches, segmented settings, search and map popovers\n\n- Implement native curved-rim glass optics, moving lenses and morphing controls\n\n- Refine floating glass navigation, HUD, balanced music and quiet settings\n\n- Improve native map compositing, synced guidance and transparent selectable Drive instruments\n\n- Simplify HUD and AOD presets with legacy preference fallback",
+  "commit": "35f2c9c40da22733f170fa95f1f9b80afa51e66d",
   "channel": "development",
-  "buildNumber": "572"
+  "buildNumber": "576"
 }
