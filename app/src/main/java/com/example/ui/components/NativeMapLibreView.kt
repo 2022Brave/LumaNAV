@@ -123,6 +123,7 @@ fun NativeMapLibreView(
     val cameraPolicy = remember(mapView) { MapCameraUpdatePolicy() }
     val recovery = remember(mapView, styleUri, wireframeMode, show3DBuildings) { MapRecoveryBudget() }
     val currentTiltEnabled by rememberUpdatedState(show3DBuildings)
+    val currentRecovery by rememberUpdatedState(recovery)
 
     val cameraGestureListener = remember(mapView) {
         MapLibreMap.OnCameraMoveStartedListener { reason ->
@@ -147,7 +148,7 @@ fun NativeMapLibreView(
             override fun onStart(owner: LifecycleOwner) = mapLifecycle.start()
             override fun onResume(owner: LifecycleOwner) {
                 mapLifecycle.resume()
-                if (styleError != null) { recovery.reset(); retryToken += 1 }
+                if (styleError != null) { currentRecovery.reset(); retryToken += 1 }
                 cameraPolicy.reset()
             }
             override fun onPause(owner: LifecycleOwner) = mapLifecycle.pause()
@@ -320,7 +321,7 @@ fun NativeMapLibreView(
             update = { /* Native map view is retained. */ }
         )
         }
-        if (!ambientMode) Surface(
+        if (!ambientMode || !cameraFollowEnabled) Surface(
             modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
             shape = CircleShape,
             color = Color(0xCC07111D),
@@ -332,7 +333,11 @@ fun NativeMapLibreView(
                     cameraPolicy.reset()
                     currentLocation?.let { (lat, lon) ->
                         hasCenteredOnFix = true
-                        mapLibreMap?.animateCamera(
+                        if (ambientMode || reducedMotion) {
+                            mapLibreMap?.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder()
+                                .target(LatLng(lat, lon)).zoom(16.2).bearing(headingDegrees.toDouble())
+                                .tilt(if (show3DBuildings) 40.0 else 0.0).build()))
+                        } else mapLibreMap?.animateCamera(
                             CameraUpdateFactory.newCameraPosition(
                                 CameraPosition.Builder()
                                     .target(LatLng(lat, lon))

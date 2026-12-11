@@ -12,6 +12,16 @@ class ThermalRecoveryGuardTest {
         assertEquals(3, guard.update(0, 31_999))
         assertEquals(0, guard.update(0, 32_000))
     }
+    @Test fun unknownSampleInterruptsCoolingWindow() {
+        val guard = ThermalRecoveryGuard()
+        assertEquals(3, guard.update(3, 0))
+        assertEquals(3, guard.update(0, 1000))
+        assertEquals(3, guard.update(-1, 20_000))
+        assertEquals(3, guard.update(0, 32_000))
+        assertEquals(3, guard.update(0, 61_999))
+        assertEquals(0, guard.update(0, 62_000))
+    }
+
     @Test fun fluctuationAndUnknownDoNotReleaseProtection() {
         val guard = ThermalRecoveryGuard()
         assertEquals(3, guard.update(3, 0))

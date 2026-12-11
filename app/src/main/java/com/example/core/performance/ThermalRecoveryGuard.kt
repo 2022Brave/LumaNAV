@@ -6,7 +6,10 @@ internal class ThermalRecoveryGuard(private val recoveryMillis: Long = 30_000L) 
     private var candidate = -1
     private var candidateSince = 0L
     fun update(status: Int, now: Long): Int {
-        if (status < 0) return effective
+        if (status < 0) {
+            candidate = -1
+            return effective
+        }
         if (status >= effective) {
             effective = status
             candidate = -1

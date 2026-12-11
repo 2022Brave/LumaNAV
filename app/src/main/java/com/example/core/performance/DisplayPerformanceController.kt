@@ -52,6 +52,7 @@ fun rememberDisplayPerformance(
     aod: Boolean
 ): DisplayPerformanceState {
     var state by remember { mutableStateOf(DisplayPerformanceState()) }
+    val thermalGuard = remember(activity) { ThermalRecoveryGuard() }
     LaunchedEffect(activity, profile, aod) {
         val owner = activity ?: return@LaunchedEffect
         val power = owner.getSystemService(PowerManager::class.java)
@@ -59,7 +60,6 @@ fun rememberDisplayPerformance(
             try {
                 // Cheap foreground-only sampling handles display switches, OEM
                 // refresh restrictions, system power saving and thermal changes.
-                val thermalGuard = ThermalRecoveryGuard()
                 while (true) {
                     val display = owner.window.decorView.display ?: owner.windowManager.defaultDisplay
                     val current = display.mode.toSpec()
