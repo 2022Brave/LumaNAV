@@ -103,13 +103,13 @@ fun SettingsScreen(
     val context = LocalContext.current
     val accent = LocalAuvionyxPalette.current.accentPrimary
 
-    var performanceExpanded by remember { mutableStateOf(true) }
+    var performanceExpanded by remember { mutableStateOf(false) }
     val performance = LocalDisplayPerformance.current
     var appearanceExpanded by remember { mutableStateOf(true) }
-    var dashboardExpanded by remember { mutableStateOf(true) }
+    var dashboardExpanded by remember { mutableStateOf(false) }
     var mapsMediaExpanded by remember { mutableStateOf(false) }
     var launcherSyncExpanded by remember { mutableStateOf(false) }
-    var permissionsExpanded by remember { mutableStateOf(true) }
+    var permissionsExpanded by remember { mutableStateOf(false) }
 
     val locLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -117,7 +117,7 @@ fun SettingsScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize().statusBarsPadding(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         contentPadding = PaddingValues(bottom = 16.dp)
     ) {
         item {
@@ -127,9 +127,9 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("LumaNAV Settings", style = MaterialTheme.typography.headlineMedium, color = GlassWhite)
+                    Text("Settings", style = MaterialTheme.typography.headlineMedium, color = GlassWhite)
                     Text(
-                        "Personalisation, Dashboard Designer & Native Capability Status",
+                        "Appearance, driving, permissions and updates",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
@@ -250,7 +250,7 @@ fun SettingsScreen(
         // 2. Dashboard Designer & HUD Customisation
         item {
             ExpandableGlassPanel(
-                title = "Dashboard Designer & HUD",
+                title = "Drive & HUD",
                 subtitle = "Adaptive screen layout · ${settings.dashboardRatio.label} landscape layout · ${settings.hudConfig.cockpitStyle.label} HUD",
                 expanded = dashboardExpanded,
                 onToggle = { dashboardExpanded = !dashboardExpanded }
@@ -593,7 +593,7 @@ private fun PermissionRow(
         }
         if (!granted) {
             Surface(
-                color = accent.copy(alpha = 0.18f),
+                color = GlassWhite.copy(alpha = 0.07f),
                 shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, accent),
                 modifier = Modifier

@@ -27,6 +27,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -134,9 +135,9 @@ fun MusicScreen(
             }
         }
     }
-    val panelTop by animateColorAsState(paletteColors.dominant, tween(if (reducedMotion) 0 else 450), label = "obsidianPanelTop")
-    val panelBottom by animateColorAsState(paletteColors.secondary, tween(if (reducedMotion) 0 else 450), label = "obsidianPanelBottom")
-    val mediaAccent by animateColorAsState(readableCockpitAccent(paletteColors.accent, settings.daylightHighContrast), tween(if (reducedMotion) 0 else 450), label = "obsidianMediaAccent")
+    val panelTop by animateColorAsState(if (settings.useAdaptiveAlbumColors) paletteColors.dominant.copy(alpha = 0.22f) else Color.Black, tween(if (reducedMotion) 0 else 450), label = "obsidianPanelTop")
+    val panelBottom by animateColorAsState(if (settings.useAdaptiveAlbumColors) paletteColors.secondary.copy(alpha = 0.12f) else Color.Black, tween(if (reducedMotion) 0 else 450), label = "obsidianPanelBottom")
+    val mediaAccent by animateColorAsState(readableCockpitAccent(if (settings.useAdaptiveAlbumColors) paletteColors.accent else LocalAuvionyxPalette.current.accentPrimary, settings.daylightHighContrast), tween(if (reducedMotion) 0 else 450), label = "obsidianMediaAccent")
 
     Box(
         modifier = modifier.fillMaxSize()
@@ -150,90 +151,52 @@ fun MusicScreen(
                 }
             }
     ) {
-        // Artwork intentionally extends underneath the controls: no split-panel seam.
-        if (isLandscapeWide) {
-            Box(
-                Modifier.fillMaxHeight().fillMaxWidth(0.69f).align(Alignment.CenterStart)
-            ) {
-                Crossfade(targetState = artwork, animationSpec = tween(if (reducedMotion) 0 else 350), label = "musicFullBleedArt") { image ->
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val compact = maxHeight < 360.dp
+            val artSize = if (isLandscapeWide) minOf(maxWidth * 0.36f, maxHeight - 20.dp, 300.dp)
+                else minOf(maxWidth * 0.72f, maxHeight * 0.40f, 300.dp)
+            val art: @Composable () -> Unit = {
+                Crossfade(targetState = artwork, animationSpec = tween(if (reducedMotion) 0 else 250), label = "musicBalancedArtwork") { image ->
                     if (image != null) {
                         Image(image.asImageBitmap(), "Album artwork", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     } else {
-                        AlbumArtworkArt(track.artVariant, mediaAccent, 0.dp, Modifier.fillMaxSize())
+                        AlbumArtworkArt(track.artVariant, mediaAccent, 16.dp, Modifier.fillMaxSize())
                     }
                 }
             }
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.horizontalGradient(
-                        0f to Color.Transparent,
-                        0.25f to Color.Transparent,
-                        0.50f to panelTop.copy(alpha = 0.72f),
-                        0.68f to panelTop,
-                        1f to panelTop
-                    )
-                )
-            )
-            Column(
-                Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.56f)
-                    .background(Brush.verticalGradient(listOf(panelTop.copy(alpha = 0.20f), panelBottom.copy(alpha = 0.28f), Color.Black.copy(alpha = 0.10f))))
-                    .padding(start = 12.dp, end = 30.dp, top = 22.dp, bottom = 20.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            val details: @Composable () -> Unit = {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     MediaSourcePill(mediaState, if (mediaState.userStartedLocalPlayback) "LumaNAV player" else "No active player", mediaAccent)
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(track.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
-                        Text(track.artist, color = Color.White.copy(alpha = 0.80f), style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (track.album.isNotBlank()) Text(track.album, color = Color.White.copy(alpha = 0.58f),
-                            style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                MusicProgress(mediaState, duration, mediaAccent, onSeek, animatedWave = true)
-                MusicTransport(mediaState, mediaAccent, onToggleShuffle, onPrevTrack, onPlayPause, onNextTrack, onToggleRepeat, large = true)
-            }
-        } else {
-            Box(Modifier.fillMaxWidth().fillMaxHeight(0.65f).align(Alignment.TopCenter)) {
-                Crossfade(targetState = artwork, animationSpec = tween(if (reducedMotion) 0 else 350), label = "musicPortraitFullBleedArt") { image ->
-                    if (image != null) {
-                        Image(image.asImageBitmap(), "Album artwork", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    } else {
-                        AlbumArtworkArt(track.artVariant, mediaAccent, 0.dp, Modifier.fillMaxSize())
-                    }
-                }
-            }
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.25f to Color.Transparent,
-                        0.50f to panelTop.copy(alpha = 0.72f),
-                        0.68f to panelTop,
-                        1f to panelTop
-                    )
-                )
-            )
-            MediaSourcePill(
-                mediaState,
-                if (mediaState.userStartedLocalPlayback) "LumaNAV player" else "No active player",
-                Color.White,
-                portrait = true
-            )
-            Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.57f)
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(track.title, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
-                    Text(track.artist, color = Color.White.copy(alpha = 0.80f), style = MaterialTheme.typography.titleMedium,
+                    Text(track.title, color = GlassWhite, fontSize = if (compact) 22.sp else 28.sp,
+                        fontWeight = FontWeight.SemiBold, maxLines = if (compact) 1 else 2,
+                        overflow = TextOverflow.Ellipsis)
+                    Text(track.artist, color = Color.White.copy(alpha = 0.76f),
+                        style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!compact && track.album.isNotBlank()) Text(track.album,
+                        color = Color.White.copy(alpha = 0.58f), style = MaterialTheme.typography.bodySmall,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                MusicProgress(mediaState, duration, mediaAccent, onSeek, animatedWave = true)
-                MusicTransport(mediaState, mediaAccent, onToggleShuffle, onPrevTrack, onPlayPause, onNextTrack, onToggleRepeat, large = false)
+            }
+            val controls: @Composable () -> Unit = {
+                MusicProgress(mediaState, duration, mediaAccent, onSeek, animatedWave = false)
+                MusicTransport(mediaState, mediaAccent, onToggleShuffle, onPrevTrack, onPlayPause, onNextTrack, onToggleRepeat, large = isLandscapeWide && !compact)
+            }
+            if (isLandscapeWide) {
+                Row(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(artSize.coerceAtLeast(1.dp)).clip(RoundedCornerShape(18.dp))) { art() }
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly) {
+                        details()
+                        controls()
+                    }
+                }
+            } else {
+                Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+                    Box(Modifier.size(artSize.coerceAtLeast(1.dp)).clip(RoundedCornerShape(20.dp))) { art() }
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) { details() }
+                    Column(Modifier.fillMaxWidth()) { controls() }
+                }
             }
         }
 
@@ -395,11 +358,11 @@ private fun MusicTransport(
         }
         Surface(
             onClick = onPlayPause,
-            modifier = Modifier.padding(horizontal = 22.dp).size(if (large) 64.dp else 60.dp),
+            modifier = Modifier.padding(horizontal = 8.dp).size(if (large) 64.dp else 56.dp),
             shape = CircleShape,
             color = Color.White,
             contentColor = Color(0xFF071016),
-            shadowElevation = 12.dp
+            shadowElevation = 0.dp
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
@@ -431,16 +394,16 @@ private fun MediaSourcePill(
 ) {
     Surface(
         modifier = if (portrait) Modifier.statusBarsPadding().padding(start = 20.dp, top = 8.dp)
-            else Modifier.padding(start = 20.dp, top = 18.dp),
+            else Modifier.padding(bottom = 3.dp),
         color = Color.Black.copy(alpha = 0.34f),
         shape = RoundedCornerShape(50),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.24f))
+        border = BorderStroke(0.7.dp, GlassWhite.copy(alpha = 0.12f))
     ) {
         Text(
             text = if (state.isExternalSessionActive) state.externalAppLabel ?: fallback else fallback,
             color = Color.White.copy(alpha = 0.92f),
             style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
     }
 }
