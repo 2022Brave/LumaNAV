@@ -1,9 +1,9 @@
 {
-  "versionCode": 179695317,
-  "versionName": "1.0.179695317",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-48691871920/LumaNAV-dev-1.0.179695317.apk",
-  "notes": "# What's New in This Update\n\n- Implement native curved-rim glass optics, moving lenses and morphing controls\n\n- Refine floating glass navigation, HUD, balanced music and quiet settings\n\n- Improve native map compositing, synced guidance and transparent selectable Drive instruments\n\n- Simplify HUD and AOD presets with legacy preference fallback\n\n- Group portrait cockpit, contrast, compact media and motion efficiency upgrades\n\n- Follow active music app and add notification and verified media-key transport\n\n- Keep HUD map full size and separate guidance from speed and controls\n\n- Balance native map lifecycle and serialize style loads\n\n- Improve media playback command compatibility\n* Improve session-specific media transport compatibility\n\n* Preserve media-key routing for unadvertised transport actions\n- Match navigation arrows to actual turn instructions",
-  "commit": "78e4eec717af8e1b96e8d7144276d33c7623e027",
+  "versionCode": 179695552,
+  "versionName": "1.0.179695552",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-48697039831/LumaNAV-dev-1.0.179695552.apk",
+  "notes": "# What's New in This Update\n\n- Extend native glass switches, segmented settings, search and map popovers\n\n- Implement native curved-rim glass optics, moving lenses and morphing controls\n\n- Refine floating glass navigation, HUD, balanced music and quiet settings\n\n- Improve native map compositing, synced guidance and transparent selectable Drive instruments\n\n- Simplify HUD and AOD presets with legacy preference fallback\n\n- Group portrait cockpit, contrast, compact media and motion efficiency upgrades\n\n- Follow active music app and add notification and verified media-key transport\n\n- Keep HUD map full size and separate guidance from speed and controls\n\n- Balance native map lifecycle and serialize style loads\n\n- Improve media playback command compatibility\n* Improve session-specific media transport compatibility\n\n* Preserve media-key routing for unadvertised transport actions",
+  "commit": "a1851279a951d6def5218f6cc428995493ea59e5",
   "channel": "development",
-  "buildNumber": "566"
+  "buildNumber": "568"
 }
