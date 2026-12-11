@@ -97,11 +97,14 @@ fun NativeMapLibreView(
     styleUri: String = AUVIONYX_DARK_STYLE,
     attributionBottomMarginDp: Int = 0,
     wireframeMode: Boolean = false,
-    ambientMode: Boolean = false
+    ambientMode: Boolean = false,
+    experimentalPreview: Boolean = false,
+    experimentalRefraction: Boolean = false,
+    onPreviewStatus: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val performance = LocalDisplayPerformance.current.decision
-    val mapFps = if (ambientMode) minOf(30, performance.mapFps) else performance.mapFps
+    val mapFps = if (ambientMode || experimentalPreview) minOf(30, performance.mapFps) else performance.mapFps
     val reducedMotion = performance.reduceMotion || com.example.ui.theme.LocalAuvionyxMotion.current.reducedMotion
     val lifecycleOwner = LocalLifecycleOwner.current
     val mapView = remember(context, lifecycleOwner) {
@@ -125,6 +128,17 @@ fun NativeMapLibreView(
     val recovery = remember(mapView, styleUri, wireframeMode, show3DBuildings) { MapRecoveryBudget() }
     val currentTiltEnabled by rememberUpdatedState(show3DBuildings)
     val currentRecovery by rememberUpdatedState(recovery)
+    val previewStatus by rememberUpdatedState(onPreviewStatus)
+    val diagnosticKind = if (experimentalPreview) MapDiagnosticKind.PREVIEW else if (ambientMode) MapDiagnosticKind.AOD else MapDiagnosticKind.NORMAL
+    DisposableEffect(mapView, experimentalPreview, experimentalRefraction) {
+        val cleanup = if (experimentalPreview && experimentalRefraction && android.os.Build.VERSION.SDK_INT >= 33) {
+            ExperimentalMapRefraction.attach(mapView) { previewStatus(it) }
+        } else {
+            if (experimentalPreview) previewStatus("Effect off · original map")
+            null
+        }
+        onDispose { cleanup?.invoke() }
+    }
 
     val cameraGestureListener = remember(mapView) {
         MapLibreMap.OnCameraMoveStartedListener { reason ->
@@ -139,6 +153,7 @@ fun NativeMapLibreView(
             // Tile failures can happen after the base style is already visible. Do not
             // replace a working/partially rendered map with the full-screen error state.
             if (!mapLifecycle.isDestroyed) {
+                MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.FAILURE)
                 styleError = message.take(180).ifBlank { "Some map resources could not be loaded." }
             }
         }
@@ -164,6 +179,7 @@ fun NativeMapLibreView(
                 }
             }
         }
+        MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.CREATED)
         lifecycleOwner.lifecycle.addObserver(observer)
         mapView.addOnDidFailLoadingMapListener(mapFailureListener)
         onDispose {
@@ -174,6 +190,7 @@ fun NativeMapLibreView(
                 styleRequests.invalidate()
                 mapLifecycle.destroy()
             }
+            MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.DISPOSED)
             mapLibreMap = null
             loadedStyle = null
         }
@@ -193,6 +210,7 @@ fun NativeMapLibreView(
         val map = mapLibreMap ?: return@LaunchedEffect
         if (!mapLifecycle.isDestroyed) {
             val request = styleRequests.begin()
+            MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.STYLE_REQUEST)
             cameraPolicy.reset()
             styleLoaded = false
             styleError = null
@@ -226,6 +244,7 @@ fun NativeMapLibreView(
                 styleError = null
                 loadedStyle = style
                 styleLoaded = true
+                MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.STYLE_READY)
             }
         }
     }
@@ -234,6 +253,7 @@ fun NativeMapLibreView(
         if (!styleLoaded && styleError == null) {
             delay(15_000L)
             if (!styleLoaded && styleError == null) {
+                MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.TIMEOUT)
                 styleError = "Map is taking too long. Check your internet and retry."
             }
         }
@@ -244,6 +264,7 @@ fun NativeMapLibreView(
         if (styleError != null && ambientMode) {
             delay(5_000L)
             if (mapLifecycle.isResumed && styleError != null && recovery.tryConsume()) {
+                MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.AUTO_RETRY)
                 retryToken += 1
             }
         }
@@ -333,7 +354,7 @@ fun NativeMapLibreView(
             update = { /* Native map view is retained. */ }
         )
         }
-        if (!ambientMode || !cameraFollowEnabled) Surface(
+        if (!experimentalPreview && (!ambientMode || !cameraFollowEnabled)) Surface(
             modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
             shape = CircleShape,
             color = Color(0xCC07111D),
