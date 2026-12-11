@@ -116,6 +116,7 @@ private fun CockpitNativeMapPanel(
     headingDegrees: Int,
     accent: Color,
     isNavigating: Boolean,
+    liveGps: Boolean,
     nextTurnDistance: String,
     nextTurnRoad: String,
     modifier: Modifier = Modifier
@@ -136,14 +137,16 @@ private fun CockpitNativeMapPanel(
             Text(
                 text = if (isNavigating) {
                     "$nextTurnDistance · $nextTurnRoad" + if (routePoints.size < 2) " · SYNC" else ""
-                } else if (currentLocation != null) {
-                    "GPS FIXED · NO ACTIVE ROUTE"
+                } else if (liveGps) {
+                    "GPS LIVE · NO ACTIVE ROUTE"
                 } else {
                     "WAITING FOR GPS"
                 },
                 color = GlassWhite,
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
             )
         }
     }
@@ -337,10 +340,10 @@ private fun LandscapeCockpitSurface(
     ) {
         val cockpitWidth = maxWidth
         val short = maxHeight < 310.dp
-        val instrumentWeight = if (cockpitWidth < 540.dp) 0.36f else 0.31f
+        val instrumentWeight = if (cockpitWidth < 540.dp) 0.38f else 0.34f
         val expanded = mediaExpanded && !short
         val mediaHeight by animateDpAsState(
-            targetValue = if (expanded) 90.dp else 64.dp,
+            targetValue = if (expanded) 78.dp else 60.dp,
             animationSpec = tween(if (reducedMotion) 0 else LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing),
             label = "precisionMediaHeight"
         )
@@ -365,8 +368,9 @@ private fun LandscapeCockpitSurface(
                         headingDegrees = telemetry.headingDegrees,
                         accent = accent,
                         isNavigating = mapsPulse.isNavigating,
+                        liveGps = telemetry.isLiveGpsActive,
                         nextTurnDistance = resolved.nextTurnDistance,
-                        nextTurnRoad = resolved.nextTurnRoad,
+                        nextTurnRoad = telemetry.nextTurnInstruction.ifBlank { resolved.nextTurnRoad },
                         modifier = Modifier.fillMaxWidth().weight(1f)
                     )
                     if (mapsPulse.isNavigating && !short && cockpitWidth >= 540.dp) {
@@ -491,8 +495,8 @@ private fun SmartphonePortraitDriveDashboard(
         val expanded = mapFraction <= 0.45f
         val sheetHeight = when {
             collapsed -> 88.dp
-            expanded -> (maxHeight * 0.66f).coerceAtMost(430.dp)
-            else -> (maxHeight * 0.39f).coerceIn(190.dp, 270.dp)
+            expanded -> (maxHeight * 0.42f).coerceAtMost(300.dp)
+            else -> (maxHeight * 0.29f).coerceIn(150.dp, 220.dp)
         }
         val animatedSheetHeight by animateDpAsState(
             targetValue = sheetHeight,
@@ -524,7 +528,7 @@ private fun SmartphonePortraitDriveDashboard(
                     telemetry.speedKmh > settings.overspeedThresholdKmh) Color(0xFFFF2A4B) else accent,
                 onOpenHud = { onSelectModule(AuvionyxModule.HUD) },
                 analog = settings.hudConfig.driveAnalogSpeedometer,
-                modifier = Modifier.size(132.dp).testTag("portrait_precision_speed")
+                modifier = Modifier.size(144.dp).testTag("portrait_precision_speed")
             )
             Surface(onClick = { onSelectModule(AuvionyxModule.MAPS) },
                 modifier = Modifier.weight(1f), color = Color(0xE611161B), shape = RoundedCornerShape(18.dp)) {
@@ -536,7 +540,7 @@ private fun SmartphonePortraitDriveDashboard(
                         color = GlassWhite, style = MaterialTheme.typography.titleLarge, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
                     Text(if (mapsPulse.isNavigating) telemetry.nextTurnInstruction.ifBlank { resolved.nextTurnRoad } else "Tap to open Maps",
-                        color = GlassWhite, style = MaterialTheme.typography.bodySmall, maxLines = 2,
+                        color = GlassWhite, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
                         overflow = TextOverflow.Ellipsis)
                 }
             }

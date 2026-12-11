@@ -172,8 +172,8 @@ fun MusicScreen(
                     Text(track.title, color = GlassWhite, fontSize = if (compact) 22.sp else 28.sp,
                         fontWeight = FontWeight.SemiBold, maxLines = if (compact) 1 else 2,
                         overflow = TextOverflow.Ellipsis)
-                    Text(track.artist, color = Color.White.copy(alpha = 0.76f),
-                        style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.artist, color = Color.White.copy(alpha = 0.90f),
+                        style = MaterialTheme.typography.titleMedium, fontSize = if (compact) 16.sp else 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (!compact && track.album.isNotBlank()) Text(track.album,
                         color = Color.White.copy(alpha = 0.58f), style = MaterialTheme.typography.bodySmall,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -404,7 +404,8 @@ private fun MediaSourcePill(
         Text(
             text = if (state.isExternalSessionActive) state.externalAppLabel ?: fallback else fallback,
             color = Color.White.copy(alpha = 0.92f),
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
     }

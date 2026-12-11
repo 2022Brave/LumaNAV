@@ -15,9 +15,16 @@ class ManeuverDirectionPolicyTest {
 
     @Test fun doesNotInferFromRoadNamesOrLaterInstructions() {
         assertEquals(ManeuverDirection.UNKNOWN, ManeuverDirectionPolicy.resolve("Continue to Left Bank Road"))
-        assertEquals(ManeuverDirection.UNKNOWN, ManeuverDirectionPolicy.resolve("Head north, then turn right"))
+        assertEquals(ManeuverDirection.NORTH, ManeuverDirectionPolicy.resolve("Head north, then turn right"))
         assertEquals(ManeuverDirection.LEFT, ManeuverDirectionPolicy.resolve("Turn left, then turn right"))
         assertEquals(ManeuverDirection.UNKNOWN, ManeuverDirectionPolicy.resolve("Turn onto Right Lane"))
+    }
+
+    @Test fun explicitCardinalHeadingsDoNotBecomeTurns() {
+        assertEquals(ManeuverDirection.WEST, ManeuverDirectionPolicy.resolve("Head west"))
+        assertEquals(ManeuverDirection.NORTH_EAST, ManeuverDirectionPolicy.resolve("Head northeast onto Main Road"))
+        assertEquals(ManeuverDirection.SOUTH_WEST, ManeuverDirectionPolicy.resolve("In 30 m, head southwest"))
+        assertEquals(ManeuverDirection.UNKNOWN, ManeuverDirectionPolicy.resolve("Head west or east"))
     }
 
     @Test fun unsupportedOrAmbiguousManeuversStayNeutral() {

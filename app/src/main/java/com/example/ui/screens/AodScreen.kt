@@ -171,7 +171,7 @@ fun AodScreen(
             when (aodStyle) {
                 AodStyle.MAP -> {
                     Text(
-                        text = if (isNavigating) "TO · " + telemetry.destinationLabel.ifBlank { "ACTIVE NAVIGATION" } else "NO ACTIVE ROUTE",
+                        text = if (isNavigating) telemetry.destinationLabel.takeIf { it.isNotBlank() }?.let { "TO · $it" } ?: "ACTIVE NAVIGATION" else "NO ACTIVE ROUTE",
                         style = MaterialTheme.typography.titleLarge,
                         color = GlassWhite,
                         modifier = Modifier.padding(top = 56.dp)
@@ -193,7 +193,7 @@ fun AodScreen(
                                 modifier = Modifier.size(28.dp)
                             )
                             Text(
-                                text = if (isNavigating) "${telemetry.nextTurnDistanceLabel} · ${telemetry.nextTurnInstruction}" else "No active route",
+                                text = if (isNavigating) listOfNotNull(telemetry.nextTurnDistanceLabel.takeIf { it.isNotBlank() && it != "--" }, telemetry.nextTurnInstruction).joinToString(" · ") else "No active route",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = GlassWhite.copy(alpha = 0.92f),
                                 maxLines = 2

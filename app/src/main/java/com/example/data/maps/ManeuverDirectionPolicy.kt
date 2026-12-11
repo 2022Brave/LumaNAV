@@ -5,7 +5,7 @@ package com.example.data.maps
  * Never infer a turn from a street name, destination, or later instruction.
  */
 internal enum class ManeuverDirection {
-    LEFT, RIGHT, SLIGHT_LEFT, SLIGHT_RIGHT, SHARP_LEFT, SHARP_RIGHT, STRAIGHT, UNKNOWN
+    LEFT, RIGHT, SLIGHT_LEFT, SLIGHT_RIGHT, SHARP_LEFT, SHARP_RIGHT, STRAIGHT, NORTH, NORTH_EAST, EAST, SOUTH_EAST, SOUTH, SOUTH_WEST, WEST, NORTH_WEST, UNKNOWN
 }
 
 internal object ManeuverDirectionPolicy {
@@ -21,6 +21,7 @@ internal object ManeuverDirectionPolicy {
         """^(?:continue|go|head)\s+straight\b""",
         RegexOption.IGNORE_CASE
     )
+    private val cardinal = Regex("""^(?:head|go|proceed)\s+(north(?:east|west)?|south(?:east|west)?|east|west)\b""", RegexOption.IGNORE_CASE)
     private val ambiguousTail = Regex(
         """^\s+(?:or|u[\s-]?turn)\b""",
         RegexOption.IGNORE_CASE
@@ -42,6 +43,20 @@ internal object ManeuverDirectionPolicy {
             }
         }
         if (straight.containsMatchIn(text)) return ManeuverDirection.STRAIGHT
+        val direction = cardinal.find(text)
+        if (direction != null && !ambiguousTail.containsMatchIn(text.substring(direction.range.last + 1))) {
+            return when (direction.groupValues[1].lowercase()) {
+                "north" -> ManeuverDirection.NORTH
+                "northeast" -> ManeuverDirection.NORTH_EAST
+                "east" -> ManeuverDirection.EAST
+                "southeast" -> ManeuverDirection.SOUTH_EAST
+                "south" -> ManeuverDirection.SOUTH
+                "southwest" -> ManeuverDirection.SOUTH_WEST
+                "west" -> ManeuverDirection.WEST
+                "northwest" -> ManeuverDirection.NORTH_WEST
+                else -> ManeuverDirection.UNKNOWN
+            }
+        }
         return ManeuverDirection.UNKNOWN
     }
 }
