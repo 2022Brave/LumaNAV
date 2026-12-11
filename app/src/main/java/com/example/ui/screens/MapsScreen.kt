@@ -194,7 +194,9 @@ fun MapsScreen(
             GlassActionButton(
                 label = when {
                     mapsPulse.hasArrived && mapsPulse.resumeDestination != null -> "Resume journey"
+                    mapsPulse.awaitingJourneyResume -> "Resume saved journey"
                     mapsPulse.isNavigating -> "Pause Guidance"
+                    mapsPulse.routeRequested -> "Pause route request"
                     else -> "Start Navigation"
                 },
                 onClick = onToggleNavigation,
@@ -202,6 +204,10 @@ fun MapsScreen(
                 accent = accent,
                 modifier = Modifier.fillMaxWidth().testTag("maps_nav_toggle")
             )
+            }
+            if (mapsPulse.awaitingJourneyResume || mapsPulse.routeOffline) {
+                Text(mapsPulse.destinationSearchMessage.orEmpty(), color = TextSecondary,
+                    style = MaterialTheme.typography.bodySmall, maxLines = 3)
             }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {

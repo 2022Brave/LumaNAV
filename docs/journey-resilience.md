@@ -1,0 +1,5 @@
+# Journey resilience
+
+One private local checkpoint holds selected destination, optional original destination during a pit stop, phase and save time. No GPS trail, old route geometry or ETA is stored. Records expire after seven days; malformed or future-dated records are rejected. Completed normal journeys and explicitly cleared destinations delete the checkpoint. Restoring after process death requires a Resume saved journey action and a fresh trusted fix. Existing in-memory routes can continue to provide local maneuver progression without connectivity, but new routing requires validated internet. Failed requests back off to a maximum interval of two minutes and retry on trusted GPS observations. User pause cancels pending work; reverse geocoding cannot start a route. External navigation remains authoritative while active.
+
+This is not offline map download or offline route calculation. Map tiles depend on the existing SDK cache and provider terms. Verify process death, reboot, pause, pit stop and network transitions on physical devices. Small synchronous checkpoint writes occur on journey transitions only; benchmark disk latency if needed.
