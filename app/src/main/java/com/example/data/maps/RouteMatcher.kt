@@ -1,7 +1,7 @@
 package com.example.data.maps
 
+import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.max
 import kotlin.math.sqrt
 
 data class RouteMatch(
@@ -11,78 +11,73 @@ data class RouteMatch(
     val segmentIndex: Int
 )
 
-/**
- * Lightweight route projection for navigation progress. It uses a local equirectangular
- * projection for segment snapping and haversine distances for route length.
+private fun validCoordinate(lat: Double, lon: Double) =
+    lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0
+
+private fun longitudeDelta(delta: Double) = ((delta + 540.0) % 360.0) - 180.0
+
+/** Precompute geodesic lengths once per route. Prefer a plausible nearby segment at
+ * crossings rather than jumping to a distant part of the journey. Still return
+ * the global match if the local corridor is not close to the GPS observation.
  */
+class PreparedRoute internal constructor(private val route: List<Pair<Double, Double>>) {
+    private val cumulative = DoubleArray(route.size)
+    init {
+        for (i in 1 until route.size) {
+            val a = route[i - 1]
+            val b = route[i]
+            val dLat = Math.toRadians(b.first - a.first)
+            val dLon = Math.toRadians(longitudeDelta(b.second - a.second))
+            val h = (kotlin.math.sin(dLat / 2).let { it * it } +
+                cos(Math.toRadians(a.first)) * cos(Math.toRadians(b.first)) *
+                kotlin.math.sin(dLon / 2).let { it * it }).coerceIn(0.0, 1.0)
+            cumulative[i] = cumulative[i - 1] + 2.0 * 6_371_000.0 * kotlin.math.asin(sqrt(h))
+        }
+    }
+    val lengthMeters: Double get() = cumulative.last()
+
+    fun match(latitude: Double, longitude: Double, preferredFraction: Double? = null,
+        allowedFraction: ClosedFloatingPointRange<Double>? = null): RouteMatch? {
+        if (!validCoordinate(latitude, longitude) || lengthMeters <= 0.0) return null
+        val cosLat = cos(Math.toRadians(latitude)).coerceAtLeast(0.000001)
+        val preferred = preferredFraction?.takeIf { it.isFinite() }?.coerceIn(0.0, 1.0)
+        var best: RouteMatch? = null
+        var local: RouteMatch? = null
+        fun better(candidate: RouteMatch, old: RouteMatch?): Boolean {
+            if (old == null) return true
+            if (candidate.distanceToRouteMeters < old.distanceToRouteMeters - 0.01) return true
+            return preferred != null && abs(candidate.distanceToRouteMeters - old.distanceToRouteMeters) <= 0.01 &&
+                abs(candidate.progressFraction - preferred) < abs(old.progressFraction - preferred)
+        }
+        for (i in 0 until route.lastIndex) {
+            val a = route[i]
+            val b = route[i + 1]
+            val ax = Math.toRadians(longitudeDelta(a.second - longitude)) * cosLat
+            val ay = Math.toRadians(a.first - latitude)
+            val dx = Math.toRadians(longitudeDelta(b.second - a.second)) * cosLat
+            val dy = Math.toRadians(b.first - a.first)
+            val squared = dx * dx + dy * dy
+            if (squared <= 1e-18) continue
+            val t = (-(ax * dx + ay * dy) / squared).coerceIn(0.0, 1.0)
+            val x = ax + t * dx
+            val y = ay + t * dy
+            val along = cumulative[i] + (cumulative[i + 1] - cumulative[i]) * t
+            val candidate = RouteMatch(sqrt(x*x + y*y) * 6_371_000.0,
+                (lengthMeters - along).coerceAtLeast(0.0), (along / lengthMeters).coerceIn(0.0, 1.0), i)
+            if (better(candidate, best)) best = candidate
+            if (allowedFraction != null && candidate.progressFraction in allowedFraction && better(candidate, local)) local = candidate
+        }
+        val global = best ?: return null
+        return local?.takeIf { it.distanceToRouteMeters <= 25.0 &&
+            it.distanceToRouteMeters <= global.distanceToRouteMeters + 8.0 } ?: global
+    }
+}
+
 object RouteMatcher {
+    fun prepare(route: List<Pair<Double, Double>>): PreparedRoute? =
+        if (route.size < 2 || route.any { !validCoordinate(it.first, it.second) }) null
+        else PreparedRoute(route.toList()).takeIf { it.lengthMeters > 0.0 }
 
-    fun matchLocationToRoute(
-        latitude: Double,
-        longitude: Double,
-        route: List<Pair<Double, Double>>
-    ): RouteMatch? {
-        if (!latitude.isFinite() || latitude !in -90.0..90.0) return null
-        if (!longitude.isFinite() || longitude !in -180.0..180.0) return null
-        if (route.size < 2 || route.any { (lat, lon) ->
-                !lat.isFinite() || lat !in -90.0..90.0 ||
-                    !lon.isFinite() || lon !in -180.0..180.0
-            }
-        ) return null
-
-        val cosLatitude = cos(Math.toRadians(latitude)).coerceAtLeast(0.000001)
-        fun xy(point: Pair<Double, Double>): Pair<Double, Double> =
-            (Math.toRadians(point.second - longitude) * cosLatitude) to
-                Math.toRadians(point.first - latitude)
-
-        var cumulativeMeters = 0.0
-        val segmentLengths = DoubleArray(route.size - 1) { index ->
-            haversineMeters(route[index], route[index + 1])
-        }
-        val totalMeters = segmentLengths.sum()
-
-        var bestDistance = Double.POSITIVE_INFINITY
-        var bestAlong = 0.0
-        var bestSegment = 0
-
-        for (index in 0 until route.lastIndex) {
-            val a = xy(route[index])
-            val b = xy(route[index + 1])
-            val dx = b.first - a.first
-            val dy = b.second - a.second
-            val lengthSquared = dx * dx + dy * dy
-            val t = if (lengthSquared <= 1e-18) {
-                0.0
-            } else {
-                ((-(a.first * dx + a.second * dy) / lengthSquared)).coerceIn(0.0, 1.0)
-            }
-            val projected = (a.first + t * dx) to (a.second + t * dy)
-            val distanceMeters = sqrt(projected.first * projected.first + projected.second * projected.second) * 6_371_000.0
-            if (distanceMeters < bestDistance) {
-                bestDistance = distanceMeters
-                bestAlong = cumulativeMeters + segmentLengths[index] * t
-                bestSegment = index
-            }
-            cumulativeMeters += segmentLengths[index]
-        }
-
-        val remaining = max(totalMeters - bestAlong, 0.0)
-        return RouteMatch(
-            distanceToRouteMeters = bestDistance,
-            remainingDistanceMeters = remaining,
-            progressFraction = if (totalMeters > 0.0) (bestAlong / totalMeters).coerceIn(0.0, 1.0) else 0.0,
-            segmentIndex = bestSegment
-        )
-    }
-
-    private fun haversineMeters(a: Pair<Double, Double>, b: Pair<Double, Double>): Double {
-        val lat1 = Math.toRadians(a.first)
-        val lat2 = Math.toRadians(b.first)
-        val dLat = lat2 - lat1
-        val dLon = Math.toRadians(b.second - a.second)
-        val h = kotlin.math.sin(dLat / 2) * kotlin.math.sin(dLat / 2) +
-            cos(lat1) * cos(lat2) *
-            kotlin.math.sin(dLon / 2) * kotlin.math.sin(dLon / 2)
-        return 2.0 * 6_371_000.0 * kotlin.math.atan2(sqrt(h), sqrt(max(1.0 - h, 0.0)))
-    }
+    fun matchLocationToRoute(latitude: Double, longitude: Double, route: List<Pair<Double, Double>>): RouteMatch? =
+        prepare(route)?.match(latitude, longitude)
 }

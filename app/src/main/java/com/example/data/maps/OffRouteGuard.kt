@@ -13,11 +13,13 @@ class OffRouteGuard(
 ) {
     private var strikes = 0
     private var lastRerouteAtMillis = Long.MIN_VALUE
+    private var lastObservationAt: Long? = null
 
     fun shouldReroute(
         distanceToRouteMeters: Double,
         accuracyMeters: Float?,
-        nowMillis: Long
+        nowMillis: Long,
+        progressMismatch: Boolean = false
     ): Boolean {
         if (!distanceToRouteMeters.isFinite() ||
             accuracyMeters == null ||
@@ -25,17 +27,21 @@ class OffRouteGuard(
             accuracyMeters < 0f ||
             accuracyMeters > maxTrustedAccuracyMeters
         ) {
-            strikes = 0
+            reset()
             return false
         }
+        val previous = lastObservationAt
+        if (previous != null && nowMillis <= previous) return false
+        if (previous != null && nowMillis - previous > 10_000L) strikes = 0
+        lastObservationAt = nowMillis
 
         val threshold = maxOf(minimumOffRouteMeters, accuracyMeters * accuracyMultiplier)
-        if (distanceToRouteMeters <= threshold) {
+        if (distanceToRouteMeters <= threshold && !progressMismatch) {
             strikes = 0
             return false
         }
 
-        strikes += 1
+        strikes = (strikes + 1).coerceAtMost(requiredStrikes)
         if (strikes < requiredStrikes) return false
         if (lastRerouteAtMillis != Long.MIN_VALUE &&
             nowMillis - lastRerouteAtMillis < rerouteCooldownMillis
@@ -48,5 +54,11 @@ class OffRouteGuard(
 
     fun reset() {
         strikes = 0
+        lastObservationAt = null
+    }
+
+    fun resetForNewJourney() {
+        reset()
+        lastRerouteAtMillis = Long.MIN_VALUE
     }
 }

@@ -604,7 +604,7 @@ fun MapsScreen(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
-                                        TrafficPulseBadge(severity = route.trafficState)
+                                        // These keyless routing providers do not supply live traffic.
                                     }
                                     Spacer(Modifier.height(4.dp))
                                     Text(
@@ -833,7 +833,7 @@ fun MapsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(Icons.Outlined.Search, contentDescription = null, tint = accent, modifier = Modifier.size(17.dp))
-                                Text("Search destination", color = GlassWhite, style = MaterialTheme.typography.bodyMedium)
+                                Text("Search destination", color = GlassWhite, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     } else {
@@ -933,24 +933,12 @@ fun MapsScreen(
             Surface(
                 onClick = { mapFullscreen = !mapFullscreen },
                 modifier = Modifier.align(Alignment.BottomEnd)
-                    .padding(end = 14.dp, bottom = if (mapsPulse.confirmedDestination != null && !mapFullscreen) 220.dp else 14.dp)
+                    .padding(end = 14.dp, bottom = if (!mapFullscreen) 190.dp else 14.dp)
                     .zIndex(3f),
                 color = Color(0xE609111B), shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, accent.copy(alpha = 0.55f))
             ) { Text(if (mapFullscreen) "EXIT FULLSCREEN" else "FULLSCREEN", color = accent, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.labelSmall) }
-            if (mapsPulse.confirmedDestination != null && !searchActive) {
-                Surface(
-                    modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(14.dp).zIndex(0.5f),
-                    color = Color(0xE609111B),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, accent.copy(alpha = 0.48f))
-                ) {
-                    Column(Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) {
-                        Text("NAVIGATING TO", style = MaterialTheme.typography.labelSmall, color = accent)
-                        Text(mapsPulse.confirmedDestination.name, style = MaterialTheme.typography.titleSmall, color = GlassWhite, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
+
 
             AnimatedVisibility(
                 visible = !mapFullscreen && !searchActive,

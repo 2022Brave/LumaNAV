@@ -24,6 +24,18 @@ class OffRouteGuardTest {
         assertTrue(guard.shouldReroute(500.0, 20f, 5_000L))
     }
 
+    @Test fun progressMismatchRequiresDistinctObservationsAndNewJourneyResetsCooldown() {
+        val guard = OffRouteGuard()
+        assertFalse(guard.shouldReroute(2.0, 10f, 1000L, true))
+        assertFalse(guard.shouldReroute(2.0, 10f, 1000L, true))
+        assertFalse(guard.shouldReroute(2.0, 10f, 2000L, true))
+        assertTrue(guard.shouldReroute(2.0, 10f, 3000L, true))
+        guard.resetForNewJourney()
+        assertFalse(guard.shouldReroute(200.0, 10f, 4000L))
+        assertFalse(guard.shouldReroute(200.0, 10f, 5000L))
+        assertTrue(guard.shouldReroute(200.0, 10f, 6000L))
+    }
+
     @Test
     fun enforcesCooldownAndResetsWhenBackOnRoute() {
         val guard = OffRouteGuard()
@@ -35,6 +47,8 @@ class OffRouteGuardTest {
         assertFalse(guard.shouldReroute(200.0, 15f, 6_000L))
         assertFalse(guard.shouldReroute(200.0, 15f, 7_000L))
         assertFalse(guard.shouldReroute(200.0, 15f, 8_000L))
-        assertTrue(guard.shouldReroute(200.0, 15f, 50_000L))
+        assertFalse(guard.shouldReroute(200.0, 15f, 50_000L))
+        assertFalse(guard.shouldReroute(200.0, 15f, 51_000L))
+        assertTrue(guard.shouldReroute(200.0, 15f, 52_000L))
     }
 }

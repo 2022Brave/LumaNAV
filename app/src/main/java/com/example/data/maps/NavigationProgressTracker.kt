@@ -19,7 +19,8 @@ fun isTrustedNavigationFix(fresh: Boolean, ageMillis: Long, accuracyMeters: Floa
 class NavigationProgressTracker(
     private val routeMeters: Double,
     private val initialMinutes: Int,
-    maneuvers: List<RouteManeuver>
+    maneuvers: List<RouteManeuver>,
+    private val routeRequestedAt: Long? = null
 ) {
     private val steps = maneuvers.filter { it.distanceFromStartMeters.isFinite() &&
         it.distanceFromStartMeters in 0.0..(routeMeters + 100.0) }.sortedBy { it.distanceFromStartMeters }
@@ -28,6 +29,17 @@ class NavigationProgressTracker(
     private var nearEndSince: Long? = null
     private var arrivalFixes = 0
     private var stepIndex = 0
+    val progressFraction: Double get() = if (routeMeters > 0.0) along / routeMeters else 0.0
+
+    private fun allowedAdvance(now: Long): Double {
+        val previous = lastAcceptedAt ?: routeRequestedAt
+        return if (previous == null) 200.0 else 200.0 + ((now - previous) / 1000.0).coerceIn(0.0, 120.0) * 55.0
+    }
+
+    fun matchWindow(now: Long): ClosedFloatingPointRange<Double> {
+        if (!routeMeters.isFinite() || routeMeters <= 0.0) return 0.0..1.0
+        return ((along - 80.0) / routeMeters).coerceIn(0.0, 1.0)..((along + allowedAdvance(now)) / routeMeters).coerceIn(0.0, 1.0)
+    }
 
     fun invalidateFix() {
         nearEndSince = null
@@ -44,16 +56,17 @@ class NavigationProgressTracker(
         val projected = match.progressFraction.coerceIn(0.0, 1.0) * routeMeters
         val previous = lastAcceptedAt
         if (previous != null && now <= previous) return null
-        val allowed = if (previous == null) 200.0 else 60.0 + ((now - previous) / 1000.0).coerceIn(0.0, 120.0) * 55.0
+        val allowed = allowedAdvance(now)
         if (projected > along + allowed || projected < along - 80.0) {
             invalidateFix()
             return null
         }
+        if (previous != null && now - previous > 10_000L) invalidateFix()
         lastAcceptedAt = now
         along = maxOf(along, projected)
-        while (stepIndex < steps.lastIndex && along > steps[stepIndex].distanceFromStartMeters + 15.0) stepIndex++
+        while (stepIndex < steps.size && along > steps[stepIndex].distanceFromStartMeters + 15.0) stepIndex++
         val remaining = (routeMeters - along).coerceAtLeast(0.0)
-        val nearEnd = remaining <= 35.0 && distanceToEndpoint.isFinite() && distanceToEndpoint <= 35.0 && accuracy <= 20f
+        val nearEnd = remaining <= 35.0 && routeMeters - projected <= 35.0 && distanceToEndpoint.isFinite() && distanceToEndpoint <= 35.0 && accuracy <= 20f
         if (nearEnd) {
             if (nearEndSince == null) nearEndSince = now
             arrivalFixes++

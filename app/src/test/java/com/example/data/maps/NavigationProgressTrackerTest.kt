@@ -18,6 +18,22 @@ class NavigationProgressTrackerTest {
         assertFalse(tracker.update(match(.99), 8f, 8.0, 3000L)!!.arrived)
         assertTrue(tracker.update(match(.99), 8f, 8.0, 5000L)!!.arrived)
     }
+    @Test fun arrivalRequiresConsecutiveFixesEvenAfterAnOutage() {
+        val tracker = NavigationProgressTracker(100.0, 1, emptyList())
+        assertFalse(tracker.update(match(.99), 8f, 8.0, 1000L)!!.arrived)
+        assertFalse(tracker.update(match(.99), 8f, 8.0, 3000L)!!.arrived)
+        assertFalse(tracker.update(match(.99), 8f, 8.0, 20_000L)!!.arrived)
+        assertFalse(tracker.update(match(.99), 8f, 8.0, 22_000L)!!.arrived)
+        assertTrue(tracker.update(match(.99), 8f, 8.0, 24_000L)!!.arrived)
+    }
+    @Test fun routeResponseLatencyAllowsPlausibleInitialProgress() {
+        val tracker = NavigationProgressTracker(1000.0, 10, emptyList(), 1000L)
+        assertNotNull(tracker.update(match(.4), 8f, 600.0, 6000L))
+    }
+    @Test fun completedFinalTurnNoLongerDisplayed() {
+        val tracker = NavigationProgressTracker(1000.0, 10, listOf(RouteManeuver(100.0,"A","Turn left")))
+        assertNull(tracker.update(match(.13), 8f, 870.0, 1000L)!!.maneuver)
+    }
     @Test fun poorFixAndOffRouteCannotAdvance() {
         val tracker = NavigationProgressTracker(1000.0, 10, emptyList())
         assertNull(tracker.update(match(.1), null, 900.0, 1000L))

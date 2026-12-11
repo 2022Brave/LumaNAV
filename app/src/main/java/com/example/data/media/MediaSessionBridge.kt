@@ -55,6 +55,9 @@ class MediaSessionBridge(private val context: Context) {
     private val appLabelCache = ConcurrentHashMap<String, String>()
     private var localSession: MediaSession? = null
     @Volatile private var selectedExternalController: MediaController? = null
+    private var cachedArtwork: Bitmap? = null
+    private var cachedArtworkGeneration = -1
+    private var cachedAccent = DEFAULT_ACCENT_ARGB
 
     init {
         runCatching {
@@ -132,7 +135,7 @@ class MediaSessionBridge(private val context: Context) {
     // command if the displayed session has disappeared.
     private fun displayedController(): MediaController? {
         if (!hasNotificationListenerAccess()) return null
-        val displayed = selectedExternalController ?: return getActiveExternalController()
+        val displayed = selectedExternalController ?: return null
         return runCatching {
             val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
             manager?.getActiveSessions(ComponentName(context, AuvionyxNotificationListener::class.java))
@@ -193,19 +196,19 @@ class MediaSessionBridge(private val context: Context) {
             ?: ""
         val album = metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM)?.trim().orEmpty()
         val durationMs = metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
-        val durationSec = (durationMs / 1000L).toInt().coerceAtLeast(1)
+        val durationSec = (durationMs / 1000L).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
 
         val pb = controller.playbackState
         val isPlaying = pb?.state == PlaybackState.STATE_PLAYING ||
             pb?.state == PlaybackState.STATE_BUFFERING
         val basePosMs = pb?.position ?: 0L
-        val effectivePosMs = if (isPlaying && pb != null && pb.lastPositionUpdateTime > 0L) {
+        val effectivePosMs = if (pb?.state == PlaybackState.STATE_PLAYING && pb.lastPositionUpdateTime > 0L && pb.playbackSpeed.isFinite()) {
             val elapsed = (SystemClock.elapsedRealtime() - pb.lastPositionUpdateTime).coerceAtLeast(0L)
             basePosMs + (elapsed * pb.playbackSpeed).toLong()
         } else {
             basePosMs
         }
-        val positionSec = (effectivePosMs / 1000L).toInt().coerceIn(0, durationSec)
+        val positionSec = (effectivePosMs / 1000L).coerceIn(0L, durationSec.toLong()).toInt()
 
         val artwork = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
             ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
@@ -219,7 +222,18 @@ class MediaSessionBridge(private val context: Context) {
                     .replaceFirstChar { character -> character.uppercase() }
             }
         }
-        val artworkAccentArgb = artwork?.let(::sampleArtworkAccent) ?: DEFAULT_ACCENT_ARGB
+        val artworkAccentArgb = if (artwork == null || artwork.isRecycled) {
+            cachedArtwork = null
+            cachedArtworkGeneration = -1
+            DEFAULT_ACCENT_ARGB
+        } else {
+            if (cachedArtwork !== artwork || cachedArtworkGeneration != artwork.generationId) {
+                cachedAccent = runCatching { sampleArtworkAccent(artwork) }.getOrDefault(DEFAULT_ACCENT_ARGB)
+                cachedArtwork = artwork
+                cachedArtworkGeneration = artwork.generationId
+            }
+            cachedAccent
+        }
 
         val source = when {
             controller.packageName.contains("spotify", ignoreCase = true) -> MediaAppSource.SPOTIFY
@@ -237,7 +251,7 @@ class MediaSessionBridge(private val context: Context) {
             positionSec = positionSec,
             isPlaying = isPlaying,
             appLabel = appLabel,
-            artwork = artwork,
+            artwork = artwork?.takeUnless { it.isRecycled },
             artworkAccentArgb = artworkAccentArgb
         )
     }
@@ -344,6 +358,8 @@ class MediaSessionBridge(private val context: Context) {
     }
 
     fun release() {
+        selectedExternalController = null
+        cachedArtwork = null
         runCatching {
             localSession?.isActive = false
             localSession?.release()

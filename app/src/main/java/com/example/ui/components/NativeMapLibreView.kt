@@ -120,6 +120,7 @@ fun NativeMapLibreView(
     var cameraFollowEnabled by remember(mapView) { mutableStateOf(true) }
     var retryToken by remember(mapView) { mutableStateOf(0) }
     var hasCenteredOnFix by remember(mapView) { mutableStateOf(false) }
+    var resumeEpoch by remember(mapView) { mutableStateOf(0) }
     val cameraPolicy = remember(mapView) { MapCameraUpdatePolicy() }
     val recovery = remember(mapView, styleUri, wireframeMode, show3DBuildings) { MapRecoveryBudget() }
     val currentTiltEnabled by rememberUpdatedState(show3DBuildings)
@@ -150,19 +151,29 @@ fun NativeMapLibreView(
                 mapLifecycle.resume()
                 if (styleError != null) { currentRecovery.reset(); retryToken += 1 }
                 cameraPolicy.reset()
+                resumeEpoch++
             }
             override fun onPause(owner: LifecycleOwner) = mapLifecycle.pause()
             override fun onStop(owner: LifecycleOwner) = mapLifecycle.stop()
-            override fun onDestroy(owner: LifecycleOwner) { styleRequests.invalidate(); mapLifecycle.destroy() }
+            override fun onDestroy(owner: LifecycleOwner) {
+                styleRequests.invalidate()
+                if (!mapLifecycle.isDestroyed) {
+                    mapView.removeOnDidFailLoadingMapListener(mapFailureListener)
+                    mapLibreMap?.removeOnCameraMoveStartedListener(cameraGestureListener)
+                    mapLifecycle.destroy()
+                }
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         mapView.addOnDidFailLoadingMapListener(mapFailureListener)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            mapView.removeOnDidFailLoadingMapListener(mapFailureListener)
-            mapLibreMap?.removeOnCameraMoveStartedListener(cameraGestureListener)
-            styleRequests.invalidate()
-            mapLifecycle.destroy()
+            if (!mapLifecycle.isDestroyed) {
+                mapView.removeOnDidFailLoadingMapListener(mapFailureListener)
+                mapLibreMap?.removeOnCameraMoveStartedListener(cameraGestureListener)
+                styleRequests.invalidate()
+                mapLifecycle.destroy()
+            }
             mapLibreMap = null
             loadedStyle = null
         }
@@ -229,10 +240,10 @@ fun NativeMapLibreView(
     }
 
     // Retry at most once per style selection, only while the map is resumed.
-    LaunchedEffect(styleError, retryToken, recovery) {
-        if (styleError != null && ambientMode && recovery.tryConsume()) {
+    LaunchedEffect(styleError, retryToken, recovery, resumeEpoch, ambientMode) {
+        if (styleError != null && ambientMode) {
             delay(5_000L)
-            if (!mapLifecycle.isDestroyed && lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) && styleError != null) {
+            if (mapLifecycle.isResumed && styleError != null && recovery.tryConsume()) {
                 retryToken += 1
             }
         }
@@ -241,6 +252,7 @@ fun NativeMapLibreView(
     // Only rebuild the full route geometry when the route or style actually changes.
     LaunchedEffect(loadedStyle, routePoints) {
         val style = loadedStyle ?: return@LaunchedEffect
+        if (mapLifecycle.isDestroyed) return@LaunchedEffect
         val routeSource = style.getSourceAs<GeoJsonSource>(ROUTE_SOURCE_ID)
 
         val routeCoordinates = routePoints.map { (lat, lon) -> Point.fromLngLat(lon, lat) }
@@ -265,7 +277,7 @@ fun NativeMapLibreView(
     LaunchedEffect(loadedStyle, accent) {
         if (!mapLifecycle.isDestroyed) loadedStyle?.getLayerAs<CircleLayer>(POSITION_LAYER_ID)?.setProperties(circleColor(accent.toHexColor()))
     }
-    LaunchedEffect(loadedStyle, currentLocation, headingDegrees, cameraFollowEnabled, routePoints.firstOrNull(), show3DBuildings, ambientMode, reducedMotion) {
+    LaunchedEffect(loadedStyle, currentLocation, headingDegrees, cameraFollowEnabled, routePoints.firstOrNull(), show3DBuildings, ambientMode, reducedMotion, resumeEpoch) {
         if (loadedStyle == null || mapLifecycle.isDestroyed || !cameraFollowEnabled) return@LaunchedEffect
         val map = mapLibreMap ?: return@LaunchedEffect
         if (currentLocation != null) {
