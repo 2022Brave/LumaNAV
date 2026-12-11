@@ -1268,6 +1268,16 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { prefsRepo.setDaylightHighContrast(enabled) }
     }
 
+    fun setAutomaticDayNight(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setAutomaticDayNight(enabled) }
+    }
+    fun setNightDimming(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setNightDimming(enabled) }
+    }
+    fun setDrivingFocus(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setDrivingFocus(enabled) }
+    }
+
     fun setReducedMotion(enabled: Boolean) {
         viewModelScope.launch { prefsRepo.setReducedMotion(enabled) }
     }

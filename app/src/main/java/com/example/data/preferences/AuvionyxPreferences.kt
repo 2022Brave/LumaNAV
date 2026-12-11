@@ -43,6 +43,9 @@ data class AuvionyxSettingsState(
     val automotiveThemePreset: AutomotiveThemePreset = AutomotiveThemePreset.OEM_ELECTRIC_CYAN,
     val overspeedThresholdKmh: Int = 0,
     val performanceProfile: PerformanceProfile = PerformanceProfile.ADAPTIVE,
+    val automaticDayNight: Boolean = false,
+    val nightDimming: Boolean = false,
+    val drivingFocus: Boolean = false,
 )
 
 class AuvionyxPreferencesRepository(private val context: Context) {
@@ -50,6 +53,9 @@ class AuvionyxPreferencesRepository(private val context: Context) {
     private object Keys {
         val ADAPTIVE_ALBUM_COLORS = booleanPreferencesKey("adaptive_album_colors")
         val DAYLIGHT_HIGH_CONTRAST = booleanPreferencesKey("daylight_high_contrast")
+        val AUTO_DAY_NIGHT = booleanPreferencesKey("auto_day_night")
+        val NIGHT_DIMMING = booleanPreferencesKey("night_dimming")
+        val DRIVING_FOCUS = booleanPreferencesKey("driving_focus")
         val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
         val PERFORMANCE_PROFILE = stringPreferencesKey("performance_profile")
         val DASHBOARD_RATIO = stringPreferencesKey("dashboard_ratio")
@@ -106,6 +112,9 @@ class AuvionyxPreferencesRepository(private val context: Context) {
         AuvionyxSettingsState(
             useAdaptiveAlbumColors = prefs[Keys.ADAPTIVE_ALBUM_COLORS] ?: false,
             daylightHighContrast = prefs[Keys.DAYLIGHT_HIGH_CONTRAST] ?: false,
+            automaticDayNight = prefs[Keys.AUTO_DAY_NIGHT] ?: false,
+            nightDimming = prefs[Keys.NIGHT_DIMMING] ?: false,
+            drivingFocus = prefs[Keys.DRIVING_FOCUS] ?: false,
             reducedMotion = prefs[Keys.REDUCED_MOTION] ?: false,
             performanceProfile = PerformanceProfile.fromStored(prefs[Keys.PERFORMANCE_PROFILE]),
             dashboardRatio = prefs[Keys.DASHBOARD_RATIO]?.let {
@@ -162,6 +171,18 @@ class AuvionyxPreferencesRepository(private val context: Context) {
 
     suspend fun setDaylightHighContrast(enabled: Boolean) {
         context.auvionyxDataStore.edit { it[Keys.DAYLIGHT_HIGH_CONTRAST] = enabled }
+    }
+
+    suspend fun setAutomaticDayNight(enabled: Boolean) {
+        context.auvionyxDataStore.edit { it[Keys.AUTO_DAY_NIGHT] = enabled }
+    }
+
+    suspend fun setNightDimming(enabled: Boolean) {
+        context.auvionyxDataStore.edit { it[Keys.NIGHT_DIMMING] = enabled }
+    }
+
+    suspend fun setDrivingFocus(enabled: Boolean) {
+        context.auvionyxDataStore.edit { it[Keys.DRIVING_FOCUS] = enabled }
     }
 
     suspend fun setReducedMotion(enabled: Boolean) {
