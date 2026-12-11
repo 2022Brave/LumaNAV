@@ -1,9 +1,9 @@
 {
-  "versionCode": 179695246,
-  "versionName": "1.0.179695246",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-48690252877/LumaNAV-dev-1.0.179695246.apk",
-  "notes": "# What's New in This Update\n\n- Refine floating glass navigation, HUD, balanced music and quiet settings\n\n- Improve native map compositing, synced guidance and transparent selectable Drive instruments\n\n- Simplify HUD and AOD presets with legacy preference fallback\n\n- Group portrait cockpit, contrast, compact media and motion efficiency upgrades\n\n- Follow active music app and add notification and verified media-key transport\n\n- Keep HUD map full size and separate guidance from speed and controls\n\n- Balance native map lifecycle and serialize style loads\n\n- Improve media playback command compatibility\n* Improve session-specific media transport compatibility\n\n* Preserve media-key routing for unadvertised transport actions\n- Match navigation arrows to actual turn instructions\n\n- Keep LumaNAV display awake throughout foreground use",
-  "commit": "6c9a266d1a89658c1037f872c85e5b67f7aea177",
+  "versionCode": 179695317,
+  "versionName": "1.0.179695317",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-48691871920/LumaNAV-dev-1.0.179695317.apk",
+  "notes": "# What's New in This Update\n\n- Implement native curved-rim glass optics, moving lenses and morphing controls\n\n- Refine floating glass navigation, HUD, balanced music and quiet settings\n\n- Improve native map compositing, synced guidance and transparent selectable Drive instruments\n\n- Simplify HUD and AOD presets with legacy preference fallback\n\n- Group portrait cockpit, contrast, compact media and motion efficiency upgrades\n\n- Follow active music app and add notification and verified media-key transport\n\n- Keep HUD map full size and separate guidance from speed and controls\n\n- Balance native map lifecycle and serialize style loads\n\n- Improve media playback command compatibility\n* Improve session-specific media transport compatibility\n\n* Preserve media-key routing for unadvertised transport actions\n- Match navigation arrows to actual turn instructions",
+  "commit": "78e4eec717af8e1b96e8d7144276d33c7623e027",
   "channel": "development",
-  "buildNumber": "564"
+  "buildNumber": "566"
 }
