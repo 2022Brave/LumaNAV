@@ -54,7 +54,7 @@ internal fun GlassRangeSlider(
         thumb = {
             Box(Modifier.size(24.dp, 24.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
                 Box(Modifier.size(width, height).clip(RoundedCornerShape(50))
-                    .background(Color(0xFFD3DDE0)).opticalGlass(16.dp, GlassWhite))
+                    .background(Color(0xFFD3DDE0)).opticalGlass(16.dp, GlassWhite, enabled = !active))
             }
         }
     )

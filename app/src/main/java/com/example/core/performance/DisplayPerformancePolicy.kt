@@ -1,7 +1,7 @@
 package com.example.core.performance
 
 enum class PerformanceProfile(val label: String, val description: String) {
-    ADAPTIVE("Intelligent adaptive", "High refresh at the current resolution; reduce workload in AOD, battery saver or heat."),
+    ADAPTIVE("Intelligent adaptive", "High refresh at the current resolution; independent map FPS budget, reduced workload in AOD, battery saver or heat."),
     MAXIMUM("Maximum performance", "Request the fastest available display mode, preferring more pixels at equal refresh."),
     BALANCED("Balanced", "Prefer up to 60 Hz for sustained journeys."),
     EFFICIENCY("Efficiency", "Prefer up to 60 Hz, cap map rendering at 30 FPS and reduce motion.");
@@ -53,7 +53,12 @@ object DisplayPerformancePolicy {
                 .thenBy { it.width.toLong() * it.height })!!
         }
         val lowWorkload = aod || batterySaver || thermalStatus >= 3 || profile == PerformanceProfile.EFFICIENCY
-        val mapFps = minOf(selected.hz.toInt().coerceAtLeast(1), if (lowWorkload) 30 else Int.MAX_VALUE)
+        val mapBudget = when {
+            lowWorkload -> 30
+            maximum -> Int.MAX_VALUE
+            else -> 60
+        }
+        val mapFps = minOf(selected.hz.toInt().coerceAtLeast(1), mapBudget)
         val reason = when {
             aod -> "AOD power saving"
             thermalStatus >= 3 -> "Thermal protection"

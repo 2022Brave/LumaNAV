@@ -52,6 +52,7 @@ fun rememberDisplayPerformance(
     aod: Boolean
 ): DisplayPerformanceState {
     var state by remember { mutableStateOf(DisplayPerformanceState()) }
+    val thermalGuard = remember(activity) { ThermalRecoveryGuard() }
     LaunchedEffect(activity, profile, aod) {
         val owner = activity ?: return@LaunchedEffect
         val power = owner.getSystemService(PowerManager::class.java)
@@ -66,12 +67,13 @@ fun rememberDisplayPerformance(
                     val thermal = if (Build.VERSION.SDK_INT >= 29) power?.currentThermalStatus ?: -1 else -1
                     val saver = power?.isPowerSaveMode == true
                     val reduceMotion = Build.VERSION.SDK_INT >= 26 && !ValueAnimator.areAnimatorsEnabled()
-                    val decision = DisplayPerformancePolicy.decide(profile, current, modes, aod, saver, thermal, reduceMotion)
+                    val effectiveThermal = thermalGuard.update(thermal, android.os.SystemClock.elapsedRealtime())
+                    val decision = DisplayPerformancePolicy.decide(profile, current, modes, aod, saver, effectiveThermal, reduceMotion)
                     owner.window.applyDisplayRequest(decision)
                     state = DisplayPerformanceState(
                         activeWidth = current.width, activeHeight = current.height,
                         activeHz = display.refreshRate, highestSupportedHz = modes.maxOfOrNull { it.hz } ?: current.hz,
-                        thermalStatus = thermal, batterySaver = saver, decision = decision
+                        thermalStatus = effectiveThermal, batterySaver = saver, decision = decision
                     )
                     delay(2_000L)
                 }

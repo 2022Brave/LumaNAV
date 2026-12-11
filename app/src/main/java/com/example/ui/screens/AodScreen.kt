@@ -97,14 +97,12 @@ fun AodScreen(
         }
     }
 
-    LaunchedEffect(reducedMotion) {
-        if (!reducedMotion) {
-            while (true) {
-                delay(20_000L)
-                shiftStep = (shiftStep + 1) % 4
-            }
-        } else {
-            shiftStep = 0
+    // Discrete burn-in mitigation is not a continuous animation. Keep it active
+    // even when AOD's performance policy requests reduced motion.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(20_000L)
+            shiftStep = (shiftStep + 1) % 4
         }
     }
 
@@ -115,7 +113,6 @@ fun AodScreen(
         else -> 6 to -4
     }
 
-    val timeLabel = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
     val speedVal = if (useMetricUnits) telemetry.speedKmh else (telemetry.speedKmh * 0.621371f).toInt()
     val unit = if (useMetricUnits) "km/h" else "mph"
 
@@ -136,7 +133,8 @@ fun AodScreen(
                 modifier = Modifier.fillMaxSize(),
                 attributionBottomMarginDp = 88,
                 wireframeMode = true,
-                show3DBuildings = false
+                show3DBuildings = false,
+                ambientMode = true
             )
         }
         Column(
@@ -214,8 +212,8 @@ fun AodScreen(
         // Controls fade away after four seconds to keep the AOD canvas quiet.
         AnimatedVisibility(
             visible = controlsVisible,
-            enter = fadeIn(tween(if (reducedMotion) 120 else 220)),
-            exit = fadeOut(tween(if (reducedMotion) 120 else 320)),
+            enter = fadeIn(tween(if (reducedMotion) 0 else 220)),
+            exit = fadeOut(tween(if (reducedMotion) 0 else 320)),
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
             // Bottom Style Switcher & Wake Control
