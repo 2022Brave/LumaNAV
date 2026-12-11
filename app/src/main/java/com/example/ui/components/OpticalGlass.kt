@@ -28,7 +28,8 @@ internal fun currentGlassQuality(): GlassQuality {
     val view = LocalView.current
     val perf = LocalDisplayPerformance.current
     return chooseGlassQuality(Build.VERSION.SDK_INT, view.isHardwareAccelerated,
-        perf.batterySaver, perf.thermalStatus, LocalAuvionyxMotion.current.reducedMotion, perf.decision.mapFps)
+        perf.batterySaver, perf.thermalStatus, LocalAuvionyxMotion.current.reducedMotion, perf.decision.mapFps,
+        perf.decision.requestedHz.takeIf { it > 0f } ?: perf.activeHz)
 }
 
 // Original native implementation inspired by Liquid Glass UI's documented
