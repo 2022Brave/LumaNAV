@@ -1,9 +1,9 @@
 {
-  "versionCode": 179704052,
-  "versionName": "1.0.179704052",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-48915886733/LumaNAV-dev-1.0.179704052.apk",
-  "notes": "# What's New in This Update\n\n- Capture responsive layout widths before entering nested Compose scopes\n\n- Refine cockpit typography, responsive gauges, AOD guidance and reduced-motion chrome\n\n- Preserve cached maps and provide route-only offline fallback with reconnect recovery\n\n- Add optional adaptive day-night cockpit and driving focus with compact layout refinements\n\n- Persist resumable journeys and handle offline routing with bounded retries\n\n- Add parked live-map refraction lab and local rendering diagnostics\n\n- Stabilize route continuity, GPS recovery, media session targeting and map lifecycle\n\n- Restore ambient recenter and preserve thermal protection across mode changes\n\n- Keep optical glass eligible with independent adaptive map FPS budget\n\n- Optimize adaptive map rendering, thermal recovery, AOD lifecycle and optical shaders",
-  "commit": "b164080f56b9c6505844838e007b1aff4f94ecf3",
+  "versionCode": 179704347,
+  "versionName": "1.0.179704347",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-48920953486/LumaNAV-dev-1.0.179704347.apk",
+  "notes": "# What's New in This Update\n\n- Harden GPS speed trust, driving focus, reconnect recovery and journey privacy\n\n- Capture responsive layout widths before entering nested Compose scopes\n\n- Refine cockpit typography, responsive gauges, AOD guidance and reduced-motion chrome\n\n- Preserve cached maps and provide route-only offline fallback with reconnect recovery\n\n- Add optional adaptive day-night cockpit and driving focus with compact layout refinements\n\n- Persist resumable journeys and handle offline routing with bounded retries\n\n- Add parked live-map refraction lab and local rendering diagnostics\n\n- Stabilize route continuity, GPS recovery, media session targeting and map lifecycle\n\n- Restore ambient recenter and preserve thermal protection across mode changes\n\n- Keep optical glass eligible with independent adaptive map FPS budget",
+  "commit": "0c65b3c55827f32f9d6846c901bac15df2ed3510",
   "channel": "development",
-  "buildNumber": "589"
+  "buildNumber": "591"
 }
