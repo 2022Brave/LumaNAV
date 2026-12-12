@@ -491,6 +491,7 @@ private fun SmartphonePortraitDriveDashboard(
     val density = LocalDensity.current
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val portraitWidth = maxWidth
         val totalHeightPx = with(density) { maxHeight.toPx() }
         val collapsed = mapFraction >= 0.75f
         val expanded = mapFraction <= 0.45f
@@ -529,7 +530,7 @@ private fun SmartphonePortraitDriveDashboard(
                     telemetry.speedKmh > settings.overspeedThresholdKmh) Color(0xFFFF2A4B) else accent,
                 onOpenHud = { onSelectModule(AuvionyxModule.HUD) },
                 analog = settings.hudConfig.driveAnalogSpeedometer,
-                modifier = Modifier.size((maxWidth * 0.40f).coerceIn(96.dp, 144.dp)).testTag("portrait_precision_speed")
+                modifier = Modifier.size((portraitWidth * 0.40f).coerceIn(96.dp, 144.dp)).testTag("portrait_precision_speed")
             )
             Surface(onClick = { onSelectModule(AuvionyxModule.MAPS) },
                 modifier = Modifier.weight(1f), color = Color(0xE611161B), shape = RoundedCornerShape(18.dp)) {
@@ -579,7 +580,7 @@ private fun SmartphonePortraitDriveDashboard(
 
             if (collapsed) {
                 Row(Modifier.fillMaxSize().padding(start = 12.dp, end = 8.dp, top = 18.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (maxWidth < 340.dp) 3.dp else 7.dp)) {
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (portraitWidth < 340.dp) 3.dp else 7.dp)) {
                     if (mediaState.externalArtwork != null) {
                         Image(bitmap = mediaState.externalArtwork.asImageBitmap(), contentDescription = "Current track album artwork",
                             contentScale = ContentScale.Crop, modifier = Modifier.size(40.dp).clip(RoundedCornerShape(9.dp)))

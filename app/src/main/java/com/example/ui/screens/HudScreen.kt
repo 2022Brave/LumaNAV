@@ -244,7 +244,8 @@ fun HudScreen(
                 BoxWithConstraints(
                     modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp, vertical = 4.dp)
                 ) {
-                    val sideBySide = maxWidth >= 480.dp
+                    val contentWidth = maxWidth
+                    val sideBySide = contentWidth >= 480.dp
                     val showMusic = maxHeight >= (if (sideBySide) 76.dp else 184.dp)
                     if (sideBySide) {
                         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
@@ -261,7 +262,7 @@ fun HudScreen(
                                     isExternalSessionActive = mediaState.isExternalSessionActive,
                                     accent = hudAccent, onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) },
                                     onPrevious = onPrevTrack, onPlayPause = onPlayPause, onNext = onNextTrack,
-                                    modifier = Modifier.width(minOf(280.dp, maxWidth * 0.58f))
+                                    modifier = Modifier.width(minOf(280.dp, contentWidth * 0.58f))
                                 )
                             }
                         }
