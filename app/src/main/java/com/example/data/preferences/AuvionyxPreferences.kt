@@ -2,6 +2,8 @@ package com.example.data.preferences
 
 import android.content.Context
 import com.example.core.performance.PerformanceProfile
+import com.example.data.maps.RouteAvoidance
+import com.example.data.maps.RoutingPreferences
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -46,6 +48,7 @@ data class AuvionyxSettingsState(
     val automaticDayNight: Boolean = false,
     val nightDimming: Boolean = false,
     val drivingFocus: Boolean = false,
+    val routingPreferences: RoutingPreferences = RoutingPreferences(),
 )
 
 class AuvionyxPreferencesRepository(private val context: Context) {
@@ -56,6 +59,9 @@ class AuvionyxPreferencesRepository(private val context: Context) {
         val AUTO_DAY_NIGHT = booleanPreferencesKey("auto_day_night")
         val NIGHT_DIMMING = booleanPreferencesKey("night_dimming")
         val DRIVING_FOCUS = booleanPreferencesKey("driving_focus")
+        val AVOID_TOLLS = booleanPreferencesKey("route_avoid_tolls")
+        val AVOID_HIGHWAYS = booleanPreferencesKey("route_avoid_highways")
+        val AVOID_FERRIES = booleanPreferencesKey("route_avoid_ferries")
         val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
         val PERFORMANCE_PROFILE = stringPreferencesKey("performance_profile")
         val DASHBOARD_RATIO = stringPreferencesKey("dashboard_ratio")
@@ -115,6 +121,11 @@ class AuvionyxPreferencesRepository(private val context: Context) {
             automaticDayNight = prefs[Keys.AUTO_DAY_NIGHT] ?: false,
             nightDimming = prefs[Keys.NIGHT_DIMMING] ?: false,
             drivingFocus = prefs[Keys.DRIVING_FOCUS] ?: false,
+            routingPreferences = RoutingPreferences(
+                avoidTolls = prefs[Keys.AVOID_TOLLS] ?: false,
+                avoidHighways = prefs[Keys.AVOID_HIGHWAYS] ?: false,
+                avoidFerries = prefs[Keys.AVOID_FERRIES] ?: false
+            ),
             reducedMotion = prefs[Keys.REDUCED_MOTION] ?: false,
             performanceProfile = PerformanceProfile.fromStored(prefs[Keys.PERFORMANCE_PROFILE]),
             dashboardRatio = prefs[Keys.DASHBOARD_RATIO]?.let {
@@ -179,6 +190,15 @@ class AuvionyxPreferencesRepository(private val context: Context) {
 
     suspend fun setNightDimming(enabled: Boolean) {
         context.auvionyxDataStore.edit { it[Keys.NIGHT_DIMMING] = enabled }
+    }
+
+    suspend fun setRouteAvoidance(option: RouteAvoidance, enabled: Boolean) {
+        val key = when (option) {
+            RouteAvoidance.TOLLS -> Keys.AVOID_TOLLS
+            RouteAvoidance.HIGHWAYS -> Keys.AVOID_HIGHWAYS
+            RouteAvoidance.FERRIES -> Keys.AVOID_FERRIES
+        }
+        context.auvionyxDataStore.edit { it[key] = enabled }
     }
 
     suspend fun setDrivingFocus(enabled: Boolean) {

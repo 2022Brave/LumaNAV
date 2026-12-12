@@ -2,7 +2,8 @@ package com.example.data.maps
 
 import kotlin.math.ceil
 
-data class RouteManeuver(val distanceFromStartMeters: Double, val road: String, val instruction: String)
+data class RouteManeuver(val distanceFromStartMeters: Double, val road: String, val instruction: String,
+    val lanes: List<NavigationLane> = emptyList())
 
 data class NavigationProgress(
     val fraction: Double, val remainingMeters: Double, val remainingMinutes: Int,

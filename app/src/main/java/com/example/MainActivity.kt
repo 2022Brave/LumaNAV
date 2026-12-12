@@ -649,6 +649,7 @@ private fun ModuleContentRouter(
                 onSetAutomaticDayNight = { viewModel.setAutomaticDayNight(it) },
                 onSetNightDimming = { viewModel.setNightDimming(it) },
                 onSetDrivingFocus = { viewModel.setDrivingFocus(it) },
+                onSetRouteAvoidance = { option, enabled -> viewModel.setRouteAvoidance(option, enabled) },
                 onSetReducedMotion = { viewModel.setReducedMotion(it) },
                 onSetPerformanceProfile = { viewModel.setPerformanceProfile(it) },
                 allowRenderingLab = activeModule == AuvionyxModule.SETTINGS && !mapsPulse.isNavigating && !mapsPulse.routeRequested &&

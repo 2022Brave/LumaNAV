@@ -544,6 +544,8 @@ private fun SmartphonePortraitDriveDashboard(
                     Text(if (mapsPulse.isNavigating) telemetry.nextTurnInstruction.ifBlank { resolved.nextTurnRoad } else "Tap to open Maps",
                         color = GlassWhite, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
                         overflow = TextOverflow.Ellipsis)
+                    if (mapsPulse.isNavigating && !mapsPulse.isExternalGoogleMapsSyncActive && telemetry.isLiveGpsActive)
+                        com.example.ui.components.LaneGuidanceStrip(telemetry.nextTurnLanes, accent)
                 }
             }
         }
