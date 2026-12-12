@@ -1,9 +1,9 @@
 {
-  "versionCode": 179700692,
-  "versionName": "1.0.179700692",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-48826554195/LumaNAV-dev-1.0.179700692.apk",
-  "notes": "# What's New in This Update\n\n- Add optional adaptive day-night cockpit and driving focus with compact layout refinements\n\n- Persist resumable journeys and handle offline routing with bounded retries\n\n- Add parked live-map refraction lab and local rendering diagnostics\n\n- Stabilize route continuity, GPS recovery, media session targeting and map lifecycle\n\n- Restore ambient recenter and preserve thermal protection across mode changes\n\n- Keep optical glass eligible with independent adaptive map FPS budget\n\n- Optimize adaptive map rendering, thermal recovery, AOD lifecycle and optical shaders\n\n- Fix recorded cockpit layout, HUD controls, external guidance and wireframe readability\n\n- Add full route maneuver progression, trusted GPS, arrival and pit-stop resumption\n\n- Extend native glass switches, segmented settings, search and map popovers",
-  "commit": "6876d7d21114641d4d6b6fab81f6b7b74e9cb73c",
+  "versionCode": 179703799,
+  "versionName": "1.0.179703799",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-48911264218/LumaNAV-dev-1.0.179703799.apk",
+  "notes": "# What's New in This Update\n\n- Preserve cached maps and provide route-only offline fallback with reconnect recovery\n\n- Add optional adaptive day-night cockpit and driving focus with compact layout refinements\n\n- Persist resumable journeys and handle offline routing with bounded retries\n\n- Add parked live-map refraction lab and local rendering diagnostics\n\n- Stabilize route continuity, GPS recovery, media session targeting and map lifecycle\n\n- Restore ambient recenter and preserve thermal protection across mode changes\n\n- Keep optical glass eligible with independent adaptive map FPS budget\n\n- Optimize adaptive map rendering, thermal recovery, AOD lifecycle and optical shaders\n\n- Fix recorded cockpit layout, HUD controls, external guidance and wireframe readability\n\n- Add full route maneuver progression, trusted GPS, arrival and pit-stop resumption",
+  "commit": "cd097918760e1d3e1d17939bbabfc283d05589d9",
   "channel": "development",
-  "buildNumber": "584"
+  "buildNumber": "586"
 }
