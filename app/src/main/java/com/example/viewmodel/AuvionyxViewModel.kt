@@ -620,8 +620,15 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
 
         gpsJob?.cancel()
         lastTrustedFixElapsed = null
+        offRouteGuard.reset()
+        navigationProgress?.invalidateFix()
+        tripLogger.invalidateFix()
+        lastReverseGeocodeLatLon = null
         _telemetry.update { it.copy(isLiveGpsActive = false, isLocationFallback = true, reliableSpeed = false,
-            speedFixElapsedMillis = -1L, speedKmh = 0, gpsAccuracyMeters = null) }
+            speedFixElapsedMillis = -1L, speedKmh = 0, gpsAccuracyMeters = null, altitudeMeters = null,
+            currentLocationLabel = if (locGranted) "GPS pending" else "Location Permission Required") }
+        _mapsPulse.update { it.copy(gpsServiceState = if (locGranted) ServiceAvailabilityState.API_UNAVAILABLE
+            else ServiceAvailabilityState.PERMISSION_DENIED) }
         if (locGranted) {
             gpsJob = viewModelScope.launch {
                 telemetryProvider.observeGpsLocation().collect { reading ->
@@ -657,7 +664,9 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             speedKmh = if (isFreshLiveFix) reading.speedKmh else 0,
                             latitude = reading.latitude,
                             longitude = reading.longitude,
-                            isFreshLiveFix = isFreshLiveFix
+                            isFreshLiveFix = isFreshLiveFix,
+                            reliableSpeed = reading.reliableSpeed,
+                            fixElapsedMillis = reading.fixElapsedMillis
                         )
                         _tripHistory.value = tripSnapshot.history
                         _telemetry.update { current ->
@@ -737,6 +746,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                         lastTrustedFixElapsed = null
                         offRouteGuard.reset()
                         navigationProgress?.invalidateFix()
+                        tripLogger.invalidateFix()
+                        lastReverseGeocodeLatLon = null
                         _telemetry.update {
                             it.copy(isLiveGpsActive = false, isLocationFallback = true, speedKmh = 0,
                                 reliableSpeed = false, speedFixElapsedMillis = -1L,
@@ -772,7 +783,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             viewModelScope.launch {
                 val placeName = destinationSearchRepo.reverseGeocodeLocation(lat, lon)
                 _telemetry.update { current ->
-                    current.copy(
+                    if (!current.isLiveGpsActive || lastReverseGeocodeLatLon != (lat to lon)) current
+                    else current.copy(
                         currentLocationLabel = placeName ?: String.format(Locale.US, "%.4f, %.4f", lat, lon)
                     )
                 }

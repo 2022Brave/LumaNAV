@@ -34,13 +34,14 @@ data class TripLoggerSnapshot(
 
 /**
  * Lightweight local trip recorder. A trip starts only after a fresh GPS speed exceeds 15 km/h.
- * It is finalized after 90 seconds below 5 km/h or when the owning ViewModel is cleared.
+ * It is finalized after 90 seconds of distinct reliable stop readings or when the owning ViewModel is cleared.
  */
 class TripLogger(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences("lumanav_trip_history", Context.MODE_PRIVATE)
     private val lock = Any()
     private var startedAt = 0L
-    private var lastMovingAt = 0L
+    private val stopPolicy = TripStopPolicy()
+    private var lastFixElapsed: Long? = null
     private var lastFix: Pair<Double, Double>? = null
     private var distanceKm = 0.0
     private var topSpeedKmh = 0
@@ -58,34 +59,50 @@ class TripLogger(context: Context) {
         )
     }
 
-    fun onLocation(speedKmh: Int, latitude: Double, longitude: Double, isFreshLiveFix: Boolean, now: Long = System.currentTimeMillis()): TripLoggerSnapshot = synchronized(lock) {
-        if (!isFreshLiveFix) {
-            if (startedAt > 0L && now - lastMovingAt >= STOP_FINALIZE_MS) finishLocked(now)
+    fun onLocation(speedKmh: Int, latitude: Double, longitude: Double, isFreshLiveFix: Boolean,
+        reliableSpeed: Boolean, fixElapsedMillis: Long, now: Long = System.currentTimeMillis()): TripLoggerSnapshot = synchronized(lock) {
+        if (!isFreshLiveFix || !reliableSpeed || speedKmh < 0 || fixElapsedMillis < 0L) {
+            invalidateFixLocked()
             return@synchronized snapshotLocked(now)
         }
+        val previousElapsed = lastFixElapsed
+        if (previousElapsed != null && fixElapsedMillis <= previousElapsed) return@synchronized snapshotLocked(now)
+        if (previousElapsed != null && fixElapsedMillis - previousElapsed > TripStopPolicy.MAX_FIX_GAP_MS) {
+            invalidateFixLocked()
+        }
+        lastFixElapsed = fixElapsedMillis
 
         if (startedAt == 0L && speedKmh > START_SPEED_KMH) {
             startedAt = now
-            lastMovingAt = now
             lastFix = latitude to longitude
             distanceKm = 0.0
             topSpeedKmh = speedKmh
+            stopPolicy.reset()
         } else if (startedAt > 0L) {
             if (speedKmh > STOP_SPEED_KMH) {
-                lastMovingAt = now
                 topSpeedKmh = max(topSpeedKmh, speedKmh)
+                lastFix?.let { previous ->
+                    val result = FloatArray(1)
+                    Location.distanceBetween(previous.first, previous.second, latitude, longitude, result)
+                    val deltaKm = result[0].toDouble() / 1000.0
+                    if (deltaKm in 0.001..0.20) distanceKm += deltaKm
+                }
+                lastFix = latitude to longitude
+            } else {
+                // Do not count parked GPS jitter as distance, or bridge a missing fix.
+                lastFix = null
             }
-            val previous = lastFix
-            if (previous != null) {
-                val result = FloatArray(1)
-                Location.distanceBetween(previous.first, previous.second, latitude, longitude, result)
-                val deltaKm = result[0].toDouble() / 1000.0
-                if (deltaKm in 0.001..0.20) distanceKm += deltaKm
-            }
-            lastFix = latitude to longitude
-            if (speedKmh <= STOP_SPEED_KMH && now - lastMovingAt >= STOP_FINALIZE_MS) finishLocked(now)
+            if (stopPolicy.update(speedKmh <= STOP_SPEED_KMH, fixElapsedMillis)) finishLocked(now)
         }
         snapshotLocked(now)
+    }
+
+    fun invalidateFix() = synchronized(lock) { invalidateFixLocked() }
+
+    private fun invalidateFixLocked() {
+        lastFix = null
+        lastFixElapsed = null
+        stopPolicy.reset()
     }
 
     fun finalizeActiveTrip(now: Long = System.currentTimeMillis()): TripLoggerSnapshot = synchronized(lock) {
@@ -122,8 +139,7 @@ class TripLogger(context: Context) {
             persistHistory()
         }
         startedAt = 0L
-        lastMovingAt = 0L
-        lastFix = null
+        invalidateFixLocked()
         distanceKm = 0.0
         topSpeedKmh = 0
     }
@@ -181,7 +197,6 @@ class TripLogger(context: Context) {
         private const val KEY_HISTORY = "completed_trips"
         private const val START_SPEED_KMH = 15
         private const val STOP_SPEED_KMH = 5
-        private const val STOP_FINALIZE_MS = 90_000L
         private const val MIN_SAVED_DISTANCE_KM = 0.05
         private const val MIN_SAVED_DURATION_SECONDS = 30L
         private const val MAX_HISTORY = 100
