@@ -244,7 +244,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     private val journeyStore = JourneyCheckpointStore(application)
     private var pendingCheckpoint: JourneyCheckpoint? = journeyStore.read()
     private var retryExistingRoute = false
-    private var resumeAfterExternal = false
+    private var externalSyncLossJob: Job? = null
     private val mediaSessionBridge = MediaSessionBridge(application)
     private val tripLogger = TripLogger(application)
     private var previousModule = AuvionyxModule.DRIVE
@@ -418,7 +418,9 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     private fun observeLiveGoogleMapsNotifications() {
         viewModelScope.launch {
             LiveGoogleMapsSyncBridge.activeNavigation.collect { liveNav ->
-                applyGoogleMapsLiveNavigation(liveNav)
+                if (LiveGoogleMapsSyncBridge.isNotificationAccessEnabled(getApplication<Application>()))
+                    applyGoogleMapsLiveNavigation(liveNav)
+                else finishExternalNavigation()
             }
         }
         viewModelScope.launch {
@@ -430,8 +432,9 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
 
     private fun applyGoogleMapsLiveNavigation(liveNav: GoogleMapsLiveNavigation?) {
         if (liveNav != null) {
+            externalSyncLossJob?.cancel()
+            externalSyncLossJob = null
             if (!_mapsPulse.value.isExternalGoogleMapsSyncActive) {
-                resumeAfterExternal = (_mapsPulse.value.isNavigating || _mapsPulse.value.routeRequested) && _mapsPulse.value.confirmedDestination != null
                 routeJob?.cancel()
                 routeJob = null
                 navigationProgress = null
@@ -466,24 +469,37 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 )
             }
         } else if (_mapsPulse.value.isExternalGoogleMapsSyncActive) {
-            val destination = _mapsPulse.value.confirmedDestination
-            val resume = resumeAfterExternal && destination != null
-            resumeAfterExternal = false
-            _mapsPulse.update { state ->
-                state.copy(isExternalGoogleMapsSyncActive = false, isNavigating = false,
-                    navigationSourceLabel = null, routes = emptyList(), routePolylineGeo = emptyList(),
-                    confirmedDestination = null, destinationLatLon = null, destinationQuery = "",
-                    resumeDestination = null, hasArrived = false, routeRequested = false,
-                    awaitingJourneyResume = false, routeOffline = false)
-            }
-            _telemetry.update { it.copy(nextTurnDistanceLabel = "--", nextTurnRoad = "No Active Route",
-                nextTurnInstruction = "Set a destination in Maps", destinationLabel = "",
+            // Notification replacement or listener reconnect can briefly produce null.
+            // Never keep the old arrow/ETA during that gap, and never auto-start native routing.
+            if (externalSyncLossJob?.isActive == true) return
+            _mapsPulse.update { it.copy(navigationSourceLabel = "External sync interrupted",
+                destinationSearchMessage = "Waiting for navigation app · no live guidance") }
+            _telemetry.update { it.copy(nextTurnDistanceLabel = "--", nextTurnRoad = "",
+                nextTurnInstruction = "Waiting for navigation app", nextTurnLanes = emptyList(),
                 remainingMinutes = 0, remainingDistanceKm = 0f, etaTimeLabel = "--:--", journeyProgress = 0f) }
-            restoreJourneyOffer()
-            if (resume && destination != null && pendingCheckpoint?.phase == JourneyPhase.ACTIVE) {
-                toggleNavigation()
+            externalSyncLossJob = viewModelScope.launch {
+                delay(15_000L)
+                if (LiveGoogleMapsSyncBridge.activeNavigation.value == null) finishExternalNavigation()
+                externalSyncLossJob = null
             }
         }
+    }
+
+    private fun finishExternalNavigation() {
+        if (!_mapsPulse.value.isExternalGoogleMapsSyncActive) return
+        _mapsPulse.update { state ->
+            state.copy(isExternalGoogleMapsSyncActive = false, isNavigating = false,
+                navigationSourceLabel = null, routes = emptyList(), routePolylineGeo = emptyList(),
+                confirmedDestination = null, destinationLatLon = null, destinationQuery = "",
+                resumeDestination = null, hasArrived = false, routeRequested = false,
+                awaitingJourneyResume = false, routeOffline = false,
+                destinationSearchMessage = "External guidance ended")
+        }
+        _telemetry.update { it.copy(nextTurnDistanceLabel = "--", nextTurnRoad = "No Active Route",
+            nextTurnInstruction = "Set a destination in Maps", destinationLabel = "", nextTurnLanes = emptyList(),
+            remainingMinutes = 0, remainingDistanceKm = 0f, etaTimeLabel = "--:--", journeyProgress = 0f) }
+        // A previous native journey can be resumed explicitly, not silently.
+        restoreJourneyOffer()
     }
 
     private fun syncExternalMediaSnapshot() {
@@ -573,7 +589,12 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             notificationAccessGranted = notifGranted
         )
         syncExternalMediaSnapshot()
-        applyGoogleMapsLiveNavigation(LiveGoogleMapsSyncBridge.activeNavigation.value)
+        if (notifGranted) applyGoogleMapsLiveNavigation(LiveGoogleMapsSyncBridge.activeNavigation.value)
+        else {
+            externalSyncLossJob?.cancel()
+            externalSyncLossJob = null
+            finishExternalNavigation()
+        }
 
         val speechState = when {
             !audGranted -> ServiceAvailabilityState.PERMISSION_DENIED
@@ -1066,6 +1087,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
 
     fun confirmDestinationCandidate(candidate: DestinationCandidate) {
         if (!JourneyCheckpoint.isValidDestination(candidate)) return
+        externalSyncLossJob?.cancel()
+        externalSyncLossJob = null
         val previous = _mapsPulse.value
         val resumeDestination = if (previous.isPitStopSearch && previous.isNavigating && !previous.isExternalGoogleMapsSyncActive)
             previous.resumeDestination ?: previous.confirmedDestination else null
@@ -1232,7 +1255,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         navigationProgress = null
         preparedRoute = null
         offRouteGuard.resetForNewJourney()
-        resumeAfterExternal = false
+        externalSyncLossJob?.cancel()
+        externalSyncLossJob = null
         _mapsPulse.update {
             it.copy(
                 destinationQuery = "",

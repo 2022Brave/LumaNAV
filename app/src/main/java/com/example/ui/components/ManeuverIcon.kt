@@ -3,6 +3,9 @@ package com.example.ui.components
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.UTurnLeft
+import androidx.compose.material.icons.outlined.UTurnRight
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.North
 import androidx.compose.material.icons.outlined.NorthEast
 import androidx.compose.material.icons.outlined.East
@@ -29,6 +32,9 @@ internal fun maneuverIcon(instruction: String, active: Boolean = true): ImageVec
         ManeuverDirection.SLIGHT_RIGHT -> Icons.Outlined.TurnSlightRight
         ManeuverDirection.SHARP_LEFT -> Icons.Outlined.TurnSharpLeft
         ManeuverDirection.SHARP_RIGHT -> Icons.Outlined.TurnSharpRight
+        ManeuverDirection.U_TURN_LEFT -> Icons.Outlined.UTurnLeft
+        ManeuverDirection.U_TURN_RIGHT -> Icons.Outlined.UTurnRight
+        ManeuverDirection.ARRIVAL -> Icons.Outlined.Flag
         ManeuverDirection.STRAIGHT -> Icons.Outlined.ArrowUpward
         ManeuverDirection.NORTH -> Icons.Outlined.North
         ManeuverDirection.NORTH_EAST -> Icons.Outlined.NorthEast

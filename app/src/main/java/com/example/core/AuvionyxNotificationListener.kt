@@ -1,6 +1,8 @@
 package com.example.core
 
 import android.app.Notification
+import android.content.ComponentName
+import com.example.data.maps.GuidanceText
 import com.example.data.media.MediaNotificationActions
 import android.content.Context
 import android.provider.Settings
@@ -49,7 +51,8 @@ object LiveGoogleMapsSyncBridge {
         val enabled = runCatching {
             Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
         }.getOrNull().orEmpty()
-        return enabled.contains(context.packageName) || _isListenerConnected.value
+        val listener = ComponentName(context, AuvionyxNotificationListener::class.java)
+        return enabled.split(':').any { ComponentName.unflattenFromString(it) == listener }
     }
 
     internal fun setListenerConnected(connected: Boolean) {
@@ -120,11 +123,13 @@ object LiveGoogleMapsSyncBridge {
             """\b(\d+(?:[.,]\d+)?\s*(?:km|m|mi|ft))\b""",
             RegexOption.IGNORE_CASE
         )
-        val distanceMatch = distanceRegex.find(joined)
-        val distanceLabel = distanceMatch?.groupValues?.get(1)?.trim() ?: "--"
+        // Summary distances may describe the whole journey, not the next turn.
+        val distanceLabel = GuidanceText.leadingDistance(title)
+            ?: GuidanceText.leadingDistance(text)
+            ?: "--"
 
         val maneuverRegex = Regex(
-            """\b(turn|keep|bear|merge|exit|take exit|continue|head|roundabout|u-turn|make a)\b""",
+            """\b(turn|slight|sharp|keep|bear|merge|exit|continue|head|roundabout|u-turn|make a|arrive|destination)\b""",
             RegexOption.IGNORE_CASE
         )
         val hasNavigationSignal = maneuverRegex.containsMatchIn(joined) ||
@@ -132,11 +137,12 @@ object LiveGoogleMapsSyncBridge {
             Regex("""\b(navigat|destination|arrival|arriving|eta)\b""", RegexOption.IGNORE_CASE).containsMatchIn(joined)
         if (!hasNavigationSignal) return null
 
-        val instruction = parts.firstOrNull { maneuverRegex.containsMatchIn(it) }
-            ?: text.takeIf(String::isNotBlank)
-            ?: bigText.takeIf(String::isNotBlank)
-            ?: title.takeIf(String::isNotBlank)
-            ?: joined
+        val rawInstruction = parts.firstOrNull { maneuverRegex.containsMatchIn(it) && GuidanceText.withoutLeadingDistance(it).isNotBlank() }
+            ?: text.takeIf { it.isNotBlank() && !distanceRegex.matches(it) }
+            ?: bigText.takeIf { it.isNotBlank() && !distanceRegex.matches(it) }
+            ?: title.takeIf { it.isNotBlank() && !distanceRegex.matches(it) }
+            ?: "Waiting for instruction"
+        val instruction = GuidanceText.withoutLeadingDistance(rawInstruction).ifBlank { "Waiting for instruction" }
 
         val roadMatch = Regex(
             """(?:onto|on|towards?|to)\s+(.+)$""",
@@ -169,6 +175,8 @@ object LiveGoogleMapsSyncBridge {
         // Do not mistake the next-turn distance for the whole-trip distance.
         val remainingSource = (listOf(subText, bigText) + extraLines)
             .filter(String::isNotBlank)
+            .filterNot { GuidanceText.withoutLeadingDistance(it).equals(instruction, ignoreCase = true) ||
+                (distanceLabel != "--" && it.trim().equals(distanceLabel, ignoreCase = true)) }
             .joinToString(" · ")
         val remainingKm = Regex(
             """(\d+(?:[.,]\d+)?)\s*km""",

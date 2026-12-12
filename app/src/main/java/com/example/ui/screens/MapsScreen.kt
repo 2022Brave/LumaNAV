@@ -180,7 +180,9 @@ fun MapsScreen(
     val mapStyles = listOf(
         "DARK" to "https://tiles.openfreemap.org/styles/dark",
         "WIREFRAME" to "https://tiles.openfreemap.org/styles/dark",
-        "STREETS" to "https://tiles.openfreemap.org/styles/liberty"
+        "STREETS" to "https://tiles.openfreemap.org/styles/liberty",
+        "FIORD" to "https://tiles.openfreemap.org/styles/fiord",
+        "BRIGHT" to "https://tiles.openfreemap.org/styles/bright"
     )
     var mapStyleIndex by remember { mutableStateOf(0) }
     val activeMapStyle = mapStyles[mapStyleIndex]

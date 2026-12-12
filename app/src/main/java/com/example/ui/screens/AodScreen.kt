@@ -142,7 +142,10 @@ fun AodScreen(
             )
         }
         val compact = maxHeight < 360.dp || maxWidth < 340.dp
-        val guidanceWidth = minOf(maxWidth - 28.dp, 460.dp).coerceAtLeast(0.dp)
+        val guidanceWidth = minOf(maxWidth - 28.dp, 520.dp).coerceAtLeast(0.dp)
+        val speedFontSize = minOf(if (compact) 54f else 76f, maxHeight.value * 0.23f, maxWidth.value * 0.25f)
+            .coerceAtLeast(24f).sp
+        val arrowSize = if (compact) 36.dp else 44.dp
         Column(
             modifier = Modifier.align(Alignment.Center)
                 .offset { IntOffset(shiftX, shiftY) }
@@ -155,7 +158,7 @@ fun AodScreen(
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(if (telemetry.isLiveGpsActive && !telemetry.isLocationFallback && telemetry.reliableSpeed) "$speedVal" else "—",
                         fontFamily = SpaceGroteskFontFamily, fontWeight = FontWeight.SemiBold,
-                        fontSize = if (compact) 40.sp else 54.sp, color = ElectricCyan, maxLines = 1)
+                        fontSize = speedFontSize, color = ElectricCyan, maxLines = 1)
                     Text(unit, color = TextSecondary, style = MaterialTheme.typography.labelMedium)
                 }
             }
@@ -166,7 +169,7 @@ fun AodScreen(
                     Row(Modifier.padding(horizontal = 12.dp, vertical = if (compact) 6.dp else 10.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(maneuverIcon(telemetry.nextTurnInstruction, true), "Next turn",
-                            tint = ElectricCyan, modifier = Modifier.size(30.dp))
+                            tint = ElectricCyan, modifier = Modifier.size(arrowSize))
                         Column(Modifier.weight(1f)) {
                             telemetry.nextTurnDistanceLabel.takeUnless { it.isBlank() || it == "--" }?.let {
                                 Text(it, color = ElectricCyan, style = MaterialTheme.typography.titleMedium, maxLines = 1)

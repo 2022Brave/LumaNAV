@@ -136,7 +136,8 @@ private fun CockpitNativeMapPanel(
         ) {
             Text(
                 text = if (isNavigating) {
-                    "$nextTurnDistance · $nextTurnRoad" + if (routePoints.size < 2) " · SYNC" else ""
+                    com.example.data.maps.GuidanceText.combined(nextTurnDistance, nextTurnRoad) +
+                        if (routePoints.size < 2) " · SYNC" else ""
                 } else if (liveGps) {
                     "GPS LIVE · NO ACTIVE ROUTE"
                 } else {
