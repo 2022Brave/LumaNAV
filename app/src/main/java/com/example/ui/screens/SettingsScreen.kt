@@ -277,15 +277,15 @@ fun SettingsScreen(
                 expanded = dashboardExpanded,
                 onToggle = { dashboardExpanded = !dashboardExpanded }
             ) {
-                Text("Landscape Cockpit Map/Media Layout", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
+                Text("Landscape cockpit proportions", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
                 Text(
-                    "LumaNAV selects portrait or wide cockpit from the available screen size and orientation. This split setting applies only to the wide cockpit.",
+                    "Map / instrument balance on wide screens. Map focus and Media focus retain essential speed and navigation.",
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary
                 )
                 Spacer(Modifier.height(8.dp))
                 GlassSegmentedControl(
-                    labels = DashboardSplitRatio.entries.map { it.label },
+                    labels = listOf("70:30", "60:40", "50:50", "Map focus", "Media focus"),
                     selectedIndex = DashboardSplitRatio.entries.indexOf(settings.dashboardRatio),
                     onSelect = { onSetDashboardRatio(DashboardSplitRatio.entries[it]) },
                     testTags = DashboardSplitRatio.entries.map { "designer_ratio_${it.name}" }
@@ -314,6 +314,20 @@ fun SettingsScreen(
                         onSetHudConfig(settings.hudConfig.copy(cockpitStyle = style, layoutMode = layout))
                     }
                 )
+                Spacer(Modifier.height(12.dp))
+                Text("HUD instrument size", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
+                val sizes = listOf(0.85f, 1f, 1.20f)
+                GlassSegmentedControl(
+                    labels = listOf("Compact", "Standard", "Large"),
+                    selectedIndex = sizes.indices.minByOrNull { kotlin.math.abs(sizes[it] - settings.hudConfig.fontScale) } ?: 1,
+                    onSelect = { onSetHudConfig(settings.hudConfig.copy(fontScale = sizes[it])) }
+                )
+                SettingsToggleRow("Windshield mirror", "Remember mirrored HUD on next launch",
+                    settings.hudConfig.mirrorFlipForWindshield, onCheckedChange = { onSetHudConfig(settings.hudConfig.copy(mirrorFlipForWindshield = it)) })
+                SettingsToggleRow("HUD compass", "Show heading in Arc Gauge",
+                    settings.hudConfig.showCompass, onCheckedChange = { onSetHudConfig(settings.hudConfig.copy(showCompass = it)) })
+                SettingsToggleRow("HUD media", "Show music in Wireframe Map when space permits",
+                    settings.hudConfig.showMediaInfo, onCheckedChange = { onSetHudConfig(settings.hudConfig.copy(showMediaInfo = it)) })
                 Spacer(Modifier.height(14.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -358,7 +372,7 @@ fun SettingsScreen(
                 Spacer(Modifier.height(10.dp))
                 SettingsToggleRow(
                     title = "Lay flat to start HUD",
-                    subtitle = "Use the device motion sensor to open HUD when the phone is placed screen-up and flat. Disabled by default.",
+                    subtitle = "While stopped in Drive, tilt upright then place screen-up flat for 1.5 seconds. Requires fresh GPS speed. Disabled by default.",
                     checked = settings.hudConfig.layFlatToStartHud,
                     testTag = "settings_lay_flat_hud_toggle",
                     onCheckedChange = { onSetHudConfig(settings.hudConfig.copy(layFlatToStartHud = it)) }

@@ -138,7 +138,7 @@ class AuvionyxPreferencesRepository(private val context: Context) {
                 accentChoice = prefs[Keys.HUD_ACCENT]?.let {
                     runCatching { HudAccentChoice.valueOf(it) }.getOrNull()
                 } ?: HudAccentChoice.ELECTRIC_CYAN,
-                fontScale = prefs[Keys.HUD_FONT_SCALE] ?: 1.0f,
+                fontScale = com.example.core.cockpit.CockpitSizing.hudScale(prefs[Keys.HUD_FONT_SCALE] ?: 1.0f),
                 speedPosition = prefs[Keys.HUD_POSITION]?.let {
                     runCatching { HudPosition.valueOf(it) }.getOrNull()
                 } ?: HudPosition.LEFT,
@@ -221,7 +221,7 @@ class AuvionyxPreferencesRepository(private val context: Context) {
         context.auvionyxDataStore.edit { prefs ->
             prefs[Keys.HUD_LAYOUT] = config.layoutMode.name
             prefs[Keys.HUD_ACCENT] = config.accentChoice.name
-            prefs[Keys.HUD_FONT_SCALE] = config.fontScale
+            prefs[Keys.HUD_FONT_SCALE] = com.example.core.cockpit.CockpitSizing.hudScale(config.fontScale)
             prefs[Keys.HUD_POSITION] = config.speedPosition.name
             prefs[Keys.HUD_MIRROR] = config.mirrorFlipForWindshield
             prefs[Keys.HUD_SHOW_SPEED] = config.showSpeedometer

@@ -223,6 +223,9 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
+    com.example.core.cockpit.AutoHudActivation(
+        enabled = settings.hudConfig.layFlatToStartHud && !showBootSplash && activeModule == AuvionyxModule.DRIVE,
+        telemetry = telemetry, onActivate = { if (viewModel.activeModule.value == AuvionyxModule.DRIVE) viewModel.navigateTo(AuvionyxModule.HUD) })
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var dismissedUpdateVersion by remember { mutableStateOf<String?>(null) }

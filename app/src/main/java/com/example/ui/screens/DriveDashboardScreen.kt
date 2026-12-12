@@ -234,34 +234,6 @@ fun DriveDashboardScreen(
     onSeek: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    var flatLaunchConsumed by remember { mutableStateOf(false) }
-    DisposableEffect(settings.hudConfig.layFlatToStartHud) {
-        val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        val sensor = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        val listener = object : SensorEventListener {
-            override fun onSensorChanged(event: SensorEvent) {
-                val x = event.values[0]
-                val y = event.values[1]
-                val z = event.values[2]
-                val screenUpAndFlat = kotlin.math.abs(x) < 2.0f &&
-                    kotlin.math.abs(y) < 2.0f && z > 8.5f
-                if (screenUpAndFlat && !flatLaunchConsumed && settings.hudConfig.layFlatToStartHud) {
-                    flatLaunchConsumed = true
-                    onSelectModule(AuvionyxModule.HUD)
-                } else if (!screenUpAndFlat) {
-                    flatLaunchConsumed = false
-                }
-            }
-
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-        }
-        if (settings.hudConfig.layFlatToStartHud && sensor != null) {
-            manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL)
-        }
-        onDispose { manager.unregisterListener(listener) }
-    }
-
     if (isLandscapeWide) {
         LandscapeCockpitSurface(
             isIdleCockpit = isIdleCockpit,
@@ -333,7 +305,7 @@ private fun LandscapeCockpitSurface(
     val resolved = resolveCockpitDisplay(settings, telemetry, mapsPulse)
     val accent = LocalAuvionyxPalette.current.accentPrimary
     val reducedMotion = LocalAuvionyxMotion.current.reducedMotion
-    var mediaExpanded by remember { mutableStateOf(false) }
+    var mediaExpanded by remember(settings.dashboardRatio) { mutableStateOf(settings.dashboardRatio == DashboardSplitRatio.FULL_MUSIC) }
     BoxWithConstraints(
         modifier = modifier.fillMaxSize().displayCutoutPadding().navigationBarsPadding()
             .background(Color.Black).padding(if (isIdleCockpit) 10.dp else 4.dp)
@@ -341,7 +313,7 @@ private fun LandscapeCockpitSurface(
     ) {
         val cockpitWidth = maxWidth
         val short = maxHeight < 310.dp
-        val instrumentWeight = if (cockpitWidth < 540.dp) 0.38f else 0.34f
+        val instrumentWeight = com.example.core.cockpit.CockpitSizing.instrumentWeight(settings.dashboardRatio, cockpitWidth.value)
         val drivingRestricted = com.example.core.cockpit.LocalCockpitAdaptation.current.drivingRestricted
         val expanded = mediaExpanded && !short && !drivingRestricted
         val mediaHeight by animateDpAsState(
