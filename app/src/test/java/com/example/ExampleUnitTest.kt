@@ -106,6 +106,23 @@ class ExampleUnitTest {
   }
 
   @Test
+  fun recordedNotificationDoesNotRepeatDistanceOrInventTripDistance() {
+    val parsed = LiveGoogleMapsSyncBridge.parseGoogleMapsNotificationText(
+      title = "600 m",
+      text = "600 m · 600 m · Slight right toward Gangtal Benji Rd",
+      bigText = "600 m · Slight right toward Gangtal Benji Rd"
+    )
+    assertEquals("600 m", parsed?.nextTurnDistanceLabel)
+    assertEquals("Slight right toward Gangtal Benji Rd", parsed?.turnInstruction)
+    assertNull(parsed?.remainingDistanceKm)
+    val summaryOnlyDistance = LiveGoogleMapsSyncBridge.parseGoogleMapsNotificationText(
+      title = "Navigation", text = "Turn left", subText = "14 min · 8 km"
+    )
+    assertEquals("--", summaryOnlyDistance?.nextTurnDistanceLabel)
+    assertEquals(8f, summaryOnlyDistance?.remainingDistanceKm ?: 0f, 0.01f)
+  }
+
+  @Test
   fun externalNavigationParser_supportsWazeAndMapplsWithoutInventingMissingFields() {
     val waze = LiveGoogleMapsSyncBridge.parseNavigationNotification(
       packageName = "com.waze",

@@ -27,8 +27,18 @@ class ManeuverDirectionPolicyTest {
         assertEquals(ManeuverDirection.UNKNOWN, ManeuverDirectionPolicy.resolve("Head west or east"))
     }
 
+    @Test fun recordedAndDirectionalManeuversResolve() {
+        assertEquals(ManeuverDirection.SLIGHT_RIGHT, ManeuverDirectionPolicy.resolve("Slight right toward Gangtal Benji Rd"))
+        assertEquals(ManeuverDirection.SLIGHT_LEFT, ManeuverDirectionPolicy.resolve("Keep left"))
+        assertEquals(ManeuverDirection.SLIGHT_RIGHT, ManeuverDirectionPolicy.resolve("600 m · 600 m · Bear right"))
+        assertEquals(ManeuverDirection.SHARP_LEFT, ManeuverDirectionPolicy.resolve("Sharp left"))
+        assertEquals(ManeuverDirection.U_TURN_LEFT, ManeuverDirectionPolicy.resolve("Make a left U-turn"))
+        assertEquals(ManeuverDirection.ARRIVAL, ManeuverDirectionPolicy.resolve("Destination reached"))
+        assertEquals(ManeuverDirection.UNKNOWN, ManeuverDirectionPolicy.resolve("Keep left or right"))
+    }
+
     @Test fun unsupportedOrAmbiguousManeuversStayNeutral() {
-        listOf("", "No active route", "Take the second exit at the roundabout", "Make a U-turn", "Turn left or right", "Make a left U-turn", "Keep right").forEach {
+        listOf("", "No active route", "Take the second exit at the roundabout", "Make a U-turn", "Turn left or right", "Right Lane", "Left Bank Road").forEach {
             assertEquals(it, ManeuverDirection.UNKNOWN, ManeuverDirectionPolicy.resolve(it))
         }
         assertEquals(ManeuverDirection.UNKNOWN, ManeuverDirectionPolicy.resolve("Turn right", active = false))

@@ -5,18 +5,23 @@ package com.example.data.maps
  * Never infer a turn from a street name, destination, or later instruction.
  */
 internal enum class ManeuverDirection {
-    LEFT, RIGHT, SLIGHT_LEFT, SLIGHT_RIGHT, SHARP_LEFT, SHARP_RIGHT, STRAIGHT, NORTH, NORTH_EAST, EAST, SOUTH_EAST, SOUTH, SOUTH_WEST, WEST, NORTH_WEST, UNKNOWN
+    LEFT, RIGHT, SLIGHT_LEFT, SLIGHT_RIGHT, SHARP_LEFT, SHARP_RIGHT, U_TURN_LEFT, U_TURN_RIGHT, ARRIVAL, STRAIGHT, NORTH, NORTH_EAST, EAST, SOUTH_EAST, SOUTH, SOUTH_WEST, WEST, NORTH_WEST, UNKNOWN
 }
 
 internal object ManeuverDirectionPolicy {
-    private val distancePrefix = Regex(
-        """^(?:in\s+)?\d+(?:[.,]\d+)?\s*(?:km|m|mi|ft)\s*[,:·-]?\s*""",
-        RegexOption.IGNORE_CASE
-    )
     private val turn = Regex(
-        """^(?:turn|make\s+a)\s+(?:(slight|sharp)\s+)?(left|right)\b""",
+        """^(?:turn\s+|make\s+a\s+)?(?:(slight|sharp)\s+)?(left|right)\b""",
         RegexOption.IGNORE_CASE
     )
+    private val directionalBranch = Regex(
+        """^(?:keep|bear|fork|merge|exit|take\s+(?:the\s+)?(?:exit|ramp))\s+(left|right)\b""",
+        RegexOption.IGNORE_CASE
+    )
+    private val uTurn = Regex(
+        """^(?:make\s+a\s+|turn\s+)?(left|right)\s+u[\s-]?turn\b""",
+        RegexOption.IGNORE_CASE
+    )
+    private val arrival = Regex("""^(?:you\s+have\s+arrived|arriv(?:e|ed)\s+at|destination\s+reached)\b""", RegexOption.IGNORE_CASE)
     private val straight = Regex(
         """^(?:continue|go|head)\s+straight\b""",
         RegexOption.IGNORE_CASE
@@ -29,9 +34,20 @@ internal object ManeuverDirectionPolicy {
 
     fun resolve(instruction: String, active: Boolean = true): ManeuverDirection {
         if (!active) return ManeuverDirection.UNKNOWN
-        val text = instruction.trim().replaceFirst(distancePrefix, "")
+        val text = GuidanceText.withoutLeadingDistance(instruction)
+        if (arrival.containsMatchIn(text)) return ManeuverDirection.ARRIVAL
+        uTurn.find(text)?.let {
+            if (ambiguousTail.containsMatchIn(text.substring(it.range.last + 1))) return ManeuverDirection.UNKNOWN
+            return if (it.groupValues[1].equals("left", true)) ManeuverDirection.U_TURN_LEFT else ManeuverDirection.U_TURN_RIGHT
+        }
+        directionalBranch.find(text)?.let {
+            if (ambiguousTail.containsMatchIn(text.substring(it.range.last + 1))) return ManeuverDirection.UNKNOWN
+            return if (it.groupValues[1].equals("left", true)) ManeuverDirection.SLIGHT_LEFT else ManeuverDirection.SLIGHT_RIGHT
+        }
         val match = turn.find(text)
         if (match != null) {
+            // A bare Left/Right may be a street name; require a maneuver qualifier.
+            if (match.value.equals("left", true) || match.value.equals("right", true)) return ManeuverDirection.UNKNOWN
             if (ambiguousTail.containsMatchIn(text.substring(match.range.last + 1))) {
                 return ManeuverDirection.UNKNOWN
             }

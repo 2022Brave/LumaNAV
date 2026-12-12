@@ -270,6 +270,7 @@ fun NativeMapLibreView(
                     )
                 }
                 if (wireframeMode) applyLumaNavWireframe(style)
+                else if (!loadingFallback && styleUri == AUVIONYX_DARK_STYLE) improveDarkRoadContrast(style)
                 styleError = null
                 loadedStyle = style
                 styleLoaded = true
@@ -511,6 +512,20 @@ fun NativeMapLibreView(
  * OpenFreeMap exposes OSM building polygons in the "building" vector source-layer.
  * Extrusion heights are only available where OSM contributors supplied building data.
  */
+
+/** Preserve provider widths/filters/labels; adjust only known transportation line families.
+ * Do not recolor waterways, boundaries, railways, route or position overlays.
+ */
+private fun improveDarkRoadContrast(style: Style) {
+    style.layers.filterIsInstance<LineLayer>().forEach { layer ->
+        val id = layer.id.lowercase()
+        if (id == ROUTE_LAYER_ID || !id.startsWith("road_") ||
+            id.contains("casing") || id.contains("rail") || id.contains("path")) return@forEach
+        val color = if (id.contains("motorway") || id.contains("trunk") || id.contains("primary"))
+            "#879AA5" else "#586B75"
+        layer.setProperties(lineColor(color))
+    }
+}
 
 private fun applyLumaNavWireframe(style: Style) {
     val hasBackgroundLayer = style.layers.any { it is BackgroundLayer }
