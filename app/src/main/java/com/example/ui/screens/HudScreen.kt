@@ -244,7 +244,8 @@ fun HudScreen(
                 BoxWithConstraints(
                     modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp, vertical = 4.dp)
                 ) {
-                    val sideBySide = maxWidth >= 480.dp
+                    val contentWidth = maxWidth
+                    val sideBySide = contentWidth >= 480.dp
                     val showMusic = maxHeight >= (if (sideBySide) 76.dp else 184.dp)
                     if (sideBySide) {
                         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
@@ -261,7 +262,7 @@ fun HudScreen(
                                     isExternalSessionActive = mediaState.isExternalSessionActive,
                                     accent = hudAccent, onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) },
                                     onPrevious = onPrevTrack, onPlayPause = onPlayPause, onNext = onNextTrack,
-                                    modifier = Modifier.width(280.dp)
+                                    modifier = Modifier.width(minOf(280.dp, contentWidth * 0.58f))
                                 )
                             }
                         }
@@ -388,6 +389,7 @@ private fun ArcGaugeHudLayout(
         ) {
             val availableWidth = maxWidth
             val availableHeight = maxHeight
+            val compactPanel = availableHeight < 300.dp
             if (availableHeight > availableWidth) {
                 Column(
                     modifier = Modifier.fillMaxSize(),
@@ -406,6 +408,7 @@ private fun ArcGaugeHudLayout(
                         headingDegrees = headingDegrees,
                         isNavigating = isNavigating,
                         accent = accent,
+                        compact = compactPanel,
                         modifier = Modifier.fillMaxWidth().weight(1f)
                     )
                 }
@@ -423,6 +426,7 @@ private fun ArcGaugeHudLayout(
                         headingDegrees = headingDegrees,
                         isNavigating = isNavigating,
                         accent = accent,
+                        compact = compactPanel,
                         modifier = Modifier.weight(0.56f).fillMaxHeight()
                     )
                 }
@@ -436,6 +440,7 @@ private fun ArcGaugeTelemetryPanel(
     headingDegrees: Int,
     isNavigating: Boolean,
     accent: Color,
+    compact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val distanceValue = telemetry.tripDistanceKm.takeIf { it > 0f }?.let {
@@ -443,13 +448,13 @@ private fun ArcGaugeTelemetryPanel(
     } ?: "--"
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 12.dp)
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp)
         ) {
-            Row(modifier = Modifier.fillMaxWidth()) {
+            if (!compact) Row(modifier = Modifier.fillMaxWidth()) {
                 ArcGaugeMetric("TOP SPEED", if (telemetry.isTripActive) telemetry.tripTopSpeedKmh.toString() else "--", "km/h", accent, Modifier.weight(1f))
                 ArcGaugeMetric("AVG SPEED", if (telemetry.isTripActive) "%.1f".format(telemetry.tripAverageSpeedKmh) else "--", "km/h", accent, Modifier.weight(1f))
             }
@@ -480,7 +485,7 @@ private fun ArcGaugeTelemetryPanel(
             shape = RoundedCornerShape(18.dp)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = if (compact) 6.dp else 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -496,7 +501,7 @@ private fun ArcGaugeTelemetryPanel(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isNavigating) telemetry.nextTurnDistanceLabel else "READY",
+                        text = if (isNavigating) telemetry.nextTurnDistanceLabel.takeUnless { it.isBlank() || it == "--" } ?: "GUIDANCE" else "READY",
                         color = accent,
                         style = MaterialTheme.typography.labelLarge
                     )
@@ -585,7 +590,7 @@ private fun HudMapGuidance(
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = if (isNavigating) telemetry.nextTurnDistanceLabel else if (hasGps) "READY" else "WAITING FOR GPS",
+                    text = if (isNavigating) telemetry.nextTurnDistanceLabel.takeUnless { it.isBlank() || it == "--" } ?: "GUIDANCE" else if (hasGps) "READY" else "WAITING FOR GPS",
                     color = GlassWhite, fontFamily = SpaceGroteskFontFamily,
                     fontWeight = FontWeight.Bold, fontSize = 24.sp, maxLines = 1
                 )
@@ -617,19 +622,20 @@ private fun HudSpeedometerGauge(
     compact: Boolean = false
 ) {
     val boxSize = if (compact) 140.dp else 220.dp
-    val fontSize = if (compact) 38.sp else 68.sp
     val speedGlow by androidx.compose.animation.core.animateFloatAsState(
         targetValue = 0.20f + (speed.toFloat() / maxSpeed.coerceAtLeast(1)).coerceIn(0f, 1f) * 0.48f,
         animationSpec = androidx.compose.animation.core.tween(if (LocalAuvionyxMotion.current.reducedMotion) 0 else 250),
         label = "speedReactiveArcGlow"
     )
-    Box(
-        modifier = Modifier
-            .testTag("hud_speedometer")
-            .size(boxSize),
+    BoxWithConstraints(
+        modifier = Modifier.testTag("hud_speedometer").size(boxSize),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        val diameter = minOf(maxWidth, maxHeight)
+        val digits = if (speed < 0) "—" else speed.toString()
+        val fontSize = com.example.ui.components.fitSpeedNumerals(diameter.value, digits.length,
+            androidx.compose.ui.platform.LocalDensity.current.fontScale, true).sp
+        Canvas(modifier = Modifier.size(diameter)) {
             val stroke = if (compact) 6.dp.toPx() else 9.dp.toPx()
             val inset = stroke / 2f + 4.dp.toPx()
             if (size.width <= inset * 2 || size.height <= inset * 2) return@Canvas
@@ -688,7 +694,9 @@ private fun HudSpeedometerGauge(
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = if (speed < 0) "—" else "$speed",
+                text = digits,
+                maxLines = 1,
+                softWrap = false,
                 fontFamily = SpaceGroteskFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = fontSize,

@@ -43,6 +43,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
+import com.example.ui.components.fitSpeedNumerals
+import com.example.ui.theme.SpaceGroteskFontFamily
 import androidx.compose.ui.unit.sp
 import com.example.data.model.VehicleTelemetry
 import com.example.ui.components.ActiveSpeedometerCard
@@ -118,6 +121,9 @@ internal fun PrecisionSpeedInstrument(
         shape = RoundedCornerShape(18.dp)) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(5.dp), contentAlignment = Alignment.Center) {
             val diameter = minOf(maxWidth, maxHeight).coerceAtMost(240.dp)
+            val digits = if (live) speed.toString() else "—"
+            val fontScale = LocalDensity.current.fontScale
+            val numberSize = fitSpeedNumerals(diameter.value, digits.length, fontScale, analog)
             Box(Modifier.size(diameter), contentAlignment = Alignment.Center) {
                 if (analog) Canvas(Modifier.fillMaxSize()) {
                     val stroke = 3.dp.toPx()
@@ -137,11 +143,11 @@ internal fun PrecisionSpeedInstrument(
                     }
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (live) "$speed" else "—", color = GlassWhite,
-                        fontSize = (diameter.value * if (analog) 0.34f else 0.48f).coerceIn(26f, 96f).sp,
-                        fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(digits, color = GlassWhite,
+                        fontFamily = SpaceGroteskFontFamily, fontSize = numberSize.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     Text(unit.uppercase(), color = TextSecondary, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                    Text(if (live) heading else "GPS pending", color = accent,
+                    if (diameter >= 104.dp) Text(if (live) heading else "GPS pending", color = accent,
                         style = MaterialTheme.typography.labelSmall, maxLines = 1)
                 }
             }
