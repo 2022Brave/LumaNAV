@@ -1,9 +1,9 @@
 {
-  "versionCode": 179708850,
-  "versionName": "1.0.179708850",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-48990198769/LumaNAV-dev-1.0.179708850.apk",
-  "notes": "# What's New in This Update\n\n- Stabilize external guidance, normalize maneuver arrows, brighten maps and enlarge AOD\n\n- Add persistent route preferences and provider-backed lane guidance\n\n- Harden parked optical lens, session transport, compact layouts, GPS timing and thermal budgets\n\n- Unify GPS speed trust and preserve trip continuity through missing fixes\n\n- Harden GPS speed trust, driving focus, reconnect recovery and journey privacy\n\n- Capture responsive layout widths before entering nested Compose scopes\n\n- Refine cockpit typography, responsive gauges, AOD guidance and reduced-motion chrome\n\n- Preserve cached maps and provide route-only offline fallback with reconnect recovery\n\n- Add optional adaptive day-night cockpit and driving focus with compact layout refinements\n\n- Persist resumable journeys and handle offline routing with bounded retries",
-  "commit": "27cd055f5b273bc11169be6ef3f2ba035e2b2305",
+  "versionCode": 179709191,
+  "versionName": "1.0.179709191",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-48995985544/LumaNAV-dev-1.0.179709191.apk",
+  "notes": "# What's New in This Update\n\n- Use precise GPS distances for route selection and arrival thresholds\n\n- Add provider route alternatives and distance-based corridor stop discovery\n\n- Stabilize external guidance, normalize maneuver arrows, brighten maps and enlarge AOD\n\n- Add persistent route preferences and provider-backed lane guidance\n\n- Harden parked optical lens, session transport, compact layouts, GPS timing and thermal budgets\n\n- Unify GPS speed trust and preserve trip continuity through missing fixes\n\n- Harden GPS speed trust, driving focus, reconnect recovery and journey privacy\n\n- Capture responsive layout widths before entering nested Compose scopes\n\n- Refine cockpit typography, responsive gauges, AOD guidance and reduced-motion chrome\n\n- Preserve cached maps and provide route-only offline fallback with reconnect recovery",
+  "commit": "fed06f53e7d071325791eeaecac71fe91c6fceb7",
   "channel": "development",
-  "buildNumber": "599"
+  "buildNumber": "602"
 }
