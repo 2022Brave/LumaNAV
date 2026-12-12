@@ -214,7 +214,11 @@ fun MapsScreen(
                 modifier = Modifier.fillMaxWidth().testTag("maps_nav_toggle")
             )
             }
-            if (mapsPulse.awaitingJourneyResume || mapsPulse.routeOffline) {
+            if (mapsPulse.isNavigating && !mapsPulse.isExternalGoogleMapsSyncActive && telemetry.isLiveGpsActive) {
+                com.example.ui.components.LaneGuidanceStrip(telemetry.nextTurnLanes, accent)
+            }
+            if (mapsPulse.awaitingJourneyResume || mapsPulse.routeOffline ||
+                (mapsPulse.routeRequested && !mapsPulse.isNavigating)) {
                 Text(mapsPulse.destinationSearchMessage.orEmpty(), color = TextSecondary,
                     style = MaterialTheme.typography.bodySmall, maxLines = 3)
             }

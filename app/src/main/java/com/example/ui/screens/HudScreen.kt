@@ -512,6 +512,8 @@ private fun ArcGaugeTelemetryPanel(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (isNavigating && telemetry.isLiveGpsActive && !compact)
+                        com.example.ui.components.LaneGuidanceStrip(telemetry.nextTurnLanes, accent)
                 }
             }
         }
@@ -600,6 +602,7 @@ private fun HudMapGuidance(
                     maxLines = 2, overflow = TextOverflow.Ellipsis
                 )
                 if (isNavigating) {
+                    if (telemetry.isLiveGpsActive) com.example.ui.components.LaneGuidanceStrip(telemetry.nextTurnLanes, accent)
                     Text(
                         text = listOfNotNull(telemetry.etaTimeLabel.takeIf { it.isNotBlank() && it != "--:--" }?.let { "ETA $it" },
                             telemetry.remainingDistanceKm.takeIf { it > 0f }?.let { formatNavigationDistance(it) },

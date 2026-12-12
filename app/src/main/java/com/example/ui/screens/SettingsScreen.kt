@@ -106,7 +106,8 @@ fun SettingsScreen(
     allowRenderingLab: Boolean = false,
     onSetAutomaticDayNight: (Boolean) -> Unit = {},
     onSetNightDimming: (Boolean) -> Unit = {},
-    onSetDrivingFocus: (Boolean) -> Unit = {}
+    onSetDrivingFocus: (Boolean) -> Unit = {},
+    onSetRouteAvoidance: (com.example.data.maps.RouteAvoidance, Boolean) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val accent = LocalAuvionyxPalette.current.accentPrimary
@@ -380,6 +381,16 @@ fun SettingsScreen(
                     testTag = "settings_metric_toggle",
                     onCheckedChange = onSetMetricUnits
                 )
+                Spacer(Modifier.height(10.dp))
+                Text("Route preferences · applied on the next route or reroute", color = GlassWhite,
+                    style = MaterialTheme.typography.titleSmall)
+                Text("Best effort, not guaranteed exclusions. Uses Valhalla when any preference is enabled.",
+                    color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                com.example.data.maps.RouteAvoidance.entries.forEach { option ->
+                    SettingsToggleRow(title = option.label, subtitle = "Prefer routes without " + option.roadLabel,
+                        checked = settings.routingPreferences.enabled(option),
+                        onCheckedChange = { onSetRouteAvoidance(option, it) })
+                }
                 Spacer(Modifier.height(10.dp))
                 SettingsToggleRow(
                     title = "Traffic Pulse Overlay Default",

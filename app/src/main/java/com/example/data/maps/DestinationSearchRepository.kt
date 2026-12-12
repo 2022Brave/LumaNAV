@@ -307,7 +307,8 @@ class DestinationSearchRepository(private val context: Context) {
         startLon: Double,
         endLat: Double,
         endLon: Double,
-        destinationFallbackName: String
+        destinationFallbackName: String,
+        preferences: RoutingPreferences = RoutingPreferences()
     ): LiveDrivingRoute? = withContext(Dispatchers.IO) {
         if (!isNetworkOnline()) return@withContext null
 
@@ -320,6 +321,9 @@ class DestinationSearchRepository(private val context: Context) {
                         JSONObject().put("lat", startLat).put("lon", startLon)
                     ).put(JSONObject().put("lat", endLat).put("lon", endLon)))
                     put("costing", "auto")
+                    put("turn_lanes", true)
+                    if (preferences.hasAvoidance) put("costing_options",
+                        JSONObject().put("auto", JSONObject(preferences.costingOptions())))
                     put("units", "kilometers")
                     put("directions_options", JSONObject().put("units", "kilometers"))
                 }
@@ -342,7 +346,10 @@ class DestinationSearchRepository(private val context: Context) {
             }.getOrNull()
         }
 
-        valhalla ?: runCatching {
+        // The public fallback does not promise equivalent costing preferences.
+        // Never silently ignore the user's requested avoidance options.
+        if (valhalla != null || preferences.hasAvoidance) return@withContext valhalla
+        runCatching {
             val urlStr = String.format(
                 Locale.US,
                 "https://router.project-osrm.org/route/v1/driving/%.6f,%.6f;%.6f,%.6f?overview=full&geometries=geojson&steps=true",
@@ -397,7 +404,8 @@ class DestinationSearchRepository(private val context: Context) {
                 if (i > 0) {
                     val text = item.optString("instruction").takeIf { it.isNotBlank() }
                     if (text != null) add(RouteManeuver(along, item.optJSONArray("street_names")?.optString(0)
-                        ?.takeIf { it.isNotBlank() } ?: destinationFallbackName, text))
+                        ?.takeIf { it.isNotBlank() } ?: destinationFallbackName, text,
+                        parseValhallaLanes(item.optJSONArray("lanes"))))
                 }
                 along += item.optDouble("length", 0.0).takeIf { it.isFinite() && it >= 0.0 }?.times(1000.0) ?: 0.0
             }
