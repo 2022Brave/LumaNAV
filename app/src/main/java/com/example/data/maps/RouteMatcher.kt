@@ -36,6 +36,18 @@ class PreparedRoute internal constructor(private val route: List<Pair<Double, Do
     }
     val lengthMeters: Double get() = cumulative.last()
 
+    /** Interpolate by physical distance, independent of vertex density. */
+    fun pointAtFraction(fraction: Double): Pair<Double, Double> {
+        val distance = fraction.coerceIn(0.0, 1.0) * lengthMeters
+        val index = (1..route.lastIndex).firstOrNull { cumulative[it] >= distance } ?: route.lastIndex
+        val a = route[index - 1]
+        val b = route[index]
+        val span = cumulative[index] - cumulative[index - 1]
+        val t = if (span > 0.0) ((distance - cumulative[index - 1]) / span).coerceIn(0.0, 1.0) else 0.0
+        return (a.first + (b.first - a.first) * t) to
+            longitudeDelta(a.second + longitudeDelta(b.second - a.second) * t)
+    }
+
     fun match(latitude: Double, longitude: Double, preferredFraction: Double? = null,
         allowedFraction: ClosedFloatingPointRange<Double>? = null): RouteMatch? {
         if (!validCoordinate(latitude, longitude) || lengthMeters <= 0.0) return null

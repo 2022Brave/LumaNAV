@@ -1,0 +1,6 @@
+# Navigation A2 — alternatives and corridor stops
+
+- Request up to two alternative routes with Valhalla or OSRM only for initial stopped departure. Preserve primary-only fallback and existing route avoidance behavior. Keep each alternative's geometry, duration and maneuvers. Primary starts as before; route cards allow changing active geometry while stopped with fresh GPS, within 50 m of departure and 120 seconds, same routing preferences. Clear offers on movement, GPS loss, rerouting or destination change.
+- Add food and EV charging queries alongside fuel/coffee/parking. Bias one search 5 km ahead using physical route length, filter matches to next 10 km and within 1.5 km geometric proximity. Without native route, restrict to 5 km of trusted location. Search is not exhaustive, facilities or access not independently verified, no detour/availability claims.
+- Speed limits remain unknown: route costing speeds are not legal speed limits. Need verified edge-level data and map matching before showing a posted limit. No production road vision.
+- API docs: https://valhalla.github.io/valhalla/api/route/api-reference/ and https://project-osrm.org/docs/v5.15.2/api/. Hardware and live endpoint validation pending.

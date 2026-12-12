@@ -311,6 +311,16 @@ fun MapsScreen(
                     Text("COFFEE", color = GlassWhite, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp))
                 }
                 Surface(
+                    onClick = { onSearchPitStop("restaurant") },
+                    color = Color(0xFF0E1522), shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, GlassWhite.copy(alpha = 0.12f))
+                ) { Text("FOOD", color = GlassWhite, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) }
+                Surface(
+                    onClick = { onSearchPitStop("charging station") },
+                    color = Color(0xFF0E1522), shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, GlassWhite.copy(alpha = 0.12f))
+                ) { Text("EV CHARGING", color = GlassWhite, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) }
+                Surface(
                     onClick = { onSearchPitStop("parking") },
                     color = Color(0xFF0E1522),
                     shape = RoundedCornerShape(50),
@@ -585,6 +595,10 @@ fun MapsScreen(
                             }
                         }
                     } else {
+                        if (mapsPulse.routes.size > 1) item {
+                            Text("Compare routes · choose while stopped near departure", color = TextSecondary,
+                                style = MaterialTheme.typography.labelSmall)
+                        }
                         items(mapsPulse.routes, key = { it.id }) { route ->
                             Surface(
                                 color = if (route.isSelected) DeepBlue.copy(alpha = 0.30f) else Color(0xFF0A0E14),
@@ -627,11 +641,14 @@ fun MapsScreen(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
+                                        Text(if (route.isSelected) "ACTIVE" else "USE ROUTE",
+                                            color = if (route.isSelected) accent else TextSecondary,
+                                            style = MaterialTheme.typography.labelSmall)
                                         // These keyless routing providers do not supply live traffic.
                                     }
                                     Spacer(Modifier.height(4.dp))
                                     Text(
-                                        text = "${route.viaRoad} · ${route.durationMin} min (${formatNavigationDistance(route.distanceKm)})",
+                                        text = "${route.viaRoad} · ${route.durationMin} min est. · ${formatNavigationDistance(route.distanceKm)}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = TextSecondary
                                     )
