@@ -17,6 +17,7 @@ internal object ExperimentalMapRefraction {
     private const val SOURCE = """
         uniform shader scene;
         uniform float2 bounds;
+        uniform float maxDisplacement;
         half4 main(float2 p) {
             float2 center = bounds * float2(0.5, 0.50);
             float2 extent = bounds * float2(0.34, 0.24);
@@ -31,12 +32,19 @@ internal object ExperimentalMapRefraction {
             float len = length(outside);
             float2 normal = len > 0.001 ? sign(delta)*outside/len :
                 (q.x > q.y ? float2(sign(delta.x),0.0) : float2(0.0,sign(delta.y)));
-            float2 samplePoint = clamp(p - normal * bevel * edge * edge * 0.75,
-                float2(0.0), max(bounds-float2(1.0),float2(0.0)));
+            // Bound displacement in physical pixels so large or high-density displays
+            // do not distort roads excessively. Dispersion stays at the curved rim.
+            float2 hi = max(bounds-float2(1.0),float2(0.0));
+            float shift = min(bevel * 0.75, maxDisplacement) * edge * edge;
+            float2 samplePoint = clamp(p - normal * shift, float2(0.0), hi);
+            float split = min(shift * 0.075, 1.5);
             half4 color = scene.eval(samplePoint);
+            half red = scene.eval(clamp(samplePoint + normal * split,float2(0.0),hi)).r;
+            half blue = scene.eval(clamp(samplePoint - normal * split,float2(0.0),hi)).b;
+            half3 refracted = min(half3(red,color.g,blue),half3(color.a));
             float light = clamp(dot(normal,float2(-0.6,-0.8)),0.0,1.0);
             float rim = exp(-abs(d+1.5)/max(1.0,bevel*0.12));
-            half3 rgb = mix(color.rgb, half3(0.85,0.94,0.98), half(clamp(0.035+edge*light*0.14+rim*0.2,0.0,0.4)));
+            half3 rgb = mix(refracted, half3(0.85,0.94,0.98) * color.a, half(clamp(0.035+edge*light*0.14+rim*0.2,0.0,0.4)));
             return half4(rgb,color.a);
         }
     """
@@ -57,7 +65,11 @@ internal object ExperimentalMapRefraction {
         fun update() {
             if (disposed || root.width <= 0 || root.height <= 0) return
             val texture = findTexture(root)
-            if (texture == null || !texture.isHardwareAccelerated) {
+            if (texture == null || !texture.isHardwareAccelerated || !texture.isAvailable) {
+                target?.setRenderEffect(null)
+                target = null
+                lastWidth = -1
+                lastHeight = -1
                 report("Texture input unavailable · original map")
                 return
             }
@@ -70,19 +82,34 @@ internal object ExperimentalMapRefraction {
             val ok = runCatching {
                 val shader = RuntimeShader(SOURCE)
                 shader.setFloatUniform("bounds", texture.width.toFloat(), texture.height.toFloat())
+                shader.setFloatUniform("maxDisplacement", (12f * texture.resources.displayMetrics.density).coerceIn(1f, 32f))
                 texture.setRenderEffect(RenderEffect.createRuntimeShaderEffect(shader, "scene"))
             }.isSuccess
             if (!ok) texture.setRenderEffect(null)
             report(if (ok) "Effect requested · check the centre lens visually" else "Shader unavailable · original map")
         }
         val listener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> update() }
+        val attachListener = object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { update() }
+            override fun onViewDetachedFromWindow(v: View) {
+                target?.setRenderEffect(null)
+                target = null
+                lastWidth = -1
+                lastHeight = -1
+            }
+        }
         root.addOnLayoutChangeListener(listener)
+        root.addOnAttachStateChangeListener(attachListener)
         val pending = Runnable { update() }
         root.post(pending)
+        // Texture availability can lag the first root layout. Retry once only,
+        // rather than polling or reading back the map every frame.
+        root.postDelayed(pending, 750L)
         return {
             disposed = true
             root.removeCallbacks(pending)
             root.removeOnLayoutChangeListener(listener)
+            root.removeOnAttachStateChangeListener(attachListener)
             target?.setRenderEffect(null)
             target = null
         }
