@@ -6,6 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -116,7 +120,7 @@ fun AodScreen(
     val speedVal = if (useMetricUnits) telemetry.speedKmh else (telemetry.speedKmh * 0.621371f).toInt()
     val unit = if (useMetricUnits) "km/h" else "mph"
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
@@ -126,7 +130,7 @@ fun AodScreen(
     ) {
         if (aodStyle == AodStyle.MAP) {
             NativeMapLibreView(
-                currentLocation = currentLocation,
+                currentLocation = currentLocation.takeIf { telemetry.isLiveGpsActive && !telemetry.isLocationFallback },
                 routePoints = routePoints,
                 headingDegrees = headingDegrees,
                 accent = ElectricCyan,
@@ -137,76 +141,52 @@ fun AodScreen(
                 ambientMode = true
             )
         }
+        val compact = maxHeight < 360.dp || maxWidth < 340.dp
+        val guidanceWidth = minOf(maxWidth - 28.dp, 460.dp).coerceAtLeast(0.dp)
         Column(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .offset { IntOffset(shiftX, shiftY) },
+            modifier = Modifier.align(Alignment.Center)
+                .offset { IntOffset(shiftX, shiftY) }
+                .padding(horizontal = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 12.dp)
         ) {
-            Text(
-                text = "LumaNAV · ${aodStyle.label}",
-                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 2.5.sp),
-                color = ElectricCyan.copy(alpha = 0.72f)
-            )
-
-            Text(
-                text = if (telemetry.isLiveGpsActive) "$speedVal $unit" else "— $unit",
-                fontFamily = SpaceGroteskFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = if (aodStyle == AodStyle.MAP) 40.sp else 34.sp,
-                color = ElectricCyan.copy(alpha = 0.92f)
-            )
-            if (hasActiveMedia && !nowPlayingTitle.isNullOrBlank()) {
-                Text(
-                    text = "♪ $nowPlayingTitle · ${nowPlayingArtist.orEmpty()}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = GlassWhite.copy(alpha = 0.48f),
-                    maxLines = 1
-                )
+            Surface(color = Color.Black.copy(alpha = 0.90f), shape = RoundedCornerShape(22.dp)) {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = if (compact) 4.dp else 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(if (telemetry.isLiveGpsActive && !telemetry.isLocationFallback) "$speedVal" else "—",
+                        fontFamily = SpaceGroteskFontFamily, fontWeight = FontWeight.SemiBold,
+                        fontSize = if (compact) 40.sp else 54.sp, color = ElectricCyan, maxLines = 1)
+                    Text(unit, color = TextSecondary, style = MaterialTheme.typography.labelMedium)
+                }
             }
-
-            when (aodStyle) {
-                AodStyle.MAP -> {
-                    Text(
-                        text = if (isNavigating) telemetry.destinationLabel.takeIf { it.isNotBlank() }?.let { "TO · $it" } ?: "ACTIVE NAVIGATION" else "NO ACTIVE ROUTE",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = GlassWhite,
-                        modifier = Modifier.padding(top = 56.dp)
-                    )
-                    Surface(
-                        color = Color(0xB8000810),
-                        shape = RoundedCornerShape(18.dp),
-                        border = BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.26f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = maneuverIcon(telemetry.nextTurnInstruction, isNavigating),
-                                contentDescription = "Next turn",
-                                tint = ElectricCyan,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Text(
-                                text = if (isNavigating) listOfNotNull(telemetry.nextTurnDistanceLabel.takeIf { it.isNotBlank() && it != "--" }, telemetry.nextTurnInstruction).joinToString(" · ") else "No active route",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = GlassWhite.copy(alpha = 0.92f),
-                                maxLines = 2
-                            )
+            if (isNavigating) {
+                Surface(color = Color(0xE6000810), shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(0.8.dp, ElectricCyan.copy(alpha = 0.32f)),
+                    modifier = Modifier.width(guidanceWidth)) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = if (compact) 6.dp else 10.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(maneuverIcon(telemetry.nextTurnInstruction, true), "Next turn",
+                            tint = ElectricCyan, modifier = Modifier.size(30.dp))
+                        Column(Modifier.weight(1f)) {
+                            telemetry.nextTurnDistanceLabel.takeUnless { it.isBlank() || it == "--" }?.let {
+                                Text(it, color = ElectricCyan, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                            }
+                            Text(telemetry.nextTurnInstruction.ifBlank { telemetry.nextTurnRoad },
+                                color = GlassWhite, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (!compact && telemetry.destinationLabel.isNotBlank()) Text(telemetry.destinationLabel,
+                                color = TextSecondary, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
-
+            } else {
+                Text("NO ACTIVE ROUTE", color = GlassWhite, style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.background(Color.Black.copy(alpha = 0.85f), RoundedCornerShape(10.dp)).padding(6.dp))
             }
-
-            Text(
-                text = "AMOLED Low-Power Pixel-Shift Active",
-                style = MaterialTheme.typography.labelSmall,
-                color = TextMuted
-            )
+            if (!compact && hasActiveMedia && !nowPlayingTitle.isNullOrBlank()) {
+                Text("♪ $nowPlayingTitle", style = MaterialTheme.typography.labelMedium,
+                    color = GlassWhite.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.background(Color.Black.copy(alpha = 0.85f), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
+            }
         }
 
         // Controls fade away after four seconds to keep the AOD canvas quiet.
@@ -231,6 +211,7 @@ fun AodScreen(
                     border = BorderStroke(1.dp, ElectricCyan),
                     modifier = Modifier
                         .testTag("aod_wake_button")
+                        .heightIn(min = 48.dp)
                         .clickable(onClick = onExitAod)
                 ) {
                     Row(

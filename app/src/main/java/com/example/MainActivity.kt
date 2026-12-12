@@ -276,6 +276,7 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
         highContrast = settings.daylightHighContrast || (settings.automaticDayNight && cockpit.lightMode == CockpitLightMode.DAY),
         cockpit = cockpit
     ) {
+        val chromeReduced = LocalAuvionyxMotion.current.reducedMotion
         if (showBootSplash) {
             BootSplashScreen(onBootComplete = { viewModel.finishBootSplash() })
             return@AuvionyxTheme
@@ -421,10 +422,10 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                             AnimatedVisibility(
                                 visible = !cockpitIdleActive && !isHudMode && !isMapsFullscreen &&
                                     (activeModule != AuvionyxModule.MUSIC || isMusicChromeVisible),
-                                enter = fadeIn(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) +
+                                enter = if (chromeReduced) EnterTransition.None else fadeIn(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) +
                                     expandHorizontally(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) +
                                     slideInHorizontally(LumaMotion.LaminarIntOffsetSpec) { -it / 3 },
-                                exit = fadeOut(tween(LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing)) +
+                                exit = if (chromeReduced) ExitTransition.None else fadeOut(tween(LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing)) +
                                     shrinkHorizontally(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) +
                                     slideOutHorizontally(LumaMotion.LaminarIntOffsetSpec) { -it / 3 }
                             ) {
@@ -471,9 +472,9 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                                 androidx.compose.animation.AnimatedVisibility(
                                     visible = !isHudMode,
                                     modifier = Modifier.align(Alignment.BottomCenter),
-                                    enter = fadeIn(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) +
+                                    enter = if (chromeReduced) EnterTransition.None else fadeIn(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) +
                                         slideInVertically(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) { it / 2 },
-                                    exit = fadeOut(tween(LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing)) +
+                                    exit = if (chromeReduced) ExitTransition.None else fadeOut(tween(LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing)) +
                                         slideOutVertically(tween(LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing)) { it / 2 }
                                 ) {
                                     SmartphoneBottomNavBar(
@@ -671,12 +672,13 @@ private fun MusicAwareBottomDock(
     onSelectModule: (AuvionyxModule) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val reduced = LocalAuvionyxMotion.current.reducedMotion
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = fadeIn(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) +
+        enter = if (reduced) EnterTransition.None else fadeIn(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) +
             slideInVertically(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) { it / 2 },
-        exit = fadeOut(tween(LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing)) +
+        exit = if (reduced) ExitTransition.None else fadeOut(tween(LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing)) +
             slideOutVertically(tween(LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing)) { it / 2 }
     ) {
         SmartphoneBottomNavBar(activeModule = activeModule, onSelectModule = onSelectModule)
@@ -705,7 +707,7 @@ private fun SmartphoneBottomNavBar(
         label = "liquidDockLens"
     )
     Surface(
-        modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 14.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 5.dp, vertical = 3.dp),
         color = Color(0x99101519),
         shape = RoundedCornerShape(28.dp),
         border = BorderStroke(0.7.dp, GlassWhite.copy(alpha = 0.20f))

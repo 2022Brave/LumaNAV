@@ -1,0 +1,5 @@
+# Premium visual finishing
+
+Shared title-small/body-small typography now uses the bundled type families consistently. Critical speed numerals use an instrument-size/digit-count budget (heuristic; not a measured glyph guarantee). AOD prioritizes speed and maneuver, caps width, removes redundant text and preserves pixel-shift. Short HUD layouts prioritize turn guidance and remaining trip metrics. Portrait Drive sizes the speed instrument to available width and primary playback targets are 48dp. Music panels scroll on constrained screens and keep primary playback available. Chrome transitions respect reduced motion, including Driving Focus. AOD online route-only fallback has a bounded automatic remote retry.
+
+No production live-map refraction or physical rendering benchmarks are claimed. Test three-digit speed, font scaling, mirrored HUD, short landscape/head unit, narrow portrait, long track names, active/inactive route and AOD offline/online recovery. Existing six modules, native glass, theme, map and playback functionality are preserved.

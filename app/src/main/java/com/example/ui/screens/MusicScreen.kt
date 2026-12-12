@@ -24,6 +24,8 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -154,12 +156,12 @@ fun MusicScreen(
             }
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val compact = maxHeight < 360.dp
-            val artSize = if (isLandscapeWide) minOf(maxWidth * 0.36f, maxHeight - 20.dp, 300.dp)
-                else minOf(maxWidth * 0.72f, maxHeight * 0.40f, 300.dp)
+            val compact = maxHeight < 360.dp || maxWidth < 340.dp
+            val artSize = if (isLandscapeWide) minOf(maxWidth * 0.32f, maxHeight - 20.dp, 300.dp)
+                else minOf(maxWidth * 0.72f, maxHeight * if (compact) 0.25f else 0.40f, 300.dp)
             val art: @Composable () -> Unit = {
                 Crossfade(targetState = artwork, animationSpec = tween(if (reducedMotion) 0 else 250), label = "musicBalancedArtwork") { image ->
-                    if (image != null) {
+                    if (image != null && !image.isRecycled) {
                         Image(image.asImageBitmap(), "Album artwork", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     } else {
                         AlbumArtworkArt(track.artVariant, mediaAccent, 16.dp, Modifier.fillMaxSize())
@@ -184,16 +186,16 @@ fun MusicScreen(
                 MusicTransport(mediaState, mediaAccent, onToggleShuffle, onPrevTrack, onPlayPause, onNextTrack, onToggleRepeat, large = isLandscapeWide && !compact)
             }
             if (isLandscapeWide) {
-                Row(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxSize().padding(horizontal = if (compact) 6.dp else 14.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(artSize.coerceAtLeast(1.dp)).clip(RoundedCornerShape(18.dp))) { art() }
-                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly) {
+                    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.SpaceEvenly) {
                         details()
                         controls()
                     }
                 }
             } else {
-                Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 6.dp),
+                Column(Modifier.fillMaxSize().padding(horizontal = if (compact) 8.dp else 18.dp, vertical = 6.dp).verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
                     Box(Modifier.size(artSize.coerceAtLeast(1.dp)).clip(RoundedCornerShape(20.dp))) { art() }
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) { details() }
@@ -354,12 +356,12 @@ private fun MusicTransport(
         Row(Modifier.clip(RoundedCornerShape(32.dp)).background(Color(0x99101519))
             .opticalGlass(32.dp, GlassWhite).padding(horizontal = 2.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onPrevTrack, modifier = Modifier.size(56.dp)) {
+        IconButton(onClick = onPrevTrack, modifier = Modifier.size(if (large) 56.dp else 48.dp)) {
             Icon(Icons.Rounded.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(large.let { if (it) 34.dp else 30.dp }))
         }
         Surface(
             onClick = onPlayPause,
-            modifier = Modifier.padding(horizontal = 8.dp).size(if (large) 64.dp else 56.dp),
+            modifier = Modifier.padding(horizontal = if (large) 8.dp else 4.dp).size(if (large) 64.dp else 48.dp),
             shape = CircleShape,
             color = Color.White,
             contentColor = Color(0xFF071016),
@@ -373,7 +375,7 @@ private fun MusicTransport(
                 )
             }
         }
-        IconButton(onClick = onNextTrack, modifier = Modifier.size(56.dp)) {
+        IconButton(onClick = onNextTrack, modifier = Modifier.size(if (large) 56.dp else 48.dp)) {
             Icon(Icons.Rounded.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(large.let { if (it) 34.dp else 30.dp }))
         }
         }

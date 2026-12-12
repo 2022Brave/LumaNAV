@@ -37,7 +37,6 @@ import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.delay
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.example.data.maps.MapCacheConfiguration
 import com.example.data.maps.MapOfflineRecoveryPolicy
 import com.example.data.maps.ROUTE_ONLY_STYLE
 import com.example.data.maps.hasValidatedInternet
@@ -302,6 +301,17 @@ fun NativeMapLibreView(
             if (mapLifecycle.isResumed) {
                 MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.RECONNECT_RETRY)
                 recovery.reset()
+                routeOnly = false
+                retryToken += 1
+            }
+        }
+    }
+
+    LaunchedEffect(routeOnlyReady, online, resumeEpoch, recovery, ambientMode) {
+        if (ambientMode && routeOnlyReady && online) {
+            delay(5_000L)
+            if (!mapLifecycle.isDestroyed && mapLifecycle.isResumed && routeOnlyReady && online && recovery.tryConsume()) {
+                MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.AUTO_RETRY)
                 routeOnly = false
                 retryToken += 1
             }

@@ -529,7 +529,7 @@ private fun SmartphonePortraitDriveDashboard(
                     telemetry.speedKmh > settings.overspeedThresholdKmh) Color(0xFFFF2A4B) else accent,
                 onOpenHud = { onSelectModule(AuvionyxModule.HUD) },
                 analog = settings.hudConfig.driveAnalogSpeedometer,
-                modifier = Modifier.size(144.dp).testTag("portrait_precision_speed")
+                modifier = Modifier.size((maxWidth * 0.40f).coerceIn(96.dp, 144.dp)).testTag("portrait_precision_speed")
             )
             Surface(onClick = { onSelectModule(AuvionyxModule.MAPS) },
                 modifier = Modifier.weight(1f), color = Color(0xE611161B), shape = RoundedCornerShape(18.dp)) {
@@ -579,7 +579,7 @@ private fun SmartphonePortraitDriveDashboard(
 
             if (collapsed) {
                 Row(Modifier.fillMaxSize().padding(start = 12.dp, end = 8.dp, top = 18.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (maxWidth < 340.dp) 3.dp else 7.dp)) {
                     if (mediaState.externalArtwork != null) {
                         Image(bitmap = mediaState.externalArtwork.asImageBitmap(), contentDescription = "Current track album artwork",
                             contentScale = ContentScale.Crop, modifier = Modifier.size(40.dp).clip(RoundedCornerShape(9.dp)))
@@ -590,16 +590,16 @@ private fun SmartphonePortraitDriveDashboard(
                         Text(listOfNotNull(mediaState.externalAppLabel, track.artist.takeIf { it.isNotBlank() }).joinToString(" · "), color = TextSecondary, style = MaterialTheme.typography.labelSmall,
                             maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
-                    Surface(onClick = onPrevTrack, modifier = Modifier.size(44.dp), color = Color.White.copy(alpha = 0.08f), shape = CircleShape) {
+                    Surface(onClick = onPrevTrack, modifier = Modifier.size(48.dp), color = Color.White.copy(alpha = 0.08f), shape = CircleShape) {
                         Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.SkipPrevious, "Previous track", tint = GlassWhite) }
                     }
-                    Surface(onClick = onPlayPause, modifier = Modifier.size(44.dp), color = Color.White, shape = CircleShape) {
+                    Surface(onClick = onPlayPause, modifier = Modifier.size(48.dp), color = Color.White, shape = CircleShape) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(if (mediaState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                                 if (mediaState.isPlaying) "Pause" else "Play", tint = Color(0xFF071016), modifier = Modifier.size(21.dp))
                         }
                     }
-                    Surface(onClick = onNextTrack, modifier = Modifier.size(44.dp), color = Color.White.copy(alpha = 0.08f), shape = CircleShape) {
+                    Surface(onClick = onNextTrack, modifier = Modifier.size(48.dp), color = Color.White.copy(alpha = 0.08f), shape = CircleShape) {
                         Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.SkipNext, "Next track", tint = GlassWhite) }
                     }
                 }
