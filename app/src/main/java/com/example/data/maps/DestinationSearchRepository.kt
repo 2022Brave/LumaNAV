@@ -630,15 +630,25 @@ class DestinationSearchRepository(private val context: Context) {
         @Volatile private var lastPhotonRequestAt = 0L
         private val searchCache = ConcurrentHashMap<String, List<DestinationCandidate>>()
 
-        fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Float {
-            val r = 6371.0
+        /** Full-precision distance for navigation decisions; identical coordinates are zero.
+         * Invalid coordinates fail closed rather than qualifying as nearby.
+         */
+        fun distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+            if (lat1 !in -90.0..90.0 || lat2 !in -90.0..90.0 ||
+                lon1 !in -180.0..180.0 || lon2 !in -180.0..180.0) return Double.POSITIVE_INFINITY
             val dLat = Math.toRadians(lat2 - lat1)
             val dLon = Math.toRadians(lon2 - lon1)
-            val a = sin(dLat / 2) * sin(dLat / 2) +
+            val a = (sin(dLat / 2) * sin(dLat / 2) +
                 cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) *
-                sin(dLon / 2) * sin(dLon / 2)
-            val c = 2 * atan2(sqrt(a), sqrt(1 - a))
-            return (((r * c) * 10.0).roundToInt() / 10f).coerceAtLeast(0.1f)
+                sin(dLon / 2) * sin(dLon / 2)).coerceIn(0.0, 1.0)
+            return 6_371_000.0 * 2 * atan2(sqrt(a), sqrt(1 - a))
+        }
+
+        /** Legacy rounded distance for display only. */
+        fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Float {
+            val km = distanceMeters(lat1, lon1, lat2, lon2) / 1000.0
+            if (!km.isFinite()) return Float.POSITIVE_INFINITY
+            return ((km * 10.0).roundToInt() / 10f).coerceAtLeast(0.1f)
         }
 
         fun formatDistanceMeters(meters: Double): String {

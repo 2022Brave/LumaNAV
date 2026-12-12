@@ -731,7 +731,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                         if (match != null) {
                             val endpoint = routeState.routePolylineGeo.lastOrNull()
                             val distanceToEnd = endpoint?.let {
-                                DestinationSearchRepository.haversineKm(reading.latitude, reading.longitude, it.first, it.second) * 1000.0
+                                DestinationSearchRepository.distanceMeters(reading.latitude, reading.longitude, it.first, it.second)
                             } ?: Double.POSITIVE_INFINITY
                             val guidance = tracker?.update(match, reading.accuracyMeters, distanceToEnd, now)
                             if (guidance != null) {
@@ -816,7 +816,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     private fun maybeReverseGeocodeAndWeather(lat: Double, lon: Double) {
         val last = lastReverseGeocodeLatLon
         val movedEnough = last == null ||
-            DestinationSearchRepository.haversineKm(last.first, last.second, lat, lon) >= 0.15f
+            DestinationSearchRepository.distanceMeters(last.first, last.second, lat, lon) >= 150.0
         if (movedEnough) {
             lastReverseGeocodeLatLon = lat to lon
             viewModelScope.launch {
@@ -1726,8 +1726,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                         val lon = candidate.longitude ?: return@mapNotNull null
                         val rank = if (corridor != null)
                             com.example.data.maps.StopCorridor.rank(corridor, progress, lat, lon)
-                        else DestinationSearchRepository.haversineKm(current.first, current.second, lat, lon).toDouble()
-                            .takeIf { it.isFinite() && it <= 5.0 }
+                        else DestinationSearchRepository.distanceMeters(current.first, current.second, lat, lon)
+                            .takeIf { it.isFinite() && it <= 5000.0 }
                         rank?.let { candidate to it }
                     }.sortedBy { it.second }.map { it.first }.take(10)
                     _mapsPulse.update { it.copy(destinationSearchState = outcome.serviceState,

@@ -31,10 +31,22 @@ class RouteChoicesTest {
         val preferences = RoutingPreferences()
         val offer = RouteChoiceOffer(origin,1000L,preferences,emptyMap())
         assertTrue(offer.canSelect(origin,2000L,preferences))
+        assertTrue(offer.canSelect(28.0004 to 77.0,2000L,preferences))
+        assertFalse(offer.canSelect(28.0005 to 77.0,2000L,preferences))
+        assertFalse(offer.canSelect(Double.NaN to 77.0,2000L,preferences))
         assertFalse(offer.canSelect(origin,122000L,preferences))
         assertFalse(offer.canSelect(28.01 to 77.0,2000L,preferences))
         assertFalse(offer.canSelect(origin,2000L,RoutingPreferences(avoidTolls=true)))
     }
+    @Test fun exactDistanceSupportsArrivalThresholdWithoutDisplayRounding() {
+        val distance = DestinationSearchRepository.distanceMeters(28.0,77.0,28.0002,77.0)
+        assertEquals(0.0, DestinationSearchRepository.distanceMeters(28.0,77.0,28.0,77.0),0.0001)
+        assertTrue(distance in 20.0..25.0)
+        assertTrue(DestinationSearchRepository.distanceMeters(28.0,77.0,28.0004,77.0) > 35.0)
+        assertTrue(DestinationSearchRepository.distanceMeters(91.0,77.0,28.0,77.0).isInfinite())
+        assertEquals(0.1f,DestinationSearchRepository.haversineKm(28.0,77.0,28.0,77.0),0.0001f)
+    }
+
     @Test fun corridorRejectsBehindAndDistantResults() {
         val route = RouteMatcher.prepare(listOf(28.0 to 77.0,28.0 to 77.01,28.0 to 77.2))!!
         assertNotNull(StopCorridor.rank(route,0.2,28.001,77.06))

@@ -4,7 +4,7 @@ internal data class RouteChoiceOffer(val origin: Pair<Double, Double>, val reque
     val preferences: RoutingPreferences, val routes: Map<String, LiveDrivingRoute>) {
     fun canSelect(current: Pair<Double, Double>, now: Long, currentPreferences: RoutingPreferences): Boolean =
         currentPreferences == preferences && now - requestedAt in 0L..120_000L &&
-        DestinationSearchRepository.haversineKm(origin.first, origin.second, current.first, current.second) <= 0.05
+        DestinationSearchRepository.distanceMeters(origin.first, origin.second, current.first, current.second) <= 50.0
 }
 
 internal object StopCorridor {
