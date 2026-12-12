@@ -28,7 +28,9 @@ data class LiveGpsReading(
     val isLastKnown: Boolean = false,
     val ageMillis: Long = 0L,
     val hasBearing: Boolean = false,
-    val altitudeMeters: Double? = null
+    val altitudeMeters: Double? = null,
+    val reliableSpeed: Boolean = false,
+    val fixElapsedMillis: Long = -1L
 )
 
 class TelemetryProvider(private val context: Context) {
@@ -89,16 +91,11 @@ class TelemetryProvider(private val context: Context) {
                 lastLiveFixElapsedMillis = fixElapsedMillis
             }
             val measuredSpeedKmh = if (location.hasSpeed()) location.speed * 3.6f else 0f
-            val speedAccuracyPoor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                location.hasSpeedAccuracy() && location.speedAccuracyMetersPerSecond > 2.5f
-            val speedKmh = if (
-                !location.hasSpeed() ||
-                !measuredSpeedKmh.isFinite() ||
-                accuracy == null ||
-                accuracy > 20f ||
-                measuredSpeedKmh < 3.0f ||
-                speedAccuracyPoor
-            ) {
+            val speedAccuracy = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && location.hasSpeedAccuracy())
+                location.speedAccuracyMetersPerSecond else null
+            val reliableSpeed = GpsReadingPolicy.isFreshLiveFix(isLastKnown, ageMillis) &&
+                GpsReadingPolicy.isReliableSpeed(location.hasSpeed(), measuredSpeedKmh, accuracy, speedAccuracy)
+            val speedKmh = if (!reliableSpeed || measuredSpeedKmh < 3.0f) {
                 acceptedSpeedSamples.clear()
                 0
             } else {
@@ -106,7 +103,7 @@ class TelemetryProvider(private val context: Context) {
                 while (acceptedSpeedSamples.size > 3) acceptedSpeedSamples.removeFirst()
                 acceptedSpeedSamples.average().roundToInt().coerceAtLeast(0)
             }
-            val hasBearing = location.hasBearing()
+            val hasBearing = location.hasBearing() && location.bearing.isFinite()
             trySend(
                 LiveGpsReading(
                     speedKmh = speedKmh,
@@ -117,7 +114,9 @@ class TelemetryProvider(private val context: Context) {
                     isLastKnown = isLastKnown,
                     ageMillis = ageMillis,
                     hasBearing = hasBearing,
-                    altitudeMeters = if (location.hasAltitude()) location.altitude else null
+                    altitudeMeters = if (location.hasAltitude() && location.altitude.isFinite()) location.altitude else null,
+                    reliableSpeed = reliableSpeed,
+                    fixElapsedMillis = fixElapsedMillis
                 )
             )
         }

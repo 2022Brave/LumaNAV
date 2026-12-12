@@ -200,7 +200,8 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
     val activity = context as? ComponentActivity
     val performance = rememberDisplayPerformance(activity, settings.performanceProfile, activeModule == AuvionyxModule.AOD)
     val cockpit = rememberCockpitAdaptation(settings.automaticDayNight, settings.drivingFocus,
-        telemetry.isLiveGpsActive && !telemetry.isLocationFallback, telemetry.gpsAccuracyMeters, telemetry.speedKmh)
+        telemetry.isLiveGpsActive && !telemetry.isLocationFallback, telemetry.gpsAccuracyMeters, telemetry.speedKmh,
+        telemetry.reliableSpeed, telemetry.speedFixElapsedMillis)
     ApplyNightDimming(activity, settings.automaticDayNight && settings.nightDimming && cockpit.lightMode == CockpitLightMode.NIGHT &&
         activeModule != AuvionyxModule.HUD && activeModule != AuvionyxModule.AOD && !showBootSplash)
     val isHudMode = activeModule == AuvionyxModule.HUD
@@ -650,7 +651,9 @@ private fun ModuleContentRouter(
                 onSetDrivingFocus = { viewModel.setDrivingFocus(it) },
                 onSetReducedMotion = { viewModel.setReducedMotion(it) },
                 onSetPerformanceProfile = { viewModel.setPerformanceProfile(it) },
-                allowRenderingLab = activeModule == AuvionyxModule.SETTINGS && !mapsPulse.isNavigating && telemetry.isLiveGpsActive && telemetry.speedKmh == 0,
+                allowRenderingLab = activeModule == AuvionyxModule.SETTINGS && !mapsPulse.isNavigating && !mapsPulse.routeRequested &&
+                    telemetry.isLiveGpsActive && telemetry.reliableSpeed && telemetry.speedKmh == 0 &&
+                    android.os.SystemClock.elapsedRealtime() - telemetry.speedFixElapsedMillis in 0L..5_000L,
                 onSetDashboardRatio = { viewModel.setDashboardRatio(it) },
                 onSetHudConfig = { viewModel.updateHudConfig(it) },
                 onSetMetricUnits = { viewModel.setMetricUnits(it) },

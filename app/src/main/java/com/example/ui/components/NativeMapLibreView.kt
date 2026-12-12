@@ -274,7 +274,7 @@ fun NativeMapLibreView(
         }
     }
 
-    LaunchedEffect(styleLoaded, styleError, retryToken, routeOnly, mapLibreMap) {
+    LaunchedEffect(styleLoaded, styleError, retryToken, routeOnly, mapLibreMap, online) {
         if (mapLibreMap != null && !styleLoaded && styleError == null) {
             delay(if (routeOnly) 8_000L else if (online) 15_000L else 5_000L)
             if (!styleLoaded && styleError == null) {
@@ -295,15 +295,14 @@ fun NativeMapLibreView(
             MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.ROUTE_ONLY_REQUEST)
         }
     }
-    LaunchedEffect(online, resumeEpoch) {
-        if (offlineRecovery.onConnectivity(online) && !mapLifecycle.isDestroyed &&
-            (routeOnly || (!styleLoaded && styleError != null))) {
-            if (mapLifecycle.isResumed) {
-                MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.RECONNECT_RETRY)
-                recovery.reset()
-                routeOnly = false
-                retryToken += 1
-            }
+    LaunchedEffect(online, resumeEpoch, routeOnlyReady, routeOnly, styleLoaded, styleError) {
+        offlineRecovery.onConnectivity(online)
+        if (!mapLifecycle.isDestroyed && offlineRecovery.consumeReconnect(online, mapLifecycle.isResumed,
+                routeOnlyReady || (styleError != null && (routeOnly || !styleLoaded)))) {
+            MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.RECONNECT_RETRY)
+            recovery.reset()
+            routeOnly = false
+            retryToken += 1
         }
     }
 

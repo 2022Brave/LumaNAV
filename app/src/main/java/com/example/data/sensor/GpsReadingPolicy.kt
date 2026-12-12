@@ -30,6 +30,12 @@ object GpsReadingPolicy {
             (accuracyMeters.isFinite() && accuracyMeters >= 0f && accuracyMeters <= MAX_ACCURACY_METERS)
     }
 
+    /** Position accuracy does not establish whether the speed sample is reliable. */
+    fun isReliableSpeed(hasSpeed: Boolean, speedKmh: Float, accuracy: Float?, speedAccuracy: Float?): Boolean =
+        hasSpeed && speedKmh.isFinite() && speedKmh >= 0f &&
+            accuracy != null && accuracy.isFinite() && accuracy in 0f..20f &&
+            (speedAccuracy == null || (speedAccuracy.isFinite() && speedAccuracy in 0f..2.5f))
+
     fun isFreshLiveFix(isLastKnown: Boolean, ageMillis: Long): Boolean =
         !isLastKnown && ageMillis in 0..LIVE_FIX_FRESHNESS_MILLIS
 

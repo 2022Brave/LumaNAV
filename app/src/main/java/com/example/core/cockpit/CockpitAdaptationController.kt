@@ -34,15 +34,20 @@ val LocalCockpitAdaptation = compositionLocalOf { CockpitAdaptationState() }
 
 @Composable
 fun rememberCockpitAdaptation(autoLight: Boolean, focus: Boolean, fresh: Boolean,
-    accuracy: Float?, speedKmh: Int): CockpitAdaptationState {
+    accuracy: Float?, speedKmh: Int, reliableSpeed: Boolean, fixElapsedMillis: Long): CockpitAdaptationState {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val latestSpeed by rememberUpdatedState(speedKmh)
-    val trusted by rememberUpdatedState(fresh && accuracy != null && accuracy.isFinite() && accuracy in 0f..20f)
+    val latestFix by rememberUpdatedState(fixElapsedMillis)
+    val trusted by rememberUpdatedState(fresh && reliableSpeed && accuracy != null && accuracy.isFinite() && accuracy in 0f..20f)
     val lightPolicy = remember(autoLight) { AmbientLightPolicy() }
     val drivingPolicy = remember(focus) { DrivingFocusPolicy() }
     var state by remember { mutableStateOf(CockpitAdaptationState()) }
     LaunchedEffect(owner, autoLight, focus) {
+        if (!autoLight && !focus) {
+            state = CockpitAdaptationState()
+            return@LaunchedEffect
+        }
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
             val sensor = if (autoLight) manager?.getDefaultSensor(Sensor.TYPE_LIGHT) else null
@@ -59,7 +64,7 @@ fun rememberCockpitAdaptation(autoLight: Boolean, focus: Boolean, fresh: Boolean
                     val now = SystemClock.elapsedRealtime()
                     val mode = if (autoLight) lightPolicy.update(lux, Calendar.getInstance().get(Calendar.HOUR_OF_DAY), now) else CockpitLightMode.NIGHT
                     state = CockpitAdaptationState(mode, if (!autoLight) "Manual" else if (lux != null) "Light sensor" else "Clock fallback",
-                        drivingPolicy.update(focus, trusted, latestSpeed, now))
+                        drivingPolicy.update(focus, trusted, latestSpeed, now, latestFix))
                     delay(1_000L)
                 }
             } finally {

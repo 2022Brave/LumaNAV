@@ -620,6 +620,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
 
         gpsJob?.cancel()
         lastTrustedFixElapsed = null
+        _telemetry.update { it.copy(isLiveGpsActive = false, isLocationFallback = true, reliableSpeed = false,
+            speedFixElapsedMillis = -1L, speedKmh = 0, gpsAccuracyMeters = null) }
         if (locGranted) {
             gpsJob = viewModelScope.launch {
                 telemetryProvider.observeGpsLocation().collect { reading ->
@@ -641,6 +643,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             }
                             current.copy(
                                 speedKmh = if (isFreshLiveFix) reading.speedKmh else 0,
+                                reliableSpeed = isFreshLiveFix && reading.reliableSpeed,
+                                speedFixElapsedMillis = if (isFreshLiveFix && reading.reliableSpeed) reading.fixElapsedMillis else -1L,
                                 headingDegrees = stableHeading,
                                 headingCardinal = bearingToCardinal(stableHeading),
                                 gpsAccuracyMeters = reading.accuracyMeters,
@@ -667,7 +671,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             )
                         }
                         val trusted = isTrustedNavigationFix(isFreshLiveFix, reading.ageMillis, reading.accuracyMeters)
-                        if (trusted) lastTrustedFixElapsed = SystemClock.elapsedRealtime() - reading.ageMillis
+                        lastTrustedFixElapsed = if (trusted) reading.fixElapsedMillis else null
                         _mapsPulse.update { state ->
                             state.copy(
                                 currentLatLon = if (trusted || state.currentLatLon == null) latLon else state.currentLatLon,
@@ -735,6 +739,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                         navigationProgress?.invalidateFix()
                         _telemetry.update {
                             it.copy(isLiveGpsActive = false, isLocationFallback = true, speedKmh = 0,
+                                reliableSpeed = false, speedFixElapsedMillis = -1L,
                                 gpsAccuracyMeters = null, altitudeMeters = null, currentLocationLabel = "GPS signal lost")
                         }
                         _mapsPulse.update {

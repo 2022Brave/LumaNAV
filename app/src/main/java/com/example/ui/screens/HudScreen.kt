@@ -159,7 +159,7 @@ fun HudScreen(
     val calibratedSpeedKmh = (telemetry.speedKmh *
         (1f + hudConfig.speedometerMatchPercent.coerceIn(0f, 10f) / 100f)).toInt()
     val reducedMotion = LocalAuvionyxMotion.current.reducedMotion
-    val overspeedActive = telemetry.isLiveGpsActive && settings.overspeedThresholdKmh > 0 &&
+    val overspeedActive = telemetry.isLiveGpsActive && telemetry.reliableSpeed && settings.overspeedThresholdKmh > 0 &&
         calibratedSpeedKmh > settings.overspeedThresholdKmh
     val overspeedPulse = if (overspeedActive && !reducedMotion) {
         val transition = rememberInfiniteTransition(label = "hudOverspeedPulse")
@@ -172,7 +172,7 @@ fun HudScreen(
     } else 1f
     val hudAccent = if (overspeedActive) Color(0xFFFF2A4B).copy(alpha = overspeedPulse)
         else ElectricCyan.copy(alpha = glowIntensity.coerceIn(0.25f, 1f))
-    val speedDisplay = if (!telemetry.isLiveGpsActive) -1 else if (settings.useMetricUnits) calibratedSpeedKmh
+    val speedDisplay = if (!telemetry.isLiveGpsActive || !telemetry.reliableSpeed) -1 else if (settings.useMetricUnits) calibratedSpeedKmh
         else (calibratedSpeedKmh * 0.621371f).toInt()
     val unitLabel = if (settings.useMetricUnits) "KM/H" else "MPH"
 

@@ -153,7 +153,7 @@ fun AodScreen(
             Surface(color = Color.Black.copy(alpha = 0.90f), shape = RoundedCornerShape(22.dp)) {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = if (compact) 4.dp else 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (telemetry.isLiveGpsActive && !telemetry.isLocationFallback) "$speedVal" else "—",
+                    Text(if (telemetry.isLiveGpsActive && !telemetry.isLocationFallback && telemetry.reliableSpeed) "$speedVal" else "—",
                         fontFamily = SpaceGroteskFontFamily, fontWeight = FontWeight.SemiBold,
                         fontSize = if (compact) 40.sp else 54.sp, color = ElectricCyan, maxLines = 1)
                     Text(unit, color = TextSecondary, style = MaterialTheme.typography.labelMedium)
