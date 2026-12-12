@@ -1,9 +1,9 @@
 {
-  "versionCode": 179704610,
-  "versionName": "1.0.179704610",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-48925222758/LumaNAV-dev-1.0.179704610.apk",
-  "notes": "# What's New in This Update\n\n- Unify GPS speed trust and preserve trip continuity through missing fixes\n\n- Harden GPS speed trust, driving focus, reconnect recovery and journey privacy\n\n- Capture responsive layout widths before entering nested Compose scopes\n\n- Refine cockpit typography, responsive gauges, AOD guidance and reduced-motion chrome\n\n- Preserve cached maps and provide route-only offline fallback with reconnect recovery\n\n- Add optional adaptive day-night cockpit and driving focus with compact layout refinements\n\n- Persist resumable journeys and handle offline routing with bounded retries\n\n- Add parked live-map refraction lab and local rendering diagnostics\n\n- Stabilize route continuity, GPS recovery, media session targeting and map lifecycle\n\n- Restore ambient recenter and preserve thermal protection across mode changes",
-  "commit": "834da9ad900a2e6a63492f90ddb61e2def8143d9",
+  "versionCode": 179708238,
+  "versionName": "1.0.179708238",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-48980260610/LumaNAV-dev-1.0.179708238.apk",
+  "notes": "# What's New in This Update\n\n- Harden parked optical lens, session transport, compact layouts, GPS timing and thermal budgets\n\n- Unify GPS speed trust and preserve trip continuity through missing fixes\n\n- Harden GPS speed trust, driving focus, reconnect recovery and journey privacy\n\n- Capture responsive layout widths before entering nested Compose scopes\n\n- Refine cockpit typography, responsive gauges, AOD guidance and reduced-motion chrome\n\n- Preserve cached maps and provide route-only offline fallback with reconnect recovery\n\n- Add optional adaptive day-night cockpit and driving focus with compact layout refinements\n\n- Persist resumable journeys and handle offline routing with bounded retries\n\n- Add parked live-map refraction lab and local rendering diagnostics\n\n- Stabilize route continuity, GPS recovery, media session targeting and map lifecycle",
+  "commit": "82669cef64e738a6800cee9c8fada98db5e88fd8",
   "channel": "development",
-  "buildNumber": "593"
+  "buildNumber": "595"
 }
