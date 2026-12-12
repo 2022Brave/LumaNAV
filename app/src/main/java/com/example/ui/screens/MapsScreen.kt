@@ -340,7 +340,7 @@ fun MapsScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ServiceStateBadge(
                         state = mapsPulse.gpsServiceState,
-                        labelPrefix = if (telemetry.isLocationFallback) "GPS · LAST KNOWN" else "GPS"
+                        labelPrefix = if (locationGranted && telemetry.isLocationFallback && mapsPulse.currentLatLon != null) "GPS · LAST KNOWN" else "GPS"
                     )
                     ServiceStateBadge(
                         state = if (notificationAccessGranted) ServiceAvailabilityState.LIVE else ServiceAvailabilityState.PERMISSION_DENIED,

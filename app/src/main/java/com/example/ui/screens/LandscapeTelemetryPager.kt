@@ -67,14 +67,14 @@ internal fun LandscapeTelemetryPager(
     analog: Boolean = true
 ) {
     val pagerState = rememberPagerState(pageCount = { 3 })
-    val overspeedActive = telemetry.isLiveGpsActive && overspeedThresholdKmh > 0 && telemetry.speedKmh > overspeedThresholdKmh
+    val overspeedActive = telemetry.isLiveGpsActive && !telemetry.isLocationFallback && telemetry.reliableSpeed && overspeedThresholdKmh > 0 && telemetry.speedKmh > overspeedThresholdKmh
     val ringAccent = if (overspeedActive) Color(0xFFFF2A4B) else LocalAuvionyxPalette.current.accentPrimary
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HorizontalPager(state = pagerState, modifier = Modifier.weight(1f).fillMaxWidth(), pageSpacing = 8.dp) { page ->
             when (page) {
                 0 -> PrecisionSpeedInstrument(
                     speed = speedDisplay, maxSpeed = maxSpeed, unit = speedUnit,
-                    live = telemetry.isLiveGpsActive, heading = telemetry.headingCardinal,
+                    live = telemetry.isLiveGpsActive && !telemetry.isLocationFallback && telemetry.reliableSpeed, heading = telemetry.headingCardinal,
                     accent = ringAccent, onOpenHud = onOpenHud, analog = analog, modifier = Modifier.fillMaxSize()
                 )
                 1 -> TelemetryPanel("TRIP COMPUTER", if (telemetry.isTripActive) "RECORDING · AUTO TRIP" else "WAITING FOR 15 KM/H") {
