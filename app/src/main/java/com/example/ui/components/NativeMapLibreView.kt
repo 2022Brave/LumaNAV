@@ -147,14 +147,19 @@ fun NativeMapLibreView(
     val currentRecovery by rememberUpdatedState(recovery)
     val previewStatus by rememberUpdatedState(onPreviewStatus)
     val diagnosticKind = if (experimentalPreview) MapDiagnosticKind.PREVIEW else if (ambientMode) MapDiagnosticKind.AOD else MapDiagnosticKind.NORMAL
-    DisposableEffect(mapView, experimentalPreview, experimentalRefraction) {
-        val cleanup = if (experimentalPreview && experimentalRefraction && android.os.Build.VERSION.SDK_INT >= 33) {
-            ExperimentalMapRefraction.attach(mapView) { previewStatus(it) }
-        } else {
-            if (experimentalPreview) previewStatus("Effect off · original map")
-            null
+    LaunchedEffect(mapView, lifecycleOwner, experimentalPreview, experimentalRefraction) {
+        if (experimentalPreview && experimentalRefraction && android.os.Build.VERSION.SDK_INT >= 33) {
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                val cleanup = ExperimentalMapRefraction.attach(mapView) { previewStatus(it) }
+                try {
+                    kotlinx.coroutines.awaitCancellation()
+                } finally {
+                    cleanup()
+                }
+            }
+        } else if (experimentalPreview) {
+            previewStatus("Effect off · original map")
         }
-        onDispose { cleanup?.invoke() }
     }
 
     val cameraGestureListener = remember(mapView) {

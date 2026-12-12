@@ -43,13 +43,22 @@ class DisplayPerformancePolicyTest {
 
     @Test fun batterySaverAndModerateHeatRespectSixtyHz() {
         assertEquals(30, decide(PerformanceProfile.MAXIMUM, saver = true).mapFps)
-        assertEquals(60, decide(PerformanceProfile.MAXIMUM, thermal = 2).mapFps)
+        assertEquals(30, decide(PerformanceProfile.MAXIMUM, thermal = 2).mapFps)
+        assertTrue(decide(PerformanceProfile.MAXIMUM, thermal = 2).reduceMotion)
     }
 
     @Test fun singleModeAndInvalidStoredPreferenceAreSafe() {
         assertEquals(60f, decide(PerformanceProfile.ADAPTIVE, available = emptyList()).requestedHz, .01f)
         assertEquals(PerformanceProfile.ADAPTIVE, PerformanceProfile.fromStored("invalid"))
         assertTrue(decide(PerformanceProfile.ADAPTIVE, reduced = true).reduceMotion)
+    }
+
+    @Test fun unknownDisplayModesDoNotBypassThermalOrBatteryProtection() {
+        val invalid = DisplayModeSpec(0, 0, 0, 0f)
+        val result = DisplayPerformancePolicy.decide(PerformanceProfile.MAXIMUM, invalid, emptyList(),
+            false, true, 2, false)
+        assertEquals(30, result.mapFps)
+        assertTrue(result.reduceMotion)
     }
 
     @Test fun efficiencyKeepsNativeResolutionAndLimitsMapWorkload() {

@@ -17,6 +17,20 @@ internal object MediaTransportDispatch {
     fun prefersMediaButton(actions: Long, requestedAction: Long): Boolean =
         (actions and requestedAction) == 0L
 
+    /** Notification action is tied to the displayed token. Prefer an advertised
+     * direct command; otherwise try a scoped key before the verified global owner.
+     * A successful Binder call is acceptance, not a playback acknowledgement.
+     */
+    fun sendForAction(actions: Long, requestedAction: Long, sendNotification: () -> Boolean,
+        sendCommand: () -> Boolean, sendScopedKey: () -> Boolean, sendVerifiedSystemKey: () -> Boolean): Boolean {
+        if (sendNotification()) return true
+        return if (prefersMediaButton(actions, requestedAction)) {
+            sendScopedKey() || sendVerifiedSystemKey() || sendCommand()
+        } else {
+            sendCommand() || sendScopedKey() || sendVerifiedSystemKey()
+        }
+    }
+
     fun sendCompatible(sendNotification: () -> Boolean, sendSystemKey: () -> Boolean, sendSession: () -> Boolean): Boolean =
         sendNotification() || sendSystemKey() || sendSession()
 

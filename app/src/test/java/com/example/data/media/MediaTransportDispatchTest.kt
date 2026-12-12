@@ -7,6 +7,30 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MediaTransportDispatchTest {
+    @Test fun advertisedActionTargetsSessionBeforeSystemKey() {
+        val calls = mutableListOf<String>()
+        assertTrue(MediaTransportDispatch.sendForAction(PlaybackState.ACTION_PAUSE, PlaybackState.ACTION_PAUSE,
+            { calls.add("notification"); false }, { calls.add("command"); true },
+            { calls.add("scoped"); true }, { calls.add("system"); true }))
+        assertEquals(listOf("notification", "command"), calls)
+    }
+
+    @Test fun unadvertisedActionTriesScopedKeyThenVerifiedOwnerBeforeDirectFallback() {
+        val calls = mutableListOf<String>()
+        assertTrue(MediaTransportDispatch.sendForAction(0L, PlaybackState.ACTION_SKIP_TO_NEXT,
+            { calls.add("notification"); false }, { calls.add("command"); true },
+            { calls.add("scoped"); false }, { calls.add("system"); true }))
+        assertEquals(listOf("notification", "scoped", "system"), calls)
+    }
+
+    @Test fun tokenMatchedNotificationShortCircuitsAllOtherPaths() {
+        val calls = mutableListOf<String>()
+        assertTrue(MediaTransportDispatch.sendForAction(0L, PlaybackState.ACTION_PLAY,
+            { calls.add("notification"); true }, { calls.add("command"); true },
+            { calls.add("scoped"); true }, { calls.add("system"); true }))
+        assertEquals(listOf("notification"), calls)
+    }
+
     @Test fun compatibilityStopsAfterFirstAcceptedPath() {
         val calls = mutableListOf<String>()
         assertTrue(MediaTransportDispatch.sendCompatible({ calls.add("notification"); true },

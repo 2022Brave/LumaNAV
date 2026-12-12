@@ -633,9 +633,11 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             gpsJob = viewModelScope.launch {
                 telemetryProvider.observeGpsLocation().collect { reading ->
                     if (reading != null) {
-                        val isFreshLiveFix = GpsReadingPolicy.isFreshLiveFix(
+                        // Recheck age at consumption; a delayed callback is not a new fix.
+                        val fixAgeMillis = SystemClock.elapsedRealtime() - reading.fixElapsedMillis
+                        val isFreshLiveFix = reading.fixElapsedMillis >= 0L && GpsReadingPolicy.isFreshLiveFix(
                             isLastKnown = reading.isLastKnown,
-                            ageMillis = reading.ageMillis
+                            ageMillis = fixAgeMillis
                         )
                         val latLon = reading.latitude to reading.longitude
                         _telemetry.update { current ->
@@ -679,7 +681,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                 isTripActive = tripSnapshot.isActive
                             )
                         }
-                        val trusted = isTrustedNavigationFix(isFreshLiveFix, reading.ageMillis, reading.accuracyMeters)
+                        val trusted = isTrustedNavigationFix(isFreshLiveFix, fixAgeMillis, reading.accuracyMeters)
                         lastTrustedFixElapsed = if (trusted) reading.fixElapsedMillis else null
                         _mapsPulse.update { state ->
                             state.copy(
@@ -690,7 +692,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             )
                         }
                         val routeState = _mapsPulse.value
-                        val now = SystemClock.elapsedRealtime()
+                        // Progress, arrival and reroute evidence must reflect the actual sample time.
+                        val now = reading.fixElapsedMillis
                         val tracker = navigationProgress
                         val match = if (trusted && routeState.isNavigating && !routeState.isExternalGoogleMapsSyncActive)
                             preparedRoute?.match(reading.latitude, reading.longitude, tracker?.progressFraction, tracker?.matchWindow(now))

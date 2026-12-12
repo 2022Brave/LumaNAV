@@ -37,7 +37,12 @@ object DisplayPerformancePolicy {
         val modes = (supported + current).filter {
             it.width > 0 && it.height > 0 && it.hz.isFinite() && it.hz > 0
         }.distinctBy { it.id }
-        if (modes.isEmpty()) return PerformanceDecision(reduceMotion = systemReducedMotion || aod)
+        val lowWorkload = aod || batterySaver || thermalStatus >= 2 || profile == PerformanceProfile.EFFICIENCY
+        if (modes.isEmpty()) return PerformanceDecision(
+            mapFps = if (lowWorkload) 30 else 60,
+            reduceMotion = lowWorkload || systemReducedMotion,
+            reason = "Display modes unavailable"
+        )
         val sameResolution = modes.filter { it.width == current.width && it.height == current.height }
             .ifEmpty { modes }
         val limited = aod || batterySaver || thermalStatus >= 2 ||
@@ -52,7 +57,6 @@ object DisplayPerformancePolicy {
             pool.maxWithOrNull(compareBy<DisplayModeSpec> { it.hz }
                 .thenBy { it.width.toLong() * it.height })!!
         }
-        val lowWorkload = aod || batterySaver || thermalStatus >= 3 || profile == PerformanceProfile.EFFICIENCY
         val mapBudget = when {
             lowWorkload -> 30
             maximum -> Int.MAX_VALUE

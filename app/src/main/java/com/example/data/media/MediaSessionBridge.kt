@@ -153,27 +153,23 @@ class MediaSessionBridge(private val context: Context) {
         val actions = runCatching { controller.playbackState?.actions ?: 0L }.getOrDefault(0L)
         val combinedToggle = MediaTransportDispatch.usesCombinedToggle(actions, action)
         val fallbackKey = if (combinedToggle) KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE else keyCode
-        val systemKey = if (action == PlaybackState.ACTION_PLAY || action == PlaybackState.ACTION_PAUSE)
+        val systemKey = if (MediaTransportDispatch.prefersMediaButton(actions, action) &&
+            (action == PlaybackState.ACTION_PLAY || action == PlaybackState.ACTION_PAUSE))
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE else fallbackKey
-        return MediaTransportDispatch.sendCompatible(
+        return MediaTransportDispatch.sendForAction(actions, action,
             sendNotification = { MediaNotificationActions.send(controller.packageName, controller.sessionToken, action) },
-            sendSystemKey = { sendVerifiedSystemKey(controller, systemKey) },
-            sendSession = {
-                MediaTransportDispatch.send(
-                    preferMediaButton = MediaTransportDispatch.prefersMediaButton(actions, action),
-                    sendCommand = { runCatching { command(controller.transportControls) }.isSuccess },
-                    sendMediaButton = {
-                        val downTime = SystemClock.uptimeMillis()
-                        val down = runCatching {
-                            controller.dispatchMediaButtonEvent(KeyEvent(downTime, downTime, KeyEvent.ACTION_DOWN, fallbackKey, 0))
-                        }.getOrDefault(false)
-                        val up = runCatching {
-                            controller.dispatchMediaButtonEvent(KeyEvent(downTime, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, fallbackKey, 0))
-                        }.getOrDefault(false)
-                        down || up
-                    }
-                )
-            }
+            sendCommand = { runCatching { command(controller.transportControls) }.isSuccess },
+            sendScopedKey = {
+                val downTime = SystemClock.uptimeMillis()
+                val down = runCatching {
+                    controller.dispatchMediaButtonEvent(KeyEvent(downTime, downTime, KeyEvent.ACTION_DOWN, fallbackKey, 0))
+                }.getOrDefault(false)
+                val up = runCatching {
+                    controller.dispatchMediaButtonEvent(KeyEvent(downTime, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, fallbackKey, 0))
+                }.getOrDefault(false)
+                down || up
+            },
+            sendVerifiedSystemKey = { sendVerifiedSystemKey(controller, systemKey) }
         ).also { delivered ->
             if (!delivered) Log.w("LumaNAVMedia", "No transport path accepted action $action")
         }
@@ -313,9 +309,9 @@ class MediaSessionBridge(private val context: Context) {
 
     fun dispatchTransportPlayPause(currentlyPlaying: Boolean): Boolean {
         val controller = displayedController() ?: return false
-        val state = controller.playbackState?.state
-        val shouldPause = if (state == null) currentlyPlaying else
-            state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_BUFFERING
+        val state = runCatching { controller.playbackState?.state }.getOrNull()
+        val shouldPause = if (state == null || state == PlaybackState.STATE_NONE || state == PlaybackState.STATE_CONNECTING)
+            currentlyPlaying else state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_BUFFERING
         return if (shouldPause) {
             dispatchTransport(controller, PlaybackState.ACTION_PAUSE, KeyEvent.KEYCODE_MEDIA_PAUSE) { it.pause() }
         } else {

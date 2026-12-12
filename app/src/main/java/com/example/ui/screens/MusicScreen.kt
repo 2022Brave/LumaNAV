@@ -157,7 +157,8 @@ fun MusicScreen(
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact = maxHeight < 360.dp || maxWidth < 340.dp
-            val artSize = if (isLandscapeWide) minOf(maxWidth * 0.32f, maxHeight - 20.dp, 300.dp)
+            val sideBySide = isLandscapeWide && maxWidth >= 420.dp
+            val artSize = if (sideBySide) minOf(maxWidth * 0.32f, maxWidth - 252.dp, maxHeight - 20.dp, 300.dp)
                 else minOf(maxWidth * 0.72f, maxHeight * if (compact) 0.25f else 0.40f, 300.dp)
             val art: @Composable () -> Unit = {
                 Crossfade(targetState = artwork, animationSpec = tween(if (reducedMotion) 0 else 250), label = "musicBalancedArtwork") { image ->
@@ -181,11 +182,12 @@ fun MusicScreen(
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+            val largeControls = sideBySide && !compact && maxWidth - artSize >= 260.dp
             val controls: @Composable () -> Unit = {
                 MusicProgress(mediaState, duration, mediaAccent, onSeek, animatedWave = false)
-                MusicTransport(mediaState, mediaAccent, onToggleShuffle, onPrevTrack, onPlayPause, onNextTrack, onToggleRepeat, large = isLandscapeWide && !compact)
+                MusicTransport(mediaState, mediaAccent, onToggleShuffle, onPrevTrack, onPlayPause, onNextTrack, onToggleRepeat, large = largeControls)
             }
-            if (isLandscapeWide) {
+            if (sideBySide) {
                 Row(Modifier.fillMaxSize().padding(horizontal = if (compact) 6.dp else 14.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(artSize.coerceAtLeast(1.dp)).clip(RoundedCornerShape(18.dp))) { art() }

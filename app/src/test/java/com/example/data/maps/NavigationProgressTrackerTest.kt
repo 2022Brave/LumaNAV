@@ -26,6 +26,15 @@ class NavigationProgressTrackerTest {
         assertFalse(tracker.update(match(.99), 8f, 8.0, 22_000L)!!.arrived)
         assertTrue(tracker.update(match(.99), 8f, 8.0, 24_000L)!!.arrived)
     }
+    @Test fun duplicatedOrDelayedSamplesCannotCountAsNewArrivalEvidence() {
+        val tracker = NavigationProgressTracker(100.0, 1, emptyList())
+        assertFalse(tracker.update(match(.99), 8f, 8.0, 1000L)!!.arrived)
+        assertNull(tracker.update(match(.99), 8f, 8.0, 1000L))
+        assertFalse(tracker.update(match(.99), 8f, 8.0, 3000L)!!.arrived)
+        assertNull(tracker.update(match(.99), 8f, 8.0, 2000L))
+        assertTrue(tracker.update(match(.99), 8f, 8.0, 5000L)!!.arrived)
+    }
+
     @Test fun routeResponseLatencyAllowsPlausibleInitialProgress() {
         val tracker = NavigationProgressTracker(1000.0, 10, emptyList(), 1000L)
         assertNotNull(tracker.update(match(.4), 8f, 600.0, 6000L))
