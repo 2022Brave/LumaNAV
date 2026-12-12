@@ -302,15 +302,20 @@ class DestinationSearchRepository(private val context: Context) {
         }.getOrNull()
     }
 
-    suspend fun fetchDrivingRoute(
+    suspend fun fetchDrivingRoute(startLat: Double, startLon: Double, endLat: Double, endLon: Double,
+        destinationFallbackName: String, preferences: RoutingPreferences = RoutingPreferences()): LiveDrivingRoute? =
+        fetchDrivingRoutes(startLat, startLon, endLat, endLon, destinationFallbackName, preferences).firstOrNull()
+
+    suspend fun fetchDrivingRoutes(
         startLat: Double,
         startLon: Double,
         endLat: Double,
         endLon: Double,
         destinationFallbackName: String,
-        preferences: RoutingPreferences = RoutingPreferences()
-    ): LiveDrivingRoute? = withContext(Dispatchers.IO) {
-        if (!isNetworkOnline()) return@withContext null
+        preferences: RoutingPreferences = RoutingPreferences(),
+        includeAlternatives: Boolean = false
+    ): List<LiveDrivingRoute> = withContext(Dispatchers.IO) {
+        if (!isNetworkOnline()) return@withContext emptyList()
 
         // Valhalla is attempted first. Its public OSM endpoint is keyless; OSRM remains
         // an independent fallback when Valhalla is unavailable or returns an unusable route.
@@ -322,6 +327,7 @@ class DestinationSearchRepository(private val context: Context) {
                     ).put(JSONObject().put("lat", endLat).put("lon", endLon)))
                     put("costing", "auto")
                     put("turn_lanes", true)
+                    if (includeAlternatives) put("alternates", 2)
                     if (preferences.hasAvoidance) put("costing_options",
                         JSONObject().put("auto", JSONObject(preferences.costingOptions())))
                     put("units", "kilometers")
@@ -342,18 +348,18 @@ class DestinationSearchRepository(private val context: Context) {
                 } finally {
                     connection.disconnect()
                 }
-                parseValhallaRoute(JSONObject(body), destinationFallbackName)
+                parseValhallaRoutes(JSONObject(body), destinationFallbackName)
             }.getOrNull()
         }
 
         // The public fallback does not promise equivalent costing preferences.
         // Never silently ignore the user's requested avoidance options.
-        if (valhalla != null || preferences.hasAvoidance) return@withContext valhalla
+        if (!valhalla.isNullOrEmpty() || preferences.hasAvoidance) return@withContext valhalla.orEmpty()
         runCatching {
             val urlStr = String.format(
                 Locale.US,
-                "https://router.project-osrm.org/route/v1/driving/%.6f,%.6f;%.6f,%.6f?overview=full&geometries=geojson&steps=true",
-                startLon, startLat, endLon, endLat
+                "https://router.project-osrm.org/route/v1/driving/%.6f,%.6f;%.6f,%.6f?overview=full&geometries=geojson&steps=true&alternatives=%s",
+                startLon, startLat, endLon, endLat, if (includeAlternatives) "2" else "false"
             )
             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 6_000
@@ -368,9 +374,28 @@ class DestinationSearchRepository(private val context: Context) {
             } finally {
                 conn.disconnect()
             }
-            parseOsrmRoute(JSONObject(body), destinationFallbackName)
-        }.getOrNull()
+            parseOsrmRoutes(JSONObject(body), destinationFallbackName)
+        }.getOrNull().orEmpty()
     }
+
+    internal fun parseValhallaRoutes(json: JSONObject, name: String): List<LiveDrivingRoute> = buildList {
+        parseValhallaRoute(json, name)?.let { add(it) }
+        val alternatives = json.optJSONArray("alternates")
+        for (i in 0 until minOf(alternatives?.length() ?: 0, 2)) {
+            val entry = alternatives?.optJSONObject(i) ?: continue
+            val wrapped = if (entry.has("trip")) entry else JSONObject().put("trip", entry)
+            runCatching { parseValhallaRoute(wrapped, name) }.getOrNull()?.let { add(it) }
+        }
+    }.distinctBy { it.polylinePoints }.take(3)
+
+    internal fun parseOsrmRoutes(json: JSONObject, name: String): List<LiveDrivingRoute> = buildList {
+        val routes = json.optJSONArray("routes")
+        for (i in 0 until minOf(routes?.length() ?: 0, 3)) {
+            val entry = routes?.optJSONObject(i) ?: continue
+            val wrapped = JSONObject().put("routes", org.json.JSONArray().put(entry))
+            runCatching { parseOsrmRoute(wrapped, name) }.getOrNull()?.let { add(it) }
+        }
+    }.distinctBy { it.polylinePoints }
 
     internal fun parseValhallaRoute(json: JSONObject, destinationFallbackName: String): LiveDrivingRoute? {
         val trip = json.optJSONObject("trip") ?: return null
