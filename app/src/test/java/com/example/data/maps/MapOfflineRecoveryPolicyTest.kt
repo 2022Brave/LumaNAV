@@ -25,6 +25,17 @@ class MapOfflineRecoveryPolicyTest {
         assertFalse(p.onConnectivity(false))
         assertTrue(p.onConnectivity(true))
     }
+    @Test fun reconnectWaitsForResumedFallbackAndIsConsumedOnce() {
+        val p = MapOfflineRecoveryPolicy()
+        p.onConnectivity(false)
+        p.onConnectivity(true)
+        assertFalse(p.consumeReconnect(true,false,true))
+        assertFalse(p.consumeReconnect(true,true,false))
+        assertTrue(p.consumeReconnect(true,true,true))
+        assertFalse(p.consumeReconnect(true,true,true))
+        p.onConnectivity(false)
+        assertFalse(p.consumeReconnect(false,true,true))
+    }
     @Test fun fallbackHasNoRemoteResources() {
         val json = JSONObject(ROUTE_ONLY_STYLE)
         assertEquals(8,json.getInt("version"))

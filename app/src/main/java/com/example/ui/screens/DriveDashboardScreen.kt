@@ -525,7 +525,7 @@ private fun SmartphonePortraitDriveDashboard(
         ) {
             PrecisionSpeedInstrument(
                 speed = resolved.speedDisplay, maxSpeed = resolved.maxSpeed, unit = resolved.unitLabel,
-                live = telemetry.isLiveGpsActive, heading = resolved.headingCardinal,
+                live = telemetry.isLiveGpsActive && telemetry.reliableSpeed, heading = resolved.headingCardinal,
                 accent = if (telemetry.isLiveGpsActive && settings.overspeedThresholdKmh > 0 &&
                     telemetry.speedKmh > settings.overspeedThresholdKmh) Color(0xFFFF2A4B) else accent,
                 onOpenHud = { onSelectModule(AuvionyxModule.HUD) },

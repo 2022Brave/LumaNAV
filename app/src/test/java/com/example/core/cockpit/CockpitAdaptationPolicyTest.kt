@@ -21,10 +21,23 @@ class CockpitAdaptationPolicyTest {
         assertTrue(p.update(true,true,0,2000))
         assertTrue(p.update(true,false,0,18000))
         assertTrue(p.update(true,true,0,19000))
+        assertTrue(p.update(true,true,0,23000))
+        assertTrue(p.update(true,true,0,27000))
         assertTrue(p.update(true,true,0,30999))
         assertFalse(p.update(true,true,0,31000))
         assertTrue(p.update(true,true,8,32000))
         assertFalse(p.update(false,false,0,33000))
+    }
+    @Test fun repeatedOrOldFixCannotUnlockDrivingFocus() {
+        val p = DrivingFocusPolicy()
+        assertTrue(p.update(true,true,40,1000,1000))
+        assertTrue(p.update(true,true,0,2000,2000))
+        assertTrue(p.update(true,true,0,6000,2000))
+        assertTrue(p.update(true,true,0,14000,2000))
+        assertTrue(p.update(true,true,0,15000,15000))
+        assertTrue(p.update(true,true,0,19000,19000))
+        assertTrue(p.update(true,true,0,23000,23000))
+        assertFalse(p.update(true,true,0,27000,27000))
     }
     @Test fun brightnessNeverOverridesAutomaticOrExistingWindowPreference() {
         assertEquals(.35f, nightBrightnessCap(255,false,-1f)!!,.001f)

@@ -45,26 +45,32 @@ internal class AmbientLightPolicy {
 internal class DrivingFocusPolicy {
     private var restricted = false
     private var stoppedAt: Long? = null
-    fun update(enabled: Boolean, trusted: Boolean, speedKmh: Int, now: Long): Boolean {
+    private var lastStopFix: Long? = null
+    private fun resetStop() { stoppedAt = null; lastStopFix = null }
+    fun update(enabled: Boolean, trusted: Boolean, speedKmh: Int, now: Long, fixElapsed: Long = now): Boolean {
         if (!enabled) {
             restricted = false
-            stoppedAt = null
+            resetStop()
             return false
         }
-        if (!trusted || speedKmh < 0) {
-            stoppedAt = null
+        if (!trusted || speedKmh < 0 || fixElapsed < 0 || now - fixElapsed !in 0L..5_000L) {
+            resetStop()
             return restricted
         }
         if (speedKmh >= 8) {
             restricted = true
-            stoppedAt = null
+            resetStop()
         } else if (restricted && speedKmh <= 3) {
-            val start = stoppedAt ?: now.also { stoppedAt = it }
-            if (now - start >= 12_000L) {
+            val previous = lastStopFix
+            if (previous == fixElapsed) return restricted
+            if (previous != null && (fixElapsed < previous || fixElapsed - previous > 5_000L)) resetStop()
+            lastStopFix = fixElapsed
+            val start = stoppedAt ?: fixElapsed.also { stoppedAt = it }
+            if (fixElapsed - start >= 12_000L) {
                 restricted = false
-                stoppedAt = null
+                resetStop()
             }
-        } else stoppedAt = null
+        } else resetStop()
         return restricted
     }
 }

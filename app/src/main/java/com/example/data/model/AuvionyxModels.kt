@@ -171,7 +171,9 @@ data class VehicleTelemetry(
     val tripDurationSeconds: Long = 0L,
     val tripAverageSpeedKmh: Double = 0.0,
     val tripTopSpeedKmh: Int = 0,
-    val isTripActive: Boolean = false
+    val isTripActive: Boolean = false,
+    val reliableSpeed: Boolean = false,
+    val speedFixElapsedMillis: Long = -1L
 )
 
 object AuvionyxSampleData {
