@@ -158,16 +158,12 @@ fun MusicScreen(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact = maxHeight < 360.dp || maxWidth < 340.dp
             val sideBySide = isLandscapeWide && maxWidth >= 420.dp
-            val artSize = if (sideBySide) minOf(maxWidth * 0.32f, maxWidth - 252.dp, maxHeight - 20.dp, 300.dp)
-                else minOf(maxWidth * 0.72f, maxHeight * if (compact) 0.25f else 0.40f, 300.dp)
+            val artSize = if (sideBySide) minOf(maxWidth * 0.36f, maxWidth - 260.dp, maxHeight - 20.dp, 320.dp)
+                else minOf(maxWidth * 0.84f, maxHeight * if (compact) 0.25f else 0.43f, 340.dp)
             val art: @Composable () -> Unit = {
-                Crossfade(targetState = artwork, animationSpec = tween(if (reducedMotion) 0 else 250), label = "musicBalancedArtwork") { image ->
-                    if (image != null && !image.isRecycled) {
-                        Image(image.asImageBitmap(), "Album artwork", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    } else {
-                        AlbumArtworkArt(track.artVariant, mediaAccent, 16.dp, Modifier.fillMaxSize())
-                    }
-                }
+                com.example.ui.components.MediaArtworkTile(
+                    artwork, track, mediaState.isExternalSessionActive,
+                    mediaAccent, 18.dp, Modifier.fillMaxSize())
             }
             val details: @Composable () -> Unit = {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {

@@ -6,6 +6,8 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
+import android.view.View
 import android.widget.RemoteViews
 import com.example.MainActivity
 import com.example.R
@@ -18,6 +20,11 @@ import com.example.data.media.MediaSessionBridge
 class LumaNavWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         ids.forEach { updateWidget(context, manager, it) }
+    }
+
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
+        super.onAppWidgetOptionsChanged(context, manager, id, options)
+        updateWidget(context, manager, id)
     }
 
     companion object {
@@ -40,16 +47,23 @@ class LumaNavWidgetProvider : AppWidgetProvider() {
         }
 
         fun updateLocalMediaState(context: Context, title: String, artist: String, isPlaying: Boolean) {
-            context.getSharedPreferences("lumanav_widget_media", Context.MODE_PRIVATE).edit()
-                .putString("title", title)
-                .putString("artist", artist)
-                .putBoolean("playing", isPlaying)
-                .apply()
+            val prefs = context.getSharedPreferences("lumanav_widget_media", Context.MODE_PRIVATE)
+            if (prefs.getString("title", null) == title && prefs.getString("artist", null) == artist &&
+                prefs.getBoolean("playing", false) == isPlaying) return
+            prefs.edit().putString("title", title).putString("artist", artist)
+                .putBoolean("playing", isPlaying).apply()
             requestRefresh(context)
         }
 
         private fun updateWidget(context: Context, manager: AppWidgetManager, id: Int) {
+            val options = manager.getAppWidgetOptions(id)
+            val mode = WidgetLayoutPolicy.choose(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT))
             val views = RemoteViews(context.packageName, R.layout.lumanav_widget)
+            views.setViewVisibility(R.id.widget_shortcuts, if (mode == WidgetLayout.EXPANDED) View.VISIBLE else View.GONE)
+            views.setViewVisibility(R.id.widget_divider, if (mode == WidgetLayout.EXPANDED) View.VISIBLE else View.GONE)
+            views.setViewVisibility(R.id.widget_track_artist, if (mode == WidgetLayout.COMPACT) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.widget_metadata, if (mode == WidgetLayout.TRANSPORT) View.GONE else View.VISIBLE)
             val snapshot = runCatching {
                 MediaSessionBridge(context.applicationContext).let { bridge ->
                     try {
