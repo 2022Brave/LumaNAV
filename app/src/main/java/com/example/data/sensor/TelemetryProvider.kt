@@ -58,6 +58,7 @@ class TelemetryProvider(private val context: Context) {
     fun observeGpsLocation(): Flow<LiveGpsReading?> = callbackFlow {
         var lastAcceptedFixElapsedMillis = -1L
         var lastLiveFixElapsedMillis: Long? = null
+        var lastFallbackFixElapsedMillis = -1L
         val acceptedSpeedSamples = ArrayDeque<Float>(3)
         if (!hasLocationPermission()) {
             trySend(null)
@@ -76,32 +77,42 @@ class TelemetryProvider(private val context: Context) {
             val fixElapsedMillis = location.elapsedRealtimeNanos / 1_000_000L
             val ageMillis = SystemClock.elapsedRealtime() - fixElapsedMillis
             val accuracy = if (location.hasAccuracy()) location.accuracy else null
-            if (!isLastKnown && fixElapsedMillis <= lastAcceptedFixElapsedMillis) return
+            val fallback = isLastKnown || location.provider != LocationManager.GPS_PROVIDER
+            if (fallback && !GpsReadingPolicy.shouldAcceptNetworkFallback(
+                    lastLiveFixElapsedMillis, SystemClock.elapsedRealtime())) return
+            if (fallback && fixElapsedMillis <= lastFallbackFixElapsedMillis) return
+            if (!fallback && (fixElapsedMillis <= lastAcceptedFixElapsedMillis ||
+                    !GpsReadingPolicy.isFreshLiveFix(false, ageMillis))) return
             if (!GpsReadingPolicy.isAcceptableFix(
                     latitude = location.latitude,
                     longitude = location.longitude,
                     accuracyMeters = accuracy,
                     ageMillis = ageMillis,
-                    isLastKnown = isLastKnown
+                    isLastKnown = fallback
                 )
             ) return
 
-            if (!isLastKnown) lastAcceptedFixElapsedMillis = fixElapsedMillis
-            if (GpsReadingPolicy.isFreshLiveFix(isLastKnown, ageMillis)) {
+            if (fallback) {
+                lastFallbackFixElapsedMillis = fixElapsedMillis
+                acceptedSpeedSamples.clear()
+            } else {
+                if (GpsReadingPolicy.shouldResetSpeedSamples(lastAcceptedFixElapsedMillis, fixElapsedMillis))
+                    acceptedSpeedSamples.clear()
+                lastAcceptedFixElapsedMillis = fixElapsedMillis
                 lastLiveFixElapsedMillis = fixElapsedMillis
             }
             val measuredSpeedKmh = if (location.hasSpeed()) location.speed * 3.6f else 0f
             val speedAccuracy = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && location.hasSpeedAccuracy())
                 location.speedAccuracyMetersPerSecond else null
-            val reliableSpeed = GpsReadingPolicy.isFreshLiveFix(isLastKnown, ageMillis) &&
+            val reliableSpeed = GpsReadingPolicy.isFreshLiveFix(fallback, ageMillis) &&
                 GpsReadingPolicy.isReliableSpeed(location.hasSpeed(), measuredSpeedKmh, accuracy, speedAccuracy)
-            val speedKmh = if (!reliableSpeed || measuredSpeedKmh < 3.0f) {
+            val speedKmh = if (!reliableSpeed || measuredSpeedKmh < 0.5f) {
                 acceptedSpeedSamples.clear()
                 0
             } else {
                 acceptedSpeedSamples.addLast(measuredSpeedKmh)
                 while (acceptedSpeedSamples.size > 3) acceptedSpeedSamples.removeFirst()
-                acceptedSpeedSamples.average().roundToInt().coerceAtLeast(0)
+                acceptedSpeedSamples.average().roundToInt().coerceAtLeast(1)
             }
             val hasBearing = location.hasBearing() && location.bearing.isFinite()
             trySend(
@@ -111,7 +122,7 @@ class TelemetryProvider(private val context: Context) {
                     accuracyMeters = accuracy,
                     latitude = location.latitude,
                     longitude = location.longitude,
-                    isLastKnown = isLastKnown,
+                    isLastKnown = fallback,
                     ageMillis = ageMillis,
                     hasBearing = hasBearing,
                     altitudeMeters = if (location.hasAltitude() && location.altitude.isFinite()) location.altitude else null,
@@ -127,14 +138,9 @@ class TelemetryProvider(private val context: Context) {
             }
         }
 
-        val providers = listOfNotNull(
-            LocationManager.GPS_PROVIDER.takeIf {
-                runCatching { locationManager.isProviderEnabled(it) }.getOrDefault(false)
-            },
-            LocationManager.NETWORK_PROVIDER.takeIf {
-                runCatching { locationManager.isProviderEnabled(it) }.getOrDefault(false)
-            }
-        )
+        // Register available providers even if disabled initially for recovery on enable.
+        val providers = runCatching { locationManager.allProviders }.getOrDefault(emptyList())
+            .filter { it == LocationManager.GPS_PROVIDER || it == LocationManager.NETWORK_PROVIDER }
 
         if (providers.isNotEmpty()) {
             // A recent system-cached fix can center the map while fresh GPS is acquired.
@@ -148,8 +154,8 @@ class TelemetryProvider(private val context: Context) {
                 runCatching {
                     locationManager.requestLocationUpdates(
                         provider,
-                        1500L,
-                        1f,
+                        if (provider == LocationManager.GPS_PROVIDER) 1_000L else 5_000L,
+                        if (provider == LocationManager.GPS_PROVIDER) 0f else 10f,
                         listener,
                         Looper.getMainLooper()
                     )

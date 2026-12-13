@@ -36,6 +36,13 @@ object GpsReadingPolicy {
             accuracy != null && accuracy.isFinite() && accuracy in 0f..20f &&
             (speedAccuracy == null || (speedAccuracy.isFinite() && speedAccuracy in 0f..2.5f))
 
+    /** Network positions must not interrupt a recent satellite fix. */
+    fun shouldAcceptNetworkFallback(lastSatelliteFix: Long?, now: Long): Boolean =
+        lastSatelliteFix == null || hasLiveFixExpired(lastSatelliteFix, now)
+
+    fun shouldResetSpeedSamples(previousFix: Long, currentFix: Long): Boolean =
+        previousFix < 0L || currentFix - previousFix !in 1L..5_000L
+
     fun isFreshLiveFix(isLastKnown: Boolean, ageMillis: Long): Boolean =
         !isLastKnown && ageMillis in 0..LIVE_FIX_FRESHNESS_MILLIS
 

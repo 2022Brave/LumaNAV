@@ -177,14 +177,21 @@ object LiveGoogleMapsSyncBridge {
             .filter(String::isNotBlank)
             .filterNot { GuidanceText.withoutLeadingDistance(it).equals(instruction, ignoreCase = true) ||
                 (distanceLabel != "--" && it.trim().equals(distanceLabel, ignoreCase = true)) }
+            // Only use a journey summary, not a second maneuver or arbitrary road text.
+            .filter { line ->
+                !maneuverRegex.containsMatchIn(line) ||
+                    Regex("""\b(remaining|left|ETA|arrival|arriving)\b""", RegexOption.IGNORE_CASE).containsMatchIn(line)
+            }
             .joinToString(" · ")
         val remainingKm = Regex(
-            """(\d+(?:[.,]\d+)?)\s*km""",
+            """\b(\d+(?:[.,]\d+)?)\s*(km|mi|miles?)\b""",
             RegexOption.IGNORE_CASE
-        ).find(remainingSource)
-            ?.groupValues?.get(1)
-            ?.replace(',', '.')
-            ?.toFloatOrNull()
+        ).find(remainingSource)?.let { match ->
+            val value = match.groupValues[1].replace(',', '.').toFloatOrNull()
+            value?.takeIf { it.isFinite() && it >= 0f }?.let {
+                if (match.groupValues[2].equals("km", ignoreCase = true)) it else it * 1.609344f
+            }
+        }
 
         val etaSource = (listOf(subText, bigText) + extraLines)
             .firstOrNull {

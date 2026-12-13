@@ -68,7 +68,7 @@ internal fun LandscapeTelemetryPager(
 ) {
     val pagerState = rememberPagerState(pageCount = { 3 })
     val overspeedActive = telemetry.isLiveGpsActive && !telemetry.isLocationFallback && telemetry.reliableSpeed && overspeedThresholdKmh > 0 && telemetry.speedKmh > overspeedThresholdKmh
-    val ringAccent = if (overspeedActive) Color(0xFFFF2A4B) else LocalAuvionyxPalette.current.accentPrimary
+    val ringAccent = if (overspeedActive) Color(0xFFFF2A4B) else com.example.ui.theme.ElectricCyan
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HorizontalPager(state = pagerState, modifier = Modifier.weight(1f).fillMaxWidth(), pageSpacing = 8.dp) { page ->
             when (page) {

@@ -53,6 +53,19 @@ class GpsReadingPolicyTest {
         assertFalse(GpsReadingPolicy.hasLiveFixExpired(17_000L, 17_100L))
     }
 
+    @Test fun networkCannotReplaceFreshSatelliteFix() {
+        assertTrue(GpsReadingPolicy.shouldAcceptNetworkFallback(null, 2_000L))
+        assertFalse(GpsReadingPolicy.shouldAcceptNetworkFallback(1_000L, 16_000L))
+        assertTrue(GpsReadingPolicy.shouldAcceptNetworkFallback(1_000L, 16_001L))
+    }
+
+    @Test fun speedSmoothingNeverBridgesLongGapsOrOutOfOrderFixes() {
+        assertTrue(GpsReadingPolicy.shouldResetSpeedSamples(-1L, 100L))
+        assertFalse(GpsReadingPolicy.shouldResetSpeedSamples(100L, 1_100L))
+        assertTrue(GpsReadingPolicy.shouldResetSpeedSamples(100L, 5_101L))
+        assertTrue(GpsReadingPolicy.shouldResetSpeedSamples(100L, 99L))
+    }
+
     @Test
     fun headingSmoothingUsesShortestArcAndHoldsWhileStationary() {
         assertEquals(356, GpsReadingPolicy.stabilizedHeading(350, 10, 60))

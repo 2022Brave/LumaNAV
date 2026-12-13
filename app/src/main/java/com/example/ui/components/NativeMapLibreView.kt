@@ -105,6 +105,8 @@ fun NativeMapLibreView(
     ambientMode: Boolean = false,
     experimentalPreview: Boolean = false,
     experimentalRefraction: Boolean = false,
+    travelBearing: Int? = null,
+    livePosition: Boolean = true,
     onPreviewStatus: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -231,6 +233,17 @@ fun NativeMapLibreView(
         if (!mapLifecycle.isDestroyed) mapLibreMap?.uiSettings?.isTiltGesturesEnabled = show3DBuildings
     }
 
+    LaunchedEffect(mapLibreMap, attributionBottomMarginDp) {
+        val map = mapLibreMap ?: return@LaunchedEffect
+        if (mapLifecycle.isDestroyed) return@LaunchedEffect
+        if (attributionBottomMarginDp > 0) {
+            val bottom = (attributionBottomMarginDp * context.resources.displayMetrics.density).toInt()
+            map.uiSettings.setLogoMargins(12, 0, 0, bottom)
+            map.uiSettings.setAttributionGravity(android.view.Gravity.BOTTOM or android.view.Gravity.END)
+            map.uiSettings.setAttributionMargins(0, 0, 12, bottom)
+        }
+    }
+
     // Exactly one style request path, including the initial load and retry.
     LaunchedEffect(retryToken, mapLibreMap, styleUri, wireframeMode, show3DBuildings, routeOnly) {
         val map = mapLibreMap ?: return@LaunchedEffect
@@ -263,11 +276,36 @@ fun NativeMapLibreView(
                     style.addLayer(
                         CircleLayer(POSITION_LAYER_ID, POSITION_SOURCE_ID).withProperties(
                             circleRadius(7.5f),
-                            circleColor(accent.toHexColor()),
+                            circleColor("#00D9F5"),
                             circleStrokeColor("#FFFFFF"),
                             circleStrokeWidth(2.2f)
                         )
                     )
+                }
+                // Use a real travel bearing only; the circle is the fallback.
+                runCatching {
+                    val bitmap = android.graphics.Bitmap.createBitmap(36, 36, android.graphics.Bitmap.Config.ARGB_8888)
+                    val canvas = android.graphics.Canvas(bitmap)
+                    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                    val arrow = android.graphics.Path().apply {
+                        moveTo(18f, 3f); lineTo(30f, 31f); lineTo(18f, 25f); lineTo(6f, 31f); close()
+                    }
+                    paint.color = android.graphics.Color.WHITE
+                    paint.style = android.graphics.Paint.Style.STROKE
+                    paint.strokeWidth = 3f
+                    canvas.drawPath(arrow, paint)
+                    paint.style = android.graphics.Paint.Style.FILL
+                    paint.color = android.graphics.Color.rgb(0, 217, 245)
+                    canvas.drawPath(arrow, paint)
+                    style.addImage("lumanav-bearing-arrow", bitmap)
+                    style.addLayer(SymbolLayer("lumanav-bearing-layer", POSITION_SOURCE_ID).withProperties(
+                        org.maplibre.android.style.layers.PropertyFactory.iconImage("lumanav-bearing-arrow"),
+                        org.maplibre.android.style.layers.PropertyFactory.iconRotate(Expression.get("bearing")),
+                        org.maplibre.android.style.layers.PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+                        org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap(true),
+                        org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement(true),
+                        visibility(Property.NONE)
+                    ))
                 }
                 if (wireframeMode) applyLumaNavWireframe(style)
                 else if (!loadingFallback && styleUri == AUVIONYX_DARK_STYLE) improveDarkRoadContrast(style)
@@ -348,16 +386,22 @@ fun NativeMapLibreView(
 
     }
 
-    LaunchedEffect(loadedStyle, currentLocation) {
+    LaunchedEffect(loadedStyle, currentLocation, travelBearing, livePosition) {
         val style = loadedStyle ?: return@LaunchedEffect
         if (mapLifecycle.isDestroyed) return@LaunchedEffect
         val positionSource = style.getSourceAs<GeoJsonSource>(POSITION_SOURCE_ID)
+        val arrow = style.getLayerAs<SymbolLayer>("lumanav-bearing-layer")
+        val showArrow = livePosition && travelBearing != null && arrow != null
         positionSource?.setGeoJson(currentLocation?.let { (latitude, longitude) ->
-            FeatureCollection.fromFeatures(arrayOf(Feature.fromGeometry(Point.fromLngLat(longitude, latitude))))
+            val feature = Feature.fromGeometry(Point.fromLngLat(longitude, latitude))
+            feature.addNumberProperty("bearing", travelBearing ?: 0)
+            FeatureCollection.fromFeatures(arrayOf(feature))
         } ?: emptyFeatureCollection())
-    }
-    LaunchedEffect(loadedStyle, accent) {
-        if (!mapLifecycle.isDestroyed) loadedStyle?.getLayerAs<CircleLayer>(POSITION_LAYER_ID)?.setProperties(circleColor(accent.toHexColor()))
+        arrow?.setProperties(visibility(if (showArrow) Property.VISIBLE else Property.NONE))
+        style.getLayerAs<CircleLayer>(POSITION_LAYER_ID)?.setProperties(
+            visibility(if (showArrow) Property.NONE else Property.VISIBLE),
+            circleColor(if (livePosition) "#00D9F5" else "#89949B")
+        )
     }
     LaunchedEffect(loadedStyle, currentLocation, headingDegrees, cameraFollowEnabled, routePoints.firstOrNull(), show3DBuildings, ambientMode, reducedMotion, resumeEpoch) {
         if (loadedStyle == null || mapLifecycle.isDestroyed || !cameraFollowEnabled) return@LaunchedEffect
@@ -375,7 +419,7 @@ fun NativeMapLibreView(
                 if (!hasCenteredOnFix || ambientMode || reducedMotion) {
                     map.moveCamera(CameraUpdateFactory.newCameraPosition(camera))
                 } else {
-                    map.animateCamera(CameraUpdateFactory.newCameraPosition(camera), 350)
+                    map.animateCamera(CameraUpdateFactory.newCameraPosition(camera), 650)
                 }
                 hasCenteredOnFix = true
             }
@@ -399,7 +443,8 @@ fun NativeMapLibreView(
                     if (attributionBottomMarginDp > 0) {
                         val bottomMarginPx = (attributionBottomMarginDp * context.resources.displayMetrics.density).toInt()
                         map.uiSettings.setLogoMargins(12, 0, 0, bottomMarginPx)
-                        map.uiSettings.setAttributionMargins(12, 0, 0, bottomMarginPx)
+                        map.uiSettings.setAttributionGravity(android.view.Gravity.BOTTOM or android.view.Gravity.END)
+                        map.uiSettings.setAttributionMargins(0, 0, 12, bottomMarginPx)
                     }
                     map.uiSettings.isRotateGesturesEnabled = true
                     map.uiSettings.isTiltGesturesEnabled = currentTiltEnabled
@@ -517,13 +562,19 @@ fun NativeMapLibreView(
  * Do not recolor waterways, boundaries, railways, route or position overlays.
  */
 private fun improveDarkRoadContrast(style: Style) {
+    style.layers.filterIsInstance<BackgroundLayer>().forEach { it.setProperties(backgroundColor("#000000")) }
     style.layers.filterIsInstance<LineLayer>().forEach { layer ->
         val id = layer.id.lowercase()
-        if (id == ROUTE_LAYER_ID || !id.startsWith("road_") ||
-            id.contains("casing") || id.contains("rail") || id.contains("path")) return@forEach
-        val color = if (id.contains("motorway") || id.contains("trunk") || id.contains("primary"))
-            "#879AA5" else "#586B75"
-        layer.setProperties(lineColor(color))
+        val color = when (id) {
+            "highway_motorway_inner" -> "#C1CED6"
+            "highway_major_inner" -> "#98AAB5"
+            "highway_minor" -> "#697C88"
+            "highway_major_subtle", "highway_motorway_subtle" -> "#657984"
+            "highway_major_casing", "highway_motorway_casing" -> "#34434C"
+            else -> if (id.startsWith("road_") && !id.contains("pier") && !id.contains("path") &&
+                !id.contains("rail") && !id.contains("casing")) "#758995" else return@forEach
+        }
+        layer.setProperties(lineColor(color), lineOpacity(1f))
     }
 }
 
@@ -540,7 +591,7 @@ private fun applyLumaNavWireframe(style: Style) {
             is BackgroundLayer -> layer.setProperties(backgroundColor("#000000"))
             is FillLayer -> layer.setProperties(fillOpacity(0f))
             is RasterLayer -> layer.setProperties(visibility(Property.NONE))
-            is SymbolLayer -> layer.setProperties(visibility(Property.NONE))
+            is SymbolLayer -> if (layer.id != "lumanav-bearing-layer") layer.setProperties(visibility(Property.NONE))
             is LineLayer -> if (layer.id != ROUTE_LAYER_ID) layer.setProperties(
                 lineColor("#00AABD"),
                 lineOpacity(0.85f),

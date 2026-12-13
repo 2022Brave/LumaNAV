@@ -209,7 +209,9 @@ fun HudScreen(
                 currentLocation = currentLocation,
                 routePoints = routePoints,
                 headingDegrees = headingDegrees,
-                accent = hudAccent,
+                accent = ElectricCyan,
+                travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing },
+                livePosition = telemetry.isLiveGpsActive && !telemetry.isLocationFallback,
                 modifier = Modifier.matchParentSize().graphicsLayer { alpha = if (isArcGauge) 0.28f else 1f },
                 show3DBuildings = false,
                 wireframeMode = hudConfig.cockpitStyle == com.example.data.model.HudCockpitStyle.WIREFRAME_MAP,
@@ -254,7 +256,7 @@ fun HudScreen(
                 ) {
                     val contentWidth = maxWidth
                     val sideBySide = contentWidth >= 480.dp && speedPosition != com.example.data.model.HudPosition.CENTER
-                    val showMusic = hudConfig.showMediaInfo && maxHeight >= (if (sideBySide) 76.dp else 184.dp)
+                    val showMusic = hudConfig.showMediaInfo && mediaState.hasCockpitMedia && maxHeight >= (if (sideBySide) 76.dp else 184.dp)
                     if (sideBySide) {
                         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
                             val right = speedPosition == com.example.data.model.HudPosition.RIGHT
@@ -265,7 +267,7 @@ fun HudScreen(
                                     isExternalSessionActive = mediaState.isExternalSessionActive,
                                     accent = hudAccent, onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) },
                                     onPrevious = onPrevTrack, onPlayPause = onPlayPause, onNext = onNextTrack,
-                                    modifier = Modifier.width(minOf(280.dp, contentWidth * 0.58f))
+                                    modifier = Modifier.width(minOf(340.dp, contentWidth * 0.58f))
                                 )
                             }
                             if (showMusic && right) music()
@@ -442,7 +444,7 @@ private fun ArcGaugeHudLayout(
                         isNavigating = isNavigating,
                         accent = accent,
                         compact = compactPanel, showCompass = showCompass,
-                        modifier = Modifier.weight(0.56f).fillMaxHeight()
+                        modifier = Modifier.weight(0.56f).fillMaxHeight().padding(top = 8.dp, bottom = 8.dp)
                     )
                 }
             }
@@ -464,7 +466,7 @@ private fun ArcGaugeTelemetryPanel(
     } ?: "--"
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 12.dp)
+        verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 12.dp, Alignment.CenterVertically)
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -509,7 +511,7 @@ private fun ArcGaugeTelemetryPanel(
                     maneuverIcon(telemetry.nextTurnInstruction, isNavigating),
                     contentDescription = "Next turn",
                     tint = accent,
-                    modifier = Modifier.size(32.dp).graphicsLayer {
+                    modifier = Modifier.size(if (compact) 36.dp else 44.dp).graphicsLayer {
                         val scale = if (pulseEnabled) pulse else 1f
                         scaleX = scale
                         scaleY = scale
@@ -519,7 +521,7 @@ private fun ArcGaugeTelemetryPanel(
                     Text(
                         text = if (isNavigating) telemetry.nextTurnDistanceLabel.takeUnless { it.isBlank() || it == "--" } ?: "GUIDANCE" else "READY",
                         color = accent,
-                        style = MaterialTheme.typography.labelLarge
+                        style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall
                     )
                     Text(
                         text = if (isNavigating) telemetry.nextTurnInstruction else "NO ACTIVE ROUTE",
@@ -577,7 +579,7 @@ private fun ArcGaugeMetric(
     Column(modifier = modifier.padding(vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, color = TextSecondary, style = MaterialTheme.typography.labelSmall)
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(value, color = GlassWhite, fontWeight = FontWeight.Bold, fontSize = 23.sp, maxLines = 1)
+            Text(value, color = GlassWhite, fontWeight = FontWeight.Bold, fontSize = 25.sp, maxLines = 1)
             if (unit.isNotBlank()) Text(unit, color = accent, style = MaterialTheme.typography.labelSmall)
         }
     }
