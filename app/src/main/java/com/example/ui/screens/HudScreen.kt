@@ -129,6 +129,12 @@ fun HudScreen(
 ) {
     val mirrorForWindshield = hudConfig.mirrorFlipForWindshield
     val instrumentScale = com.example.core.cockpit.CockpitSizing.hudScale(hudConfig.fontScale)
+    val speedPosition = hudConfig.speedPosition
+    val portraitAlignment = when (speedPosition) {
+        com.example.data.model.HudPosition.LEFT -> Alignment.CenterStart
+        com.example.data.model.HudPosition.CENTER -> Alignment.Center
+        com.example.data.model.HudPosition.RIGHT -> Alignment.CenterEnd
+    }
     val activity = LocalContext.current as? Activity
     val originalWindowBrightness = remember(activity) { activity?.window?.attributes?.screenBrightness ?: -1f }
     var hudBrightness by remember { mutableFloatStateOf(if (originalWindowBrightness in 0f..1f) originalWindowBrightness else 0.75f) }
@@ -247,17 +253,12 @@ fun HudScreen(
                     modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp, vertical = 4.dp)
                 ) {
                     val contentWidth = maxWidth
-                    val sideBySide = contentWidth >= 480.dp
+                    val sideBySide = contentWidth >= 480.dp && speedPosition != com.example.data.model.HudPosition.CENTER
                     val showMusic = hudConfig.showMediaInfo && maxHeight >= (if (sideBySide) 76.dp else 184.dp)
                     if (sideBySide) {
                         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
-                            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomStart) {
-                                HudFloatingSpeedOverlay(
-                                    speed = speedDisplay, maxSpeed = if (settings.useMetricUnits) 160 else 100,
-                                    unitLabel = unitLabel, accent = hudAccent, landscape = isLandscapeWide, instrumentScale = instrumentScale
-                                )
-                            }
-                            if (showMusic) {
+                            val right = speedPosition == com.example.data.model.HudPosition.RIGHT
+                            val music: @Composable () -> Unit = {
                                 HudBottomMusicBar(
                                     track = mediaState.currentTrack, isPlaying = mediaState.isPlaying,
                                     externalArtwork = mediaState.externalArtwork,
@@ -267,10 +268,19 @@ fun HudScreen(
                                     modifier = Modifier.width(minOf(280.dp, contentWidth * 0.58f))
                                 )
                             }
+                            if (showMusic && right) music()
+                            Box(Modifier.weight(1f).fillMaxHeight(),
+                                contentAlignment = if (right) Alignment.BottomEnd else Alignment.BottomStart) {
+                                HudFloatingSpeedOverlay(
+                                    speed = speedDisplay, maxSpeed = if (settings.useMetricUnits) 160 else 100,
+                                    unitLabel = unitLabel, accent = hudAccent, landscape = isLandscapeWide, instrumentScale = instrumentScale
+                                )
+                            }
+                            if (showMusic && !right) music()
                         }
                     } else {
                         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.Start) {
-                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = portraitAlignment) {
                                 HudFloatingSpeedOverlay(
                                     speed = speedDisplay, maxSpeed = if (settings.useMetricUnits) 160 else 100,
                                     unitLabel = unitLabel, accent = hudAccent, landscape = false, instrumentScale = instrumentScale
@@ -748,29 +758,8 @@ private fun HudBottomMusicBar(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            when {
-                externalArtwork != null -> Image(
-                    bitmap = externalArtwork.asImageBitmap(),
-                    contentDescription = "Current track album artwork",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
-                )
-                isExternalSessionActive -> Surface(
-                    modifier = Modifier.size(44.dp),
-                    color = accent.copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.MusicNote, contentDescription = "Live media session", tint = accent)
-                    }
-                }
-                else -> AlbumArtworkArt(
-                    artVariant = track.artVariant,
-                    accentColor = accent,
-                    cornerRadius = 10.dp,
-                    modifier = Modifier.size(44.dp)
-                )
-            }
+            com.example.ui.components.MediaArtworkTile(
+                externalArtwork, track, isExternalSessionActive, accent, 10.dp, Modifier.size(44.dp))
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(

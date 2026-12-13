@@ -322,6 +322,11 @@ fun SettingsScreen(
                     selectedIndex = sizes.indices.minByOrNull { kotlin.math.abs(sizes[it] - settings.hudConfig.fontScale) } ?: 1,
                     onSelect = { onSetHudConfig(settings.hudConfig.copy(fontScale = sizes[it])) }
                 )
+                Text("Wireframe gauge placement", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
+                val positions = com.example.data.model.HudPosition.entries
+                GlassSegmentedControl(labels = positions.map { it.label },
+                    selectedIndex = positions.indexOf(settings.hudConfig.speedPosition),
+                    onSelect = { onSetHudConfig(settings.hudConfig.copy(speedPosition = positions[it])) })
                 SettingsToggleRow("Windshield mirror", "Remember mirrored HUD on next launch",
                     settings.hudConfig.mirrorFlipForWindshield, onCheckedChange = { onSetHudConfig(settings.hudConfig.copy(mirrorFlipForWindshield = it)) })
                 SettingsToggleRow("HUD compass", "Show heading in Arc Gauge",

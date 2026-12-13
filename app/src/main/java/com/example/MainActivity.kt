@@ -189,7 +189,7 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
     val activeModule by viewModel.activeModule.collectAsStateWithLifecycle()
     val mediaState by viewModel.mediaState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    LaunchedEffect(mediaState.currentTrack.title, mediaState.isPlaying, mediaState.externalTitle, mediaState.externalPositionSec) {
+    LaunchedEffect(mediaState.currentTrack.title, mediaState.currentTrack.artist, mediaState.isPlaying) {
         LumaNavWidgetProvider.updateLocalMediaState(context, mediaState.currentTrack.title, mediaState.currentTrack.artist, mediaState.isPlaying)
     }
     val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()

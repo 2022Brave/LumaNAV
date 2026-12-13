@@ -78,14 +78,16 @@ half4 main(float2 p) {
 
 private const val ART_SHADER = GLASS_GEOMETRY + """
 uniform shader artwork;
+uniform float bendLimit;
+uniform float chromaLimit;
 half4 main(float2 p) {
     float d = sd(p);
     float edge = edgeWeight(d);
     if (edge <= 0.001) return half4(artwork.eval(p).rgb * 0.24, 1.0);
     float2 n = edgeNormal(p);
-    float bend = edge * edge * bevel * 0.58;
+    float bend = edge * edge * bendLimit;
     float2 warped = clamp(p - n * bend, float2(0.0), bounds);
-    float2 shift = n * min(1.2, bevel * 0.09) * edge;
+    float2 shift = n * chromaLimit * edge;
     half4 r = artwork.eval(clamp(warped + shift, float2(0.0), bounds));
     half4 g = artwork.eval(warped);
     half4 b = artwork.eval(clamp(warped - shift, float2(0.0), bounds));
@@ -115,6 +117,9 @@ private object OpticalShaders {
         })
         val shader = RuntimeShader(ART_SHADER)
         shader.setInputShader("artwork", input)
+        val optics = artworkOptics(w, h, radius)
+        shader.setFloatUniform("bendLimit", optics.bendPx)
+        shader.setFloatUniform("chromaLimit", optics.chromaPx)
         shader.setFloatUniform("bounds", w, h)
         shader.setFloatUniform("radius", radius)
         shader.setFloatUniform("bevel", glassBevel(w, h, radius))
@@ -139,7 +144,8 @@ internal fun Modifier.opticalGlass(
         val optical = quality == GlassQuality.OPTICAL && Build.VERSION.SDK_INT >= 33
         val lens = if (optical && Build.VERSION.SDK_INT >= 33)
             OpticalShaders.lens(size.width, size.height, corner, accent) else null
-        val art = if (optical && Build.VERSION.SDK_INT >= 33 && artwork != null)
+        val art = if (optical && Build.VERSION.SDK_INT >= 33 && artwork != null &&
+            artworkLensAllowed(size.width, size.height))
             OpticalShaders.artwork(artwork, size.width, size.height, corner) else null
         val rim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.48f),
             Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.18f)))

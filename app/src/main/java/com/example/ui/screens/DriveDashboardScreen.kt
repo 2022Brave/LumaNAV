@@ -369,16 +369,9 @@ private fun LandscapeCockpitSurface(
                     Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).clickable { onSelectModule(AuvionyxModule.MUSIC) }) {
-                            if (mediaState.externalArtwork != null) {
-                                Image(mediaState.externalArtwork.asImageBitmap(), "Album artwork",
-                                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                            } else if (track.id != "idle_none") {
-                                AlbumArtworkArt(track.artVariant, track.adaptiveColor, 10.dp, Modifier.fillMaxSize())
-                            } else {
-                                Box(Modifier.fillMaxSize().background(Color(0xFF222B32)), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Outlined.MusicNote, "No active media", tint = TextSecondary)
-                                }
-                            }
+                            com.example.ui.components.MediaArtworkTile(
+                                mediaState.externalArtwork, track, mediaState.isExternalSessionActive,
+                                accent, 10.dp, Modifier.fillMaxSize())
                         }
                         Column(Modifier.weight(1f).clickable { onSelectModule(AuvionyxModule.MUSIC) }) {
                             Text(track.title, style = MaterialTheme.typography.titleSmall, color = GlassWhite,
@@ -556,10 +549,9 @@ private fun SmartphonePortraitDriveDashboard(
             if (collapsed) {
                 Row(Modifier.fillMaxSize().padding(start = 12.dp, end = 8.dp, top = 18.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (portraitWidth < 340.dp) 3.dp else 7.dp)) {
-                    if (mediaState.externalArtwork != null) {
-                        Image(bitmap = mediaState.externalArtwork.asImageBitmap(), contentDescription = "Current track album artwork",
-                            contentScale = ContentScale.Crop, modifier = Modifier.size(40.dp).clip(RoundedCornerShape(9.dp)))
-                    } else AlbumArtworkArt(track.artVariant, track.adaptiveColor, 9.dp, Modifier.size(40.dp))
+                    com.example.ui.components.MediaArtworkTile(
+                        mediaState.externalArtwork, track, mediaState.isExternalSessionActive,
+                        accent, 9.dp, Modifier.size(40.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                         Text(track.title, color = GlassWhite, style = MaterialTheme.typography.labelLarge, maxLines = 1,
                             softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
