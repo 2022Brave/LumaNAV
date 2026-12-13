@@ -22,4 +22,20 @@ class ExternalJourneySummaryTest {
         )!!
         assertNull(guidance.remainingDistanceKm)
     }
+
+    @Test fun secondaryLeftTurnCannotBecomeJourneyDistance() {
+        val guidance = LiveGoogleMapsSyncBridge.parseNavigationNotification(
+            "com.google.android.apps.maps", "2 km", "Turn right onto NH 19",
+            bigText = "In 5 km turn left"
+        )!!
+        assertNull(guidance.remainingDistanceKm)
+    }
+
+    @Test fun actualDistanceLeftSummaryRemainsValid() {
+        val guidance = LiveGoogleMapsSyncBridge.parseNavigationNotification(
+            "com.google.android.apps.maps", "2 km", "Turn right onto NH 19",
+            subText = "12 km left · ETA 14:25"
+        )!!
+        assertEquals(12f, guidance.remainingDistanceKm!!, 0.001f)
+    }
 }

@@ -177,10 +177,13 @@ object LiveGoogleMapsSyncBridge {
             .filter(String::isNotBlank)
             .filterNot { GuidanceText.withoutLeadingDistance(it).equals(instruction, ignoreCase = true) ||
                 (distanceLabel != "--" && it.trim().equals(distanceLabel, ignoreCase = true)) }
-            // Only use a journey summary, not a second maneuver or arbitrary road text.
-            .filter { line ->
-                !maneuverRegex.containsMatchIn(line) ||
-                    Regex("""\b(remaining|left|ETA|arrival|arriving)\b""", RegexOption.IGNORE_CASE).containsMatchIn(line)
+            // Reject directional instructions even when they contain "left" or ETA.
+            // Arrival and destination summaries may legitimately contain a trip distance.
+            .filterNot { line ->
+                Regex(
+                    """\b(turn|slight|sharp|keep|bear|merge|exit|continue|head|roundabout|u-turn|make a)\b""",
+                    RegexOption.IGNORE_CASE
+                ).containsMatchIn(line)
             }
             .joinToString(" · ")
         val remainingKm = Regex(

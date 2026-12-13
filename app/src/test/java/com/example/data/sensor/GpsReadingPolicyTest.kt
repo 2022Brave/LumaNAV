@@ -15,6 +15,14 @@ class GpsReadingPolicyTest {
         assertTrue(GpsReadingPolicy.isReliableSpeed(true,0f,5f,1f))
     }
 
+    @Test fun uncertainLowSpeedIsNotMotionEvidenceButAccurateCrawlIs() {
+        assertFalse(GpsReadingPolicy.isReliableSpeed(true, 3f, 5f, 1f))
+        assertFalse(GpsReadingPolicy.isReliableSpeed(true, 1f, 5f, null))
+        assertTrue(GpsReadingPolicy.isReliableSpeed(true, 2f, 5f, 0.2f))
+        assertTrue(GpsReadingPolicy.isReliableSpeed(true, 0f, 5f, 1f))
+        assertTrue(GpsReadingPolicy.isReliableSpeed(true, 20f, 5f, 1f))
+    }
+
     @Test
     fun rejectsInvalidCoordinatesAndPoorAccuracy() {
         assertFalse(GpsReadingPolicy.isAcceptableFix(91.0, 10.0, 5f, 0L, false))

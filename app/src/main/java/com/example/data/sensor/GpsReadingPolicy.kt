@@ -34,7 +34,11 @@ object GpsReadingPolicy {
     fun isReliableSpeed(hasSpeed: Boolean, speedKmh: Float, accuracy: Float?, speedAccuracy: Float?): Boolean =
         hasSpeed && speedKmh.isFinite() && speedKmh >= 0f &&
             accuracy != null && accuracy.isFinite() && accuracy in 0f..20f &&
-            (speedAccuracy == null || (speedAccuracy.isFinite() && speedAccuracy in 0f..2.5f))
+            (speedAccuracy == null || (speedAccuracy.isFinite() && speedAccuracy in 0f..2.5f)) &&
+            // An uncertain crawl reading is not evidence of motion or a confirmed stop.
+            // Preserve exact measured zero and slow movement backed by precise speed accuracy.
+            (speedKmh == 0f || speedKmh > 3f ||
+                (speedAccuracy != null && speedAccuracy * 3.6f < speedKmh))
 
     /** Network positions must not interrupt a recent satellite fix. */
     fun shouldAcceptNetworkFallback(lastSatelliteFix: Long?, now: Long): Boolean =
