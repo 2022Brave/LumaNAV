@@ -1,9 +1,9 @@
 {
-  "versionCode": 179712053,
-  "versionName": "1.0.179712053",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49043986607/LumaNAV-dev-1.0.179712053.apk",
-  "notes": "# What's New in This Update\n\n- Add adaptive media artwork, bounded glass optics, HUD placement and responsive widgets\n\n- Apply cockpit layout presets and persistent HUD customization with safe flat activation\n\n- Use precise GPS distances for route selection and arrival thresholds\n\n- Add provider route alternatives and distance-based corridor stop discovery\n\n- Stabilize external guidance, normalize maneuver arrows, brighten maps and enlarge AOD\n\n- Add persistent route preferences and provider-backed lane guidance\n\n- Harden parked optical lens, session transport, compact layouts, GPS timing and thermal budgets\n\n- Unify GPS speed trust and preserve trip continuity through missing fixes\n\n- Harden GPS speed trust, driving focus, reconnect recovery and journey privacy\n\n- Capture responsive layout widths before entering nested Compose scopes",
-  "commit": "bf6a117579e91b8ecec2f95f6c209bdccc3ec619",
+  "versionCode": 179718758,
+  "versionName": "1.0.179718758",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49148869334/LumaNAV-dev-1.0.179718758.apk",
+  "notes": "# What's New in This Update\n\n- Reject ambiguous external turn distances and uncertain crawl speed\n\n- Stabilize live GPS, road contrast, directional markers and responsive cockpit\n\n- Add adaptive media artwork, bounded glass optics, HUD placement and responsive widgets\n\n- Apply cockpit layout presets and persistent HUD customization with safe flat activation\n\n- Use precise GPS distances for route selection and arrival thresholds\n\n- Add provider route alternatives and distance-based corridor stop discovery\n\n- Stabilize external guidance, normalize maneuver arrows, brighten maps and enlarge AOD\n\n- Add persistent route preferences and provider-backed lane guidance\n\n- Harden parked optical lens, session transport, compact layouts, GPS timing and thermal budgets\n\n- Unify GPS speed trust and preserve trip continuity through missing fixes",
+  "commit": "04eafa27849a0acbad21451b5087009ea6be322f",
   "channel": "development",
-  "buildNumber": "606"
+  "buildNumber": "609"
 }
