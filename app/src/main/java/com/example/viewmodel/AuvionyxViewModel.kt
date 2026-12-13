@@ -132,6 +132,9 @@ data class MediaPlayerState(
             )
         }
 
+    val hasCockpitMedia: Boolean
+        get() = isExternalSessionActive || userStartedLocalPlayback
+
     val effectivePositionSec: Int
         get() = if (isExternalSessionActive && externalPositionSec != null) {
             externalPositionSec
@@ -650,7 +653,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         tripLogger.invalidateFix()
         lastReverseGeocodeLatLon = null
         _telemetry.update { it.copy(isLiveGpsActive = false, isLocationFallback = true, reliableSpeed = false,
-            speedFixElapsedMillis = -1L, speedKmh = 0, gpsAccuracyMeters = null, altitudeMeters = null, nextTurnLanes = emptyList(),
+            speedFixElapsedMillis = -1L, hasLiveTravelBearing = false, speedKmh = 0, gpsAccuracyMeters = null, altitudeMeters = null, nextTurnLanes = emptyList(),
             currentLocationLabel = if (locGranted) "GPS pending" else "Location Permission Required") }
         _mapsPulse.update { it.copy(gpsServiceState = if (locGranted) ServiceAvailabilityState.API_UNAVAILABLE
             else ServiceAvailabilityState.PERMISSION_DENIED) }
@@ -666,7 +669,9 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                         )
                         val latLon = reading.latitude to reading.longitude
                         _telemetry.update { current ->
-                            val stableHeading = if (reading.hasBearing) {
+                            val hasTravelBearing = isFreshLiveFix && reading.reliableSpeed && reading.hasBearing && reading.speedKmh >= 5
+                            val stableHeading = if (hasTravelBearing && !current.hasLiveTravelBearing) reading.bearingDeg.mod(360)
+                            else if (hasTravelBearing) {
                                 GpsReadingPolicy.stabilizedHeading(
                                     previousDegrees = current.headingDegrees,
                                     targetDegrees = reading.bearingDeg,
@@ -679,6 +684,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                 speedKmh = if (isFreshLiveFix) reading.speedKmh else 0,
                                 reliableSpeed = isFreshLiveFix && reading.reliableSpeed,
                                 speedFixElapsedMillis = if (isFreshLiveFix && reading.reliableSpeed) reading.fixElapsedMillis else -1L,
+                                hasLiveTravelBearing = hasTravelBearing,
                                 headingDegrees = stableHeading,
                                 headingCardinal = bearingToCardinal(stableHeading),
                                 gpsAccuracyMeters = reading.accuracyMeters,
@@ -789,7 +795,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                         lastReverseGeocodeLatLon = null
                         _telemetry.update {
                             it.copy(isLiveGpsActive = false, isLocationFallback = true, speedKmh = 0,
-                                reliableSpeed = false, speedFixElapsedMillis = -1L, nextTurnLanes = emptyList(),
+                                reliableSpeed = false, speedFixElapsedMillis = -1L, hasLiveTravelBearing = false, nextTurnLanes = emptyList(),
                                 gpsAccuracyMeters = null, altitudeMeters = null, currentLocationLabel = "GPS signal lost")
                         }
                         _mapsPulse.update {

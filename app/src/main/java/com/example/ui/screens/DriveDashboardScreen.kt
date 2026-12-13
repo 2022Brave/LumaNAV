@@ -94,6 +94,7 @@ import com.example.ui.components.GlassCard
 import com.example.ui.components.IdleNextTurnPill
 import com.example.ui.components.IdleProminentSpeedometer
 import com.example.ui.components.NativeMapLibreView
+import com.example.ui.components.maneuverIcon
 import com.example.ui.components.LumaMotion
 import com.example.ui.components.LivingFlow
 import com.example.ui.components.photonLuminousTouch
@@ -117,6 +118,7 @@ private fun CockpitNativeMapPanel(
     accent: Color,
     isNavigating: Boolean,
     liveGps: Boolean,
+    travelBearing: Int?,
     nextTurnDistance: String,
     nextTurnRoad: String,
     modifier: Modifier = Modifier
@@ -126,29 +128,30 @@ private fun CockpitNativeMapPanel(
             currentLocation = currentLocation,
             routePoints = routePoints,
             headingDegrees = headingDegrees,
-            accent = accent,
+            accent = ElectricCyan,
+            travelBearing = travelBearing, livePosition = liveGps,
             modifier = Modifier.fillMaxSize()
         )
         Surface(
-            modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp),
+            modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 8.dp, top = 8.dp, end = 62.dp),
             color = Color(0xCC07111D),
             shape = RoundedCornerShape(12.dp)
         ) {
-            Text(
-                text = if (isNavigating) {
-                    com.example.data.maps.GuidanceText.combined(nextTurnDistance, nextTurnRoad) +
-                        if (routePoints.size < 2) " · SYNC" else ""
-                } else if (liveGps) {
-                    "GPS LIVE · NO ACTIVE ROUTE"
-                } else {
-                    "WAITING FOR GPS"
-                },
-                color = GlassWhite,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-            )
+            Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (isNavigating) {
+                    Icon(maneuverIcon(nextTurnRoad, true), "Next manoeuvre", tint = ElectricCyan, modifier = Modifier.size(36.dp))
+                    Column(Modifier.weight(1f, fill = false)) {
+                        Text(nextTurnDistance.takeUnless { it == "--" || it.isBlank() } ?: "GUIDANCE",
+                            color = ElectricCyan, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                        Text(com.example.data.maps.GuidanceText.withoutLeadingDistance(nextTurnRoad),
+                            color = GlassWhite, style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (routePoints.size < 2) Text("GUIDANCE ONLY", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                    }
+                } else Text(if (liveGps) "GPS LIVE · NO ACTIVE ROUTE" else "WAITING FOR GPS",
+                    color = GlassWhite, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+            }
         }
     }
 }
@@ -303,7 +306,7 @@ private fun LandscapeCockpitSurface(
     modifier: Modifier = Modifier
 ) {
     val resolved = resolveCockpitDisplay(settings, telemetry, mapsPulse)
-    val accent = LocalAuvionyxPalette.current.accentPrimary
+    val accent = ElectricCyan
     val reducedMotion = LocalAuvionyxMotion.current.reducedMotion
     var mediaExpanded by remember(settings.dashboardRatio) { mutableStateOf(settings.dashboardRatio == DashboardSplitRatio.FULL_MUSIC) }
     BoxWithConstraints(
@@ -342,7 +345,8 @@ private fun LandscapeCockpitSurface(
                         headingDegrees = telemetry.headingDegrees,
                         accent = accent,
                         isNavigating = mapsPulse.isNavigating,
-                        liveGps = telemetry.isLiveGpsActive,
+                        liveGps = telemetry.isLiveGpsActive && !telemetry.isLocationFallback,
+                        travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing },
                         nextTurnDistance = resolved.nextTurnDistance,
                         nextTurnRoad = telemetry.nextTurnInstruction.ifBlank { resolved.nextTurnRoad },
                         modifier = Modifier.fillMaxWidth().weight(1f)
@@ -360,7 +364,7 @@ private fun LandscapeCockpitSurface(
                     }
                 }
             }
-            Surface(color = Color(0xFF11161B), shape = RoundedCornerShape(18.dp),
+            if (mediaState.hasCockpitMedia) Surface(color = Color(0xFF11161B), shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth().height(mediaHeight).testTag("precision_media_strip")) {
                 val track = mediaState.currentTrack
                 Column(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
@@ -368,7 +372,7 @@ private fun LandscapeCockpitSurface(
                     .padding(horizontal = 6.dp, vertical = 4.dp)) {
                     Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).clickable { onSelectModule(AuvionyxModule.MUSIC) }) {
+                        if (cockpitWidth >= 360.dp) Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).clickable { onSelectModule(AuvionyxModule.MUSIC) }) {
                             com.example.ui.components.MediaArtworkTile(
                                 mediaState.externalArtwork, track, mediaState.isExternalSessionActive,
                                 accent, 10.dp, Modifier.fillMaxSize())
@@ -392,7 +396,7 @@ private fun LandscapeCockpitSurface(
                         IconButton(onClick = onNextTrack, modifier = Modifier.size(48.dp).testTag("precision_media_next")) {
                             Icon(Icons.Outlined.SkipNext, "Next track", tint = GlassWhite)
                         }
-                        if (!short && cockpitWidth >= 420.dp && !drivingRestricted) {
+                        if (!short && cockpitWidth >= 540.dp && !drivingRestricted) {
                             IconButton(onClick = { mediaExpanded = !mediaExpanded }, modifier = Modifier.size(48.dp)) {
                                 Text(if (expanded) "⌄" else "⌃", color = accent, style = MaterialTheme.typography.titleLarge)
                             }
@@ -450,7 +454,7 @@ private fun SmartphonePortraitDriveDashboard(
     onSeek: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val accent = LocalAuvionyxPalette.current.accentPrimary
+    val accent = ElectricCyan
     val track = mediaState.currentTrack
     val resolved = resolveCockpitDisplay(settings = settings, telemetry = telemetry, mapsPulse = mapsPulse)
     var mapFraction by remember { mutableStateOf(0.85f) }
@@ -479,7 +483,9 @@ private fun SmartphonePortraitDriveDashboard(
             currentLocation = mapsPulse.currentLatLon,
             routePoints = mapsPulse.routePolylineGeo,
             headingDegrees = telemetry.headingDegrees,
-            accent = accent,
+            accent = ElectricCyan,
+            travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing },
+            livePosition = telemetry.isLiveGpsActive && !telemetry.isLocationFallback,
             modifier = Modifier.fillMaxSize()
         )
 
@@ -516,7 +522,7 @@ private fun SmartphonePortraitDriveDashboard(
             }
         }
 
-        Box(
+        if (mediaState.hasCockpitMedia) Box(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .padding(horizontal = 10.dp).padding(bottom = 80.dp).height(animatedSheetHeight)
                 .clip(RoundedCornerShape(24.dp))
@@ -549,7 +555,7 @@ private fun SmartphonePortraitDriveDashboard(
             if (collapsed) {
                 Row(Modifier.fillMaxSize().padding(start = 12.dp, end = 8.dp, top = 18.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (portraitWidth < 340.dp) 3.dp else 7.dp)) {
-                    com.example.ui.components.MediaArtworkTile(
+                    if (portraitWidth >= 360.dp) com.example.ui.components.MediaArtworkTile(
                         mediaState.externalArtwork, track, mediaState.isExternalSessionActive,
                         accent, 9.dp, Modifier.size(40.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {

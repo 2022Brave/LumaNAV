@@ -134,6 +134,8 @@ fun AodScreen(
                 routePoints = routePoints,
                 headingDegrees = headingDegrees,
                 accent = ElectricCyan,
+                travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing },
+                livePosition = telemetry.isLiveGpsActive && !telemetry.isLocationFallback,
                 modifier = Modifier.fillMaxSize(),
                 attributionBottomMarginDp = 88,
                 wireframeMode = true,
@@ -145,7 +147,7 @@ fun AodScreen(
         val guidanceWidth = minOf(maxWidth - 28.dp, 520.dp).coerceAtLeast(0.dp)
         val speedFontSize = minOf(if (compact) 54f else 76f, maxHeight.value * 0.23f, maxWidth.value * 0.25f)
             .coerceAtLeast(24f).sp
-        val arrowSize = if (compact) 36.dp else 44.dp
+        val arrowSize = if (compact) 40.dp else 48.dp
         Column(
             modifier = Modifier.align(Alignment.Center)
                 .offset { IntOffset(shiftX, shiftY) }
@@ -172,7 +174,7 @@ fun AodScreen(
                             tint = ElectricCyan, modifier = Modifier.size(arrowSize))
                         Column(Modifier.weight(1f)) {
                             telemetry.nextTurnDistanceLabel.takeUnless { it.isBlank() || it == "--" }?.let {
-                                Text(it, color = ElectricCyan, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                                Text(it, color = ElectricCyan, style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall, maxLines = 1)
                             }
                             Text(telemetry.nextTurnInstruction.ifBlank { telemetry.nextTurnRoad },
                                 color = GlassWhite, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)

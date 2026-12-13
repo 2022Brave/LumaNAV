@@ -15,6 +15,14 @@ class GpsReadingPolicyTest {
         assertTrue(GpsReadingPolicy.isReliableSpeed(true,0f,5f,1f))
     }
 
+    @Test fun uncertainLowSpeedIsNotMotionEvidenceButAccurateCrawlIs() {
+        assertFalse(GpsReadingPolicy.isReliableSpeed(true, 3f, 5f, 1f))
+        assertFalse(GpsReadingPolicy.isReliableSpeed(true, 1f, 5f, null))
+        assertTrue(GpsReadingPolicy.isReliableSpeed(true, 2f, 5f, 0.2f))
+        assertTrue(GpsReadingPolicy.isReliableSpeed(true, 0f, 5f, 1f))
+        assertTrue(GpsReadingPolicy.isReliableSpeed(true, 20f, 5f, 1f))
+    }
+
     @Test
     fun rejectsInvalidCoordinatesAndPoorAccuracy() {
         assertFalse(GpsReadingPolicy.isAcceptableFix(91.0, 10.0, 5f, 0L, false))
@@ -51,6 +59,19 @@ class GpsReadingPolicyTest {
         assertTrue(GpsReadingPolicy.hasLiveFixExpired(1_000L, 16_001L))
         assertTrue(GpsReadingPolicy.hasLiveFixExpired(2_000L, 1_000L))
         assertFalse(GpsReadingPolicy.hasLiveFixExpired(17_000L, 17_100L))
+    }
+
+    @Test fun networkCannotReplaceFreshSatelliteFix() {
+        assertTrue(GpsReadingPolicy.shouldAcceptNetworkFallback(null, 2_000L))
+        assertFalse(GpsReadingPolicy.shouldAcceptNetworkFallback(1_000L, 16_000L))
+        assertTrue(GpsReadingPolicy.shouldAcceptNetworkFallback(1_000L, 16_001L))
+    }
+
+    @Test fun speedSmoothingNeverBridgesLongGapsOrOutOfOrderFixes() {
+        assertTrue(GpsReadingPolicy.shouldResetSpeedSamples(-1L, 100L))
+        assertFalse(GpsReadingPolicy.shouldResetSpeedSamples(100L, 1_100L))
+        assertTrue(GpsReadingPolicy.shouldResetSpeedSamples(100L, 5_101L))
+        assertTrue(GpsReadingPolicy.shouldResetSpeedSamples(100L, 99L))
     }
 
     @Test
