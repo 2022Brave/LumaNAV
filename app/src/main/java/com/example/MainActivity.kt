@@ -335,7 +335,8 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                 nowPlayingArtist = mediaState.currentTrack.artist,
                 hasActiveMedia = mediaState.isExternalSessionActive || mediaState.userStartedLocalPlayback,
                 onSelectAodStyle = { viewModel.setAodStyle(it) },
-                onExitAod = { viewModel.navigateTo(AuvionyxModule.DRIVE) }
+                onExitAod = { viewModel.navigateTo(AuvionyxModule.DRIVE) },
+                overspeedThresholdKmh = settings.overspeedThresholdKmh
             )
             return@AuvionyxTheme
         }
@@ -623,6 +624,7 @@ private fun ModuleContentRouter(
                 headingDegrees = telemetry.headingDegrees,
                 isNavigating = mapsPulse.isNavigating,
                 onSelectModule = { viewModel.navigateTo(it) },
+                navigationSourceLabel = mapsPulse.navigationSourceLabel,
                 onExitHud = { viewModel.navigateToPreviousModule() },
                 onUpdateHudConfig = { viewModel.updateHudConfig(it) },
                 onPlayPause = { viewModel.togglePlayPause() },

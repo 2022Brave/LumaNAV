@@ -13,6 +13,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -55,6 +57,11 @@ import com.example.data.model.VehicleTelemetry
 import com.example.ui.components.formatNavigationDistance
 import com.example.ui.components.LiquidGlassLens
 import com.example.ui.components.NativeMapLibreView
+import com.example.ui.components.ProjectionSpeed
+import com.example.ui.components.ProjectionGuidance
+import com.example.ui.components.ProjectionJourney
+import com.example.ui.components.ProjectionClock
+import com.example.core.cockpit.HudProjectionPolicy
 import com.example.ui.theme.DeepBlue
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.GlassWhite
@@ -87,14 +94,16 @@ fun AodScreen(
     hasActiveMedia: Boolean = false,
     onSelectAodStyle: (AodStyle) -> Unit,
     onExitAod: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    overspeedThresholdKmh: Int = 0
 ) {
     val isLandscapeWide = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val reducedMotion = LocalAuvionyxMotion.current.reducedMotion
     var shiftStep by remember { mutableIntStateOf(0) }
     var controlsVisible by remember { mutableStateOf(true) }
+    var touchEpoch by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(controlsVisible, aodStyle) {
+    LaunchedEffect(controlsVisible, aodStyle, touchEpoch) {
         if (controlsVisible) {
             delay(4_000L)
             controlsVisible = false
@@ -117,80 +126,58 @@ fun AodScreen(
         else -> 6 to -4
     }
 
-    val speedVal = if (useMetricUnits) telemetry.speedKmh else (telemetry.speedKmh * 0.621371f).toInt()
-    val unit = if (useMetricUnits) "km/h" else "mph"
+    val live = telemetry.isLiveGpsActive && !telemetry.isLocationFallback
+    val speedVal = if (!live || !telemetry.reliableSpeed) -1 else if (useMetricUnits) telemetry.speedKmh else (telemetry.speedKmh * 0.621371f).toInt()
+    val unit = if (useMetricUnits) "KM/H" else "MPH"
+    val accent = ElectricCyan.copy(alpha = 0.78f)
+    val warning = HudProjectionPolicy.isOverspeed(telemetry, overspeedThresholdKmh)
+    val warningLabel = if (warning) "SET ALERT · ${if (useMetricUnits) overspeedThresholdKmh else (overspeedThresholdKmh * 0.621371f).toInt()} $unit" else ""
 
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .pointerInput(Unit) { detectTapGestures { controlsVisible = true } }
-            .systemBarsPadding()
-            .padding(if (aodStyle == AodStyle.MAP) 0.dp else 24.dp)
-    ) {
-        if (aodStyle == AodStyle.MAP) {
-            NativeMapLibreView(
-                currentLocation = currentLocation.takeIf { telemetry.isLiveGpsActive && !telemetry.isLocationFallback },
-                routePoints = routePoints,
-                headingDegrees = headingDegrees,
-                accent = ElectricCyan,
-                travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing },
-                livePosition = telemetry.isLiveGpsActive && !telemetry.isLocationFallback,
-                modifier = Modifier.fillMaxSize(),
-                attributionBottomMarginDp = 88,
-                wireframeMode = true,
-                show3DBuildings = false,
-                ambientMode = true
-            )
-        }
-        val compact = maxHeight < 360.dp || maxWidth < 340.dp
-        val guidanceWidth = minOf(maxWidth - 28.dp, 520.dp).coerceAtLeast(0.dp)
-        val speedFontSize = minOf(if (compact) 54f else 76f, maxHeight.value * 0.23f, maxWidth.value * 0.25f)
-            .coerceAtLeast(24f).sp
-        val arrowSize = if (compact) 40.dp else 48.dp
-        Column(
-            modifier = Modifier.align(Alignment.Center)
-                .offset { IntOffset(shiftX, shiftY) }
-                .padding(horizontal = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 12.dp)
-        ) {
-            Surface(color = Color.Black.copy(alpha = 0.90f), shape = RoundedCornerShape(22.dp)) {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = if (compact) 4.dp else 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (telemetry.isLiveGpsActive && !telemetry.isLocationFallback && telemetry.reliableSpeed) "$speedVal" else "—",
-                        fontFamily = SpaceGroteskFontFamily, fontWeight = FontWeight.SemiBold,
-                        fontSize = speedFontSize, color = ElectricCyan, maxLines = 1)
-                    Text(unit, color = TextSecondary, style = MaterialTheme.typography.labelMedium)
+    Column(modifier.fillMaxSize().background(Color.Black).systemBarsPadding()
+        .pointerInput(Unit) { detectTapGestures { controlsVisible = true; touchEpoch++ } }
+        .padding(horizontal = 8.dp, vertical = 4.dp)) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val wide = maxWidth > maxHeight
+            val compact = maxHeight < 230.dp || maxWidth < 320.dp
+            val speed: @Composable (Modifier) -> Unit = { slot ->
+                ProjectionSpeed(speedVal, unit, if (warning) Color(0xFFFF2A4B) else accent,
+                    warningLabel, 1f, null, 0f, slot.offset { IntOffset(shiftX, shiftY) })
+            }
+            val guidance: @Composable (Modifier) -> Unit = { slot ->
+                ProjectionGuidance(telemetry, isNavigating, accent, true, !compact,
+                    slot.offset { IntOffset(-shiftX, -shiftY) })
+            }
+            val map: @Composable (Modifier) -> Unit = { slot ->
+                Box(slot) {
+                    if (aodStyle == AodStyle.MAP) NativeMapLibreView(
+                        currentLocation = currentLocation.takeIf { live },
+                        routePoints = routePoints.takeIf { isNavigating }.orEmpty(),
+                        headingDegrees = headingDegrees,
+                        accent = accent,
+                        travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing && live },
+                        livePosition = live,
+                        modifier = Modifier.fillMaxSize(),
+                        attributionBottomMarginDp = 8,
+                        wireframeMode = true,
+                        show3DBuildings = false,
+                        ambientMode = true
+                    )
                 }
             }
-            if (isNavigating) {
-                Surface(color = Color(0xE6000810), shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(0.8.dp, ElectricCyan.copy(alpha = 0.32f)),
-                    modifier = Modifier.width(guidanceWidth)) {
-                    Row(Modifier.padding(horizontal = 12.dp, vertical = if (compact) 6.dp else 10.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(maneuverIcon(telemetry.nextTurnInstruction, true), "Next turn",
-                            tint = ElectricCyan, modifier = Modifier.size(arrowSize))
-                        Column(Modifier.weight(1f)) {
-                            telemetry.nextTurnDistanceLabel.takeUnless { it.isBlank() || it == "--" }?.let {
-                                Text(it, color = ElectricCyan, style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall, maxLines = 1)
-                            }
-                            Text(telemetry.nextTurnInstruction.ifBlank { telemetry.nextTurnRoad },
-                                color = GlassWhite, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            if (!compact && telemetry.destinationLabel.isNotBlank()) Text(telemetry.destinationLabel,
-                                color = TextSecondary, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (!compact) Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) { ProjectionClock(accent) }
+                if (wide) Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    speed(Modifier.weight(0.9f).fillMaxHeight())
+                    map(Modifier.weight(1.4f).fillMaxHeight())
+                    guidance(Modifier.weight(1f).fillMaxHeight())
+                } else Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    speed(Modifier.weight(0.85f).fillMaxWidth())
+                    map(Modifier.weight(1.4f).fillMaxWidth())
+                    guidance(Modifier.weight(0.85f).fillMaxWidth())
                 }
-            } else {
-                Text("NO ACTIVE ROUTE", color = GlassWhite, style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.background(Color.Black.copy(alpha = 0.85f), RoundedCornerShape(10.dp)).padding(6.dp))
-            }
-            if (!compact && hasActiveMedia && !nowPlayingTitle.isNullOrBlank()) {
-                Text("♪ $nowPlayingTitle", style = MaterialTheme.typography.labelMedium,
-                    color = GlassWhite.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.background(Color.Black.copy(alpha = 0.85f), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
+                if (!compact) ProjectionJourney(telemetry, isNavigating, true, true, accent,
+                    Modifier.offset { IntOffset(shiftX, shiftY) })
             }
         }
 
@@ -199,13 +186,12 @@ fun AodScreen(
             visible = controlsVisible,
             enter = fadeIn(tween(if (reducedMotion) 0 else 220)),
             exit = fadeOut(tween(if (reducedMotion) 0 else 320)),
-            modifier = Modifier.align(Alignment.BottomCenter)
+            modifier = Modifier.fillMaxWidth()
         ) {
             // Bottom Style Switcher & Wake Control
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter),
+                    .fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {

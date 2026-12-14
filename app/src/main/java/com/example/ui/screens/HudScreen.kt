@@ -12,6 +12,8 @@ import android.content.res.Configuration
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.heightIn
@@ -94,6 +96,11 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.delay
 import com.example.ui.components.NativeMapLibreView
+import com.example.ui.components.ProjectionSpeed
+import com.example.ui.components.ProjectionGuidance
+import com.example.ui.components.RouteRibbon
+import com.example.ui.components.ProjectionJourney
+import com.example.ui.components.ProjectionClock
 import com.example.ui.components.formatNavigationDistance
 import com.example.data.model.AuvionyxModule
 import com.example.data.model.HudConfig
@@ -132,7 +139,8 @@ fun HudScreen(
     onNextTrack: () -> Unit,
     onPrevTrack: () -> Unit,
     modifier: Modifier = Modifier,
-    isNavigating: Boolean = routePoints.size >= 2
+    isNavigating: Boolean = routePoints.size >= 2,
+    navigationSourceLabel: String? = null
 ) {
     val mirrorForWindshield = hudConfig.mirrorFlipForWindshield
     val landscapeProfile = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -243,8 +251,9 @@ fun HudScreen(
                 }
             }
     ) {
-        // Transform the projection, not the touch controls. Keep the native map size stable.
-        Box(Modifier.fillMaxSize().graphicsLayer {
+        // The toolbar has its own layout space: it can never cover live guidance.
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Box(Modifier.weight(1f).fillMaxWidth().graphicsLayer {
             val g = HudProjectionPolicy.geometry(size.width, size.height, projectedConfig.projectionScale,
                 projectedConfig.projectionTilt, projectedConfig.projectionX, projectedConfig.projectionY)
             scaleX = if (mirrorForWindshield) -g.scale else g.scale
@@ -253,111 +262,64 @@ fun HudScreen(
             translationX = g.x
             translationY = g.y
         }) {
-        if (isMapHud || isArcGauge) {
-            NativeMapLibreView(
-                currentLocation = currentLocation,
-                routePoints = routePoints,
-                headingDegrees = headingDegrees,
-                accent = ElectricCyan,
-                travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing },
-                livePosition = telemetry.isLiveGpsActive && !telemetry.isLocationFallback,
-                modifier = Modifier.matchParentSize().graphicsLayer { alpha = if (isArcGauge) 0.28f else 1f },
-                show3DBuildings = false,
-                wireframeMode = hudConfig.cockpitStyle == com.example.data.model.HudCockpitStyle.WIREFRAME_MAP,
-                attributionBottomMarginDp = 96
-            )
-        }
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            if (isArcGauge) {
-                ArcGaugeHudLayout(
-                    speed = speedDisplay,
-                    maxSpeed = if (settings.useMetricUnits) 160 else 100,
-                    unitLabel = unitLabel,
-                    telemetry = telemetry,
-                    isNavigating = isNavigating,
-                    headingDegrees = headingDegrees,
-                    accent = hudAccent, instrumentScale = instrumentScale,
-                    speedAccent = speedAccent, warningLabel = warningLabel, glowIntensity = glowIntensity,
-                    showCompass = hudConfig.showCompass,
-                    instruments = instruments,
-                    showEta = hudConfig.showEta,
-                    showJourneyProgress = hudConfig.showJourneyProgress,
-                    modifier = Modifier.fillMaxWidth().weight(1f)
-                )
-            } else if (!isMapHud) {
-                HudMinimalTurnCard(
-                    speed = speedDisplay,
-                    unitLabel = unitLabel,
-                    distance = telemetry.nextTurnDistanceLabel,
-                    instruction = telemetry.nextTurnInstruction,
-                    accent = hudAccent,
-                    modifier = Modifier.fillMaxWidth().weight(1f)
-                )
-            } else {
-                HudMapGuidance(
-                    telemetry = telemetry,
-                    isNavigating = isNavigating,
-                    hasGps = telemetry.isLiveGpsActive && !telemetry.isLocationFallback,
-                    accent = hudAccent,
-                    focus = instruments.focus,
-                    largeGuidance = instruments.largeGuidance,
-                    showEta = hudConfig.showEta,
-                    showJourneyProgress = hudConfig.showJourneyProgress,
-                    modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 12.dp, end = 64.dp, top = 8.dp)
-                )
-                BoxWithConstraints(
-                    modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp, vertical = 4.dp)
-                ) {
-                    val contentWidth = maxWidth
-                    val sideBySide = contentWidth >= 480.dp && speedPosition != com.example.data.model.HudPosition.CENTER
-                    val showMusic = !instruments.focus && HudProjectionPolicy.showMedia(hudConfig.showMediaInfo, mirrorForWindshield, mediaState.hasCockpitMedia) && maxHeight >= (if (sideBySide) 76.dp else 184.dp)
-                    if (sideBySide) {
-                        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
-                            val right = speedPosition == com.example.data.model.HudPosition.RIGHT
-                            val music: @Composable () -> Unit = {
-                                HudBottomMusicBar(
-                                    track = mediaState.currentTrack, isPlaying = mediaState.isPlaying,
-                                    externalArtwork = mediaState.externalArtwork,
-                                    isExternalSessionActive = mediaState.isExternalSessionActive,
-                                    accent = hudAccent, onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) },
-                                    onPrevious = onPrevTrack, onPlayPause = onPlayPause, onNext = onNextTrack,
-                                    modifier = Modifier.width(minOf(340.dp, contentWidth * 0.58f))
-                                )
+        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 4.dp)) {
+            val wide = maxWidth > maxHeight
+            val compact = maxHeight < 230.dp || maxWidth < 320.dp
+            val showContext = !instruments.focus && !compact
+            val showRibbon = !isArcGauge
+            val showMusic = showContext && !toolbarVisible && !showDisplayControls &&
+                maxHeight >= 340.dp && HudProjectionPolicy.showMedia(hudConfig.showMediaInfo, mirrorForWindshield, mediaState.hasCockpitMedia)
+            val speed: @Composable (Modifier) -> Unit = { slot ->
+                ProjectionSpeed(speedDisplay, unitLabel, speedAccent, warningLabel,
+                    instruments.gaugeScale, if (isArcGauge) (if (settings.useMetricUnits) 160 else 100) else null,
+                    glowIntensity, slot)
+            }
+            val guidance: @Composable (Modifier) -> Unit = { slot ->
+                ProjectionGuidance(telemetry, isNavigating, hudAccent, instruments.largeGuidance,
+                    showContext, slot)
+            }
+            val ribbon: @Composable (Modifier) -> Unit = { slot ->
+                RouteRibbon(routePoints, currentLocation, telemetry, isNavigating, hudAccent, slot)
+            }
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (showContext) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    ProjectionClock(hudAccent)
+                    Text(navigationSourceLabel?.takeIf { isNavigating && it.isNotBlank() } ?: "LumaNAV",
+                        color = hudAccent, style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+                    if (hudConfig.showCompass && telemetry.hasLiveTravelBearing && telemetry.isLiveGpsActive && !telemetry.isLocationFallback)
+                        Text("${telemetry.headingCardinal} ${headingDegrees}°", color = hudAccent, style = MaterialTheme.typography.labelSmall)
+                }
+                if (wide) {
+                    Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (showRibbon) {
+                            when (speedPosition) {
+                                HudPosition.LEFT -> { speed(Modifier.weight(1.1f).fillMaxHeight()); guidance(Modifier.weight(0.85f).fillMaxHeight()); ribbon(Modifier.weight(0.8f).fillMaxHeight()) }
+                                HudPosition.RIGHT -> { ribbon(Modifier.weight(0.8f).fillMaxHeight()); guidance(Modifier.weight(0.85f).fillMaxHeight()); speed(Modifier.weight(1.1f).fillMaxHeight()) }
+                                HudPosition.CENTER -> { guidance(Modifier.weight(0.85f).fillMaxHeight()); speed(Modifier.weight(1.1f).fillMaxHeight()); ribbon(Modifier.weight(0.8f).fillMaxHeight()) }
                             }
-                            if (showMusic && right) music()
-                            Box(Modifier.weight(1f).fillMaxHeight(),
-                                contentAlignment = if (right) Alignment.BottomEnd else Alignment.BottomStart) {
-                                HudFloatingSpeedOverlay(
-                                    speed = speedDisplay, maxSpeed = if (settings.useMetricUnits) 160 else 100,
-                                    unitLabel = unitLabel, accent = speedAccent, landscape = isLandscapeWide, instrumentScale = instrumentScale, warningLabel = warningLabel, glowIntensity = glowIntensity
-                                )
-                            }
-                            if (showMusic && !right) music()
-                        }
-                    } else {
-                        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.Start) {
-                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = portraitAlignment) {
-                                HudFloatingSpeedOverlay(
-                                    speed = speedDisplay, maxSpeed = if (settings.useMetricUnits) 160 else 100,
-                                    unitLabel = unitLabel, accent = speedAccent, landscape = false, instrumentScale = instrumentScale, warningLabel = warningLabel, glowIntensity = glowIntensity
-                                )
-                            }
-                            if (showMusic) {
-                                HudBottomMusicBar(
-                                    track = mediaState.currentTrack, isPlaying = mediaState.isPlaying,
-                                    externalArtwork = mediaState.externalArtwork,
-                                    isExternalSessionActive = mediaState.isExternalSessionActive,
-                                    accent = hudAccent, onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) },
-                                    onPrevious = onPrevTrack, onPlayPause = onPlayPause, onNext = onNextTrack,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
+                        } else if (speedPosition == HudPosition.RIGHT) {
+                            guidance(Modifier.weight(1f).fillMaxHeight()); speed(Modifier.weight(1.25f).fillMaxHeight())
+                        } else {
+                            speed(Modifier.weight(1.25f).fillMaxHeight()); guidance(Modifier.weight(1f).fillMaxHeight())
                         }
                     }
+                } else {
+                    Box(Modifier.weight(1.15f).fillMaxWidth(), contentAlignment = portraitAlignment) {
+                        speed(Modifier.fillMaxWidth(if (speedPosition == HudPosition.CENTER) 1f else 0.86f).fillMaxHeight())
+                    }
+                    if (showRibbon) ribbon(Modifier.weight(0.8f).fillMaxWidth())
+                    guidance(Modifier.weight(0.85f).fillMaxWidth())
                 }
+                if (!compact) ProjectionJourney(telemetry, isNavigating, hudConfig.showEta, hudConfig.showJourneyProgress, hudAccent)
+                if (showMusic) HudBottomMusicBar(
+                    track = mediaState.currentTrack, isPlaying = mediaState.isPlaying,
+                    externalArtwork = mediaState.externalArtwork,
+                    isExternalSessionActive = mediaState.isExternalSessionActive,
+                    accent = hudAccent, onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) },
+                    onPrevious = onPrevTrack, onPlayPause = onPlayPause, onNext = onNextTrack,
+                    modifier = Modifier.fillMaxWidth())
             }
         }
         if (showDisplayControls && geometryEditor && canAdjust && alignmentGrid) {
@@ -372,7 +334,7 @@ fun HudScreen(
         }
         }
         AnimatedVisibility(
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier.fillMaxWidth(),
             visible = toolbarVisible,
             enter = fadeIn(tween(220, easing = com.example.ui.components.LivingFlow.LaminarEasing)) +
                 slideInVertically(tween(260, easing = com.example.ui.components.LivingFlow.LaminarEasing)) { it / 2 },
@@ -380,10 +342,9 @@ fun HudScreen(
                 slideOutVertically(tween(220, easing = com.example.ui.components.LivingFlow.LaminarEasing)) { it / 2 }
         ) {
             Surface(
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 12.dp),
-                color = Color(0x99090B0D),
-                shape = RoundedCornerShape(22.dp),
-                border = BorderStroke(0.7.dp, GlassWhite.copy(alpha = 0.16f))
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
+                color = Color.Black,
+                shape = RoundedCornerShape(12.dp)
             ) {
                 Column(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -442,7 +403,8 @@ fun HudScreen(
                     AnimatedVisibility(visible = showDisplayControls && canAdjust,
                         enter = fadeIn(tween(if (reducedMotion) 0 else 150)),
                         exit = fadeOut(tween(if (reducedMotion) 0 else 100))) {
-                    Column(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().heightIn(max = 144.dp)
+                        .verticalScroll(rememberScrollState())) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Surface(onClick = { if (parkedForAdjustment()) {
                             geometryEditor = !geometryEditor
@@ -517,6 +479,7 @@ fun HudScreen(
                     }
                 }
             }
+        }
         }
     }
 }
