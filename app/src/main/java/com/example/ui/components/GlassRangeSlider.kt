@@ -37,16 +37,17 @@ internal fun GlassRangeSlider(
     modifier: Modifier = Modifier,
     steps: Int = 0,
     onValueChangeFinished: (() -> Unit)? = null,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    prominent: Boolean = false
 ) {
     val interaction = remember { MutableInteractionSource() }
     val dragging by interaction.collectIsDraggedAsState()
     val pressed by interaction.collectIsPressedAsState()
     val active = dragging || pressed
     val reduced = LocalAuvionyxMotion.current.reducedMotion
-    val width by animateDpAsState(if (active) 30.dp else 18.dp,
+    val width by animateDpAsState(if (active) 30.dp else if (prominent) 24.dp else 18.dp,
         if (reduced) tween(0) else LumaMotion.JellyWidthSpring, label = "glassSliderWidth")
-    val height by animateDpAsState(if (active) 16.dp else 18.dp,
+    val height by animateDpAsState(if (active) 16.dp else if (prominent) 24.dp else 18.dp,
         if (reduced) tween(0) else LumaMotion.JellyHeightSpring, label = "glassSliderHeight")
     Slider(
         value = value.coerceIn(valueRange),
@@ -61,7 +62,8 @@ internal fun GlassRangeSlider(
         thumb = {
             Box(Modifier.size(34.dp, 26.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
                 Box(Modifier.size(width, height).clip(RoundedCornerShape(50))
-                    .background(Color(0xFFD3DDE0)).opticalGlass(16.dp, GlassWhite, enabled = !active))
+                    .background(if (prominent) GlassWhite else Color(0xFFD3DDE0))
+                    .opticalGlass(16.dp, accent, enabled = !active, allowOptical = false))
             }
         }
     )

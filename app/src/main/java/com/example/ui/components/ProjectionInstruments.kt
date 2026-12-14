@@ -35,12 +35,12 @@ import kotlin.math.*
 
 @Composable
 internal fun ProjectionSpeed(speed: Int, unit: String, accent: Color, warning: String,
-    scale: Float, arcMaximum: Int?, glow: Float, modifier: Modifier = Modifier) {
+    scale: Float, arcMaximum: Int?, glow: Float, modifier: Modifier = Modifier, status: String? = null) {
     BoxWithConstraints(modifier.testTag("hud_speedometer"), contentAlignment = Alignment.Center) {
         val digits = if (speed >= 0) speed.toString() else "—"
         val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
         val fit = minOf(maxWidth.value * 0.96f / (3f * 0.60f),
-            maxHeight.value * (if (warning.isBlank()) 0.73f else 0.56f), 180f)
+            maxHeight.value * (if (warning.isBlank() && speed >= 0) 0.73f else 0.56f), 180f)
         val textSize = minOf(fit, fit * 0.95f * scale.coerceIn(0.85f, 1.2f)) / fontScale
         val numberSize = textSize.coerceAtLeast(12f).sp
         val arcDiameter = minOf(maxWidth, maxHeight)
@@ -79,6 +79,8 @@ internal fun ProjectionSpeed(speed: Int, unit: String, accent: Color, warning: S
                 style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum", shadow = if (glow > 0f)
                     Shadow(accent.copy(alpha = 0.5f * glow), Offset.Zero, 9f * glow) else null))
             Text(unit, color = accent, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            if (warning.isBlank() && speed < 0 && status != null && maxHeight >= 100.dp)
+                Text(status, color = accent.copy(alpha = 0.82f), fontSize = 10.sp, maxLines = 1)
             if (warning.isNotBlank()) Text(warning, color = accent, fontSize = 10.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         }
@@ -97,7 +99,7 @@ internal fun ProjectionGuidance(telemetry: VehicleTelemetry, navigating: Boolean
         val distance = telemetry.nextTurnDistanceLabel.takeUnless { it.isBlank() || it == "--" }
         val instruction = telemetry.nextTurnInstruction.ifBlank { telemetry.nextTurnRoad }
         val presentation = ProjectionGuidancePolicy.resolve(navigating, externalGuidance, sourceLabel, instruction, distance)
-        val live = telemetry.isLiveGpsActive && !telemetry.isLocationFallback
+        val live = telemetry.hasTrustedMapPosition
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
             if (presentation.showManeuver) {
@@ -127,7 +129,7 @@ internal fun ProjectionGuidance(telemetry: VehicleTelemetry, navigating: Boolean
                 }
                 if (externalGuidance && !compact) Text(presentation.status, color = accent.copy(alpha = 0.76f),
                     fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (!externalGuidance && !live && !compact) Text("GPS UNAVAILABLE", color = accent, fontSize = 10.sp, maxLines = 1)
+                if (!externalGuidance && !live && !compact) Text(telemetry.gpsQualityLabel, color = accent, fontSize = 10.sp, maxLines = 1)
                 if (!externalGuidance && context && live && !compact && availableHeight >= 220.dp)
                     LaneGuidanceStrip(telemetry.nextTurnLanes, accent)
             } else Text(if (navigating) presentation.status else if (live) "NO ACTIVE ROUTE" else "WAITING FOR GPS", color = accent,

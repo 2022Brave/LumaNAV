@@ -77,7 +77,8 @@ internal fun LandscapeTelemetryPager(
             when (page) {
                 0 -> PrecisionSpeedInstrument(
                     speed = speedDisplay, maxSpeed = maxSpeed, unit = speedUnit,
-                    live = telemetry.isLiveGpsActive && !telemetry.isLocationFallback && telemetry.reliableSpeed, heading = if (facing.degrees != null) headingDisplay else "GPS LIVE",
+                    live = telemetry.isLiveGpsActive && !telemetry.isLocationFallback && telemetry.reliableSpeed, heading = if (facing.degrees != null && telemetry.hasTrustedMapPosition) headingDisplay else telemetry.speedQualityLabel,
+                    status = telemetry.speedQualityLabel,
                     accent = ringAccent, onOpenHud = onOpenHud, analog = analog, modifier = Modifier.fillMaxSize()
                 )
                 1 -> TelemetryPanel("TRIP COMPUTER", if (telemetry.isTripActive) "RECORDING · AUTO TRIP" else "WAITING FOR 15 KM/H") {
@@ -93,7 +94,7 @@ internal fun LandscapeTelemetryPager(
                     MetricGridRow(facing.label, headingDisplay,
                         "ACCURACY", telemetry.gpsAccuracyMeters?.let { "± %.0f m".format(it) } ?: "ACQUIRING")
                     MetricGridRow("ALTITUDE", telemetry.altitudeMeters?.let { "%.0f m".format(it) } ?: "UNAVAILABLE",
-                        "GPS STATUS", if (telemetry.isLiveGpsActive) "LIVE FIX" else "SEARCHING")
+                        "GPS STATUS", telemetry.gpsQualityLabel)
                 }
                 }
             }
@@ -112,7 +113,8 @@ internal fun LandscapeTelemetryPager(
 @Composable
 internal fun PrecisionSpeedInstrument(
     speed: Int, maxSpeed: Int, unit: String, live: Boolean, heading: String,
-    accent: Color, onOpenHud: () -> Unit, modifier: Modifier = Modifier, analog: Boolean = true
+    accent: Color, onOpenHud: () -> Unit, modifier: Modifier = Modifier, analog: Boolean = true,
+    status: String = "GPS pending"
 ) {
     val reduced = LocalAuvionyxMotion.current.reducedMotion
     val fraction by animateFloatAsState(
@@ -150,7 +152,7 @@ internal fun PrecisionSpeedInstrument(
                         fontFamily = SpaceGroteskFontFamily, fontSize = numberSize.sp,
                         fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     Text(unit.uppercase(), color = TextSecondary, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                    if (diameter >= 104.dp) Text(if (live) heading else "GPS pending", color = accent,
+                    if (diameter >= 104.dp) Text(if (live && heading != "UNAVAILABLE") heading else status, color = accent,
                         style = MaterialTheme.typography.labelSmall, maxLines = 1)
                 }
             }

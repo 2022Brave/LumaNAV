@@ -143,7 +143,7 @@ fun AodScreen(
             val compact = maxHeight < 230.dp || maxWidth < 320.dp
             val speed: @Composable (Modifier) -> Unit = { slot ->
                 ProjectionSpeed(speedVal, unit, if (warning) Color(0xFFFF2A4B) else accent,
-                    warningLabel, 1f, null, 0f, slot.offset { IntOffset(shiftX, shiftY) })
+                    warningLabel, 1f, null, 0f, slot.offset { IntOffset(shiftX, shiftY) }, status = telemetry.speedQualityLabel)
             }
             val guidance: @Composable (Modifier) -> Unit = { slot ->
                 ProjectionGuidance(telemetry, isNavigating, accent, true, !compact,
@@ -152,7 +152,7 @@ fun AodScreen(
             val map: @Composable (Modifier) -> Unit = { slot ->
                 Box(slot) {
                     if (aodStyle == AodStyle.MAP) NativeMapLibreView(
-                        currentLocation = currentLocation.takeIf { live },
+                        currentLocation = currentLocation,
                         routePoints = routePoints.takeIf { isNavigating && !externalGuidance }.orEmpty(),
                         headingDegrees = headingDegrees,
                         accent = accent,
@@ -167,6 +167,9 @@ fun AodScreen(
                         show3DBuildings = false,
                         ambientMode = true
                     )
+                    if (!live && currentLocation != null) Text(telemetry.gpsQualityLabel, color = accent,
+                        fontSize = 10.sp, maxLines = 1, modifier = Modifier.align(Alignment.TopStart)
+                            .background(Color.Black).padding(4.dp))
                     if (externalGuidance) Text("POSITION MAP · ROUTE NOT SHARED", color = accent,
                         fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.align(Alignment.TopCenter).background(Color.Black).padding(4.dp))
@@ -178,11 +181,11 @@ fun AodScreen(
                     verticalAlignment = Alignment.CenterVertically) {
                     speed(Modifier.weight(0.9f).fillMaxHeight())
                     map(Modifier.weight(1.5f).fillMaxHeight())
-                    guidance(Modifier.weight(1.1f).fillMaxHeight())
+                    if (isNavigating) guidance(Modifier.weight(1.1f).fillMaxHeight())
                 } else Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     speed(Modifier.weight(0.85f).fillMaxWidth())
                     map(Modifier.weight(1.4f).fillMaxWidth())
-                    guidance(Modifier.weight(1f).fillMaxWidth())
+                    if (isNavigating) guidance(Modifier.weight(1f).fillMaxWidth())
                 }
                 ProjectionJourney(telemetry, isNavigating, true, true, accent,
                     Modifier.offset { IntOffset(shiftX, shiftY) }, useMetricUnits)
@@ -206,16 +209,16 @@ fun AodScreen(
             ) {
     
                 Surface(
-                    color = DeepBlue.copy(alpha = 0.45f),
+                    color = Color(0xFF10171B),
                     shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, ElectricCyan),
+                    border = BorderStroke(0.7.dp, ElectricCyan.copy(alpha = 0.45f)),
                     modifier = Modifier
                         .testTag("aod_wake_button")
                         .heightIn(min = 48.dp)
                         .clickable(onClick = onExitAod)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -225,7 +228,7 @@ fun AodScreen(
                             tint = ElectricCyan,
                             modifier = Modifier.size(18.dp)
                         )
-                        Text("WAKE / EXIT", style = MaterialTheme.typography.labelLarge, color = GlassWhite, maxLines = 1, softWrap = false)
+                        Text("Wake", style = MaterialTheme.typography.labelMedium, color = GlassWhite, maxLines = 1, softWrap = false)
                     }
                 }
             }

@@ -270,13 +270,13 @@ fun HudScreen(
             val wide = maxWidth > maxHeight
             val compact = maxHeight < 230.dp || maxWidth < 320.dp
             val showContext = !instruments.focus && !compact && !showDisplayControls
-            val showRibbon = !isArcGauge && !externalGuidance && isNavigating
+            val showRibbon = !isArcGauge && !externalGuidance && currentLocation != null
             val showMusic = showContext && !showDisplayControls &&
                 maxHeight >= 340.dp && HudProjectionPolicy.showMedia(hudConfig.showMediaInfo, mirrorForWindshield, mediaState.hasCockpitMedia)
             val speed: @Composable (Modifier) -> Unit = { slot ->
                 ProjectionSpeed(speedDisplay, unitLabel, speedAccent, warningLabel,
                     instruments.gaugeScale, if (isArcGauge) (if (settings.useMetricUnits) 160 else 100) else null,
-                    glowIntensity, slot)
+                    glowIntensity, slot, status = telemetry.speedQualityLabel)
             }
             val guidance: @Composable (Modifier) -> Unit = { slot ->
                 ProjectionGuidance(telemetry, isNavigating, hudAccent, instruments.largeGuidance,
@@ -322,7 +322,13 @@ fun HudScreen(
                 if (wide) {
                     Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (showRibbon) {
+                        if (!isNavigating) {
+                            if (showRibbon && speedPosition == HudPosition.RIGHT) {
+                                ribbon(Modifier.weight(1.45f).fillMaxHeight()); speed(Modifier.weight(1f).fillMaxHeight())
+                            } else if (showRibbon) {
+                                speed(Modifier.weight(1f).fillMaxHeight()); ribbon(Modifier.weight(1.45f).fillMaxHeight())
+                            } else speed(Modifier.fillMaxSize())
+                        } else if (showRibbon) {
                             when (speedPosition) {
                                 HudPosition.LEFT -> { speed(Modifier.weight(1.1f).fillMaxHeight()); guidance(Modifier.weight(1.0f).fillMaxHeight()); ribbon(Modifier.weight(1.25f).fillMaxHeight()) }
                                 HudPosition.RIGHT -> { ribbon(Modifier.weight(1.25f).fillMaxHeight()); guidance(Modifier.weight(1.0f).fillMaxHeight()); speed(Modifier.weight(1.1f).fillMaxHeight()) }
@@ -339,7 +345,7 @@ fun HudScreen(
                         speed(Modifier.fillMaxWidth(if (speedPosition == HudPosition.CENTER) 1f else 0.86f).fillMaxHeight())
                     }
                     if (showRibbon) ribbon(Modifier.weight(1.1f).fillMaxWidth())
-                    guidance(Modifier.weight(1f).fillMaxWidth())
+                    if (isNavigating) guidance(Modifier.weight(1f).fillMaxWidth())
                 }
                 ProjectionJourney(telemetry, isNavigating, hudConfig.showEta, hudConfig.showJourneyProgress, hudAccent,
                     useMetricUnits = settings.useMetricUnits)
