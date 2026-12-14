@@ -98,6 +98,7 @@ import com.example.data.model.ServiceAvailabilityState
 import com.example.data.model.TrafficSeverity
 import com.example.ui.theme.DarkNeonFill
 import com.example.ui.theme.DeepBlue
+import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.GlassBorderSubtle
 import com.example.ui.theme.GlassSurfaceHigh
 import com.example.ui.theme.GlassSurfaceLow
