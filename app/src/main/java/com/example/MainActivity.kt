@@ -448,7 +448,11 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                                     activeModule = activeModule,
                                     onSelectModule = { viewModel.navigateTo(it) },
                                     modifier = Modifier.width(if (compactLandscape) 56.dp else 64.dp),
-                                    gpsStatus = if (telemetry.hasTrustedMapPosition) "GPS" else "WAIT",
+                                    gpsStatus = when {
+                                        telemetry.hasTrustedMapPosition -> "GPS"
+                                        telemetry.isLiveGpsActive && !telemetry.isLocationFallback -> "WEAK"
+                                        else -> "WAIT"
+                                    },
                                     gpsLive = telemetry.hasTrustedMapPosition
                                 )
                             }

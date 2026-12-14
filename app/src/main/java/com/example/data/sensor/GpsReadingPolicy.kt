@@ -33,12 +33,21 @@ object GpsReadingPolicy {
     /** Position accuracy does not establish whether the speed sample is reliable. */
     fun isReliableSpeed(hasSpeed: Boolean, speedKmh: Float, accuracy: Float?, speedAccuracy: Float?): Boolean =
         hasSpeed && speedKmh.isFinite() && speedKmh >= 0f &&
-            accuracy != null && accuracy.isFinite() && accuracy in 0f..20f &&
+            accuracy != null && accuracy.isFinite() &&
+            (accuracy in 0f..20f ||
+                (accuracy in 20f..100f && speedKmh >= 1f &&
+                    speedAccuracy != null && speedAccuracy.isFinite() && speedAccuracy in 0f..1.5f &&
+                    speedKmh > speedAccuracy * 3.6f * 2f)) &&
             (speedAccuracy == null || (speedAccuracy.isFinite() && speedAccuracy in 0f..2.5f)) &&
             // An uncertain crawl reading is not evidence of motion or a confirmed stop.
             // Preserve exact measured zero and slow movement backed by precise speed accuracy.
             (speedKmh == 0f || speedKmh > 3f ||
                 (speedAccuracy != null && speedAccuracy * 3.6f < speedKmh))
+
+    /** A bounded fresh-fix request supplements, never replaces, continuous GNSS updates. */
+    fun shouldRequestRecovery(now: Long, lastTrusted: Long?, lastRequest: Long?): Boolean =
+        now >= 0L && (lastTrusted == null || now - lastTrusted >= 20_000L) &&
+            (lastRequest == null || now - lastRequest >= 30_000L)
 
     /** Network positions must not interrupt a recent satellite fix. */
     fun shouldAcceptNetworkFallback(lastSatelliteFix: Long?, now: Long): Boolean =

@@ -126,7 +126,7 @@ fun MusicScreen(
         initialValue = ObsidianPaletteColors(),
         key1 = artwork
     ) {
-        value = if (artwork == null) {
+        value = if (artwork == null || artwork.isRecycled) {
             ObsidianPaletteColors()
         } else {
             withContext(Dispatchers.Default) {
@@ -161,7 +161,7 @@ fun MusicScreen(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact = maxHeight < 360.dp || maxWidth < 340.dp
             val sideBySide = isLandscapeWide && maxWidth >= 420.dp
-            val artSize = if (sideBySide) minOf(maxWidth * 0.44f, maxWidth - 220.dp, maxHeight - 16.dp, 420.dp)
+            val artSize = if (sideBySide) minOf(maxWidth * 0.46f, maxWidth - 228.dp, maxHeight - 20.dp, 460.dp)
                 else minOf(maxWidth * 0.94f, maxHeight * if (compact) 0.27f else 0.49f, 420.dp)
             val art: @Composable () -> Unit = {
                 com.example.ui.components.MediaArtworkTile(
@@ -184,7 +184,8 @@ fun MusicScreen(
             val largeControls = if (sideBySide) maxWidth - artSize >= 260.dp else maxWidth >= 320.dp
             val controls: @Composable () -> Unit = {
                 MusicProgress(mediaState, duration, mediaAccent, onSeek, animatedWave = false)
-                MusicTransport(mediaState, mediaAccent, onToggleShuffle, onPrevTrack, onPlayPause, onNextTrack, onToggleRepeat, large = largeControls)
+                MusicTransport(mediaState, mediaAccent, onToggleShuffle, onPrevTrack, onPlayPause, onNextTrack, onToggleRepeat,
+                    large = largeControls, adaptiveArtwork = artwork.takeIf { settings.useAdaptiveAlbumColors })
             }
             if (sideBySide) {
                 Row(Modifier.fillMaxSize().padding(horizontal = if (compact) 6.dp else 14.dp, vertical = 6.dp),
@@ -231,7 +232,8 @@ private fun MusicProgress(
             valueRange = 0f..duration.toFloat(),
             accent = accent,
             modifier = Modifier.fillMaxWidth(),
-            enabled = state.hasCockpitMedia && duration > 1
+            enabled = state.hasCockpitMedia && duration > 1,
+            prominent = true
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatDuration(displayed.toInt()), style = MaterialTheme.typography.labelMedium, color = GlassWhite)
@@ -353,7 +355,8 @@ private fun MusicTransport(
     onPlayPause: () -> Unit,
     onNextTrack: () -> Unit,
     onToggleRepeat: () -> Unit,
-    large: Boolean
+    large: Boolean,
+    adaptiveArtwork: android.graphics.Bitmap? = null
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -361,7 +364,8 @@ private fun MusicTransport(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(Modifier.clip(RoundedCornerShape(32.dp)).background(Color(0x99101519))
-            .opticalGlass(32.dp, GlassWhite).padding(horizontal = 2.dp, vertical = 2.dp),
+            .opticalGlass(32.dp, accent, artwork = adaptiveArtwork?.takeUnless { it.isRecycled })
+            .padding(horizontal = 2.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onPrevTrack, modifier = Modifier.size(if (large) 60.dp else 52.dp)) {
             Icon(Icons.Rounded.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(large.let { if (it) 38.dp else 34.dp }))

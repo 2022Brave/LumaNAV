@@ -692,7 +692,11 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                 gpsAccuracyMeters = reading.accuracyMeters,
                                 isLiveGpsActive = isFreshLiveFix,
                                 isLocationFallback = !isFreshLiveFix,
-                                currentLocationLabel = if (isFreshLiveFix) current.currentLocationLabel else "GPS pending"
+                                currentLocationLabel = when {
+                                    !isFreshLiveFix -> "GPS pending"
+                                    !isTrustedNavigationFix(isFreshLiveFix, fixAgeMillis, reading.accuracyMeters) -> "Weak GPS"
+                                    else -> current.currentLocationLabel
+                                }
                             )
                         }
                         val tripSnapshot = tripLogger.onLocation(
@@ -715,6 +719,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             )
                         }
                         val trusted = isTrustedNavigationFix(isFreshLiveFix, fixAgeMillis, reading.accuracyMeters)
+                        if (trusted && lastTrustedFixElapsed == null) lastReverseGeocodeLatLon = null
                         lastTrustedFixElapsed = if (trusted) reading.fixElapsedMillis else null
                         _mapsPulse.update { state ->
                             state.copy(
@@ -1258,7 +1263,9 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         val currentGeo = _mapsPulse.value.currentLatLon
         if (currentGeo == null || !_telemetry.value.isLiveGpsActive || _telemetry.value.isLocationFallback ||
             !isTrustedNavigationFix(true, lastTrustedFixElapsed?.let { SystemClock.elapsedRealtime() - it } ?: Long.MAX_VALUE, _telemetry.value.gpsAccuracyMeters)) {
-            _mapsPulse.update { it.copy(navigationSourceLabel = "Waiting for GPS fix", destinationSearchMessage = "Waiting for a fresh GPS fix before calculating your route.") }
+            val weak = _telemetry.value.isLiveGpsActive && !_telemetry.value.isLocationFallback
+            _mapsPulse.update { it.copy(navigationSourceLabel = if (weak) "Weak GPS · route waiting" else "Waiting for GPS fix",
+                destinationSearchMessage = if (weak) "Waiting for a more accurate GPS position before calculating the route." else "Waiting for a fresh GPS fix before calculating your route.") }
             return
         }
         if (routeJob?.isActive == true) return

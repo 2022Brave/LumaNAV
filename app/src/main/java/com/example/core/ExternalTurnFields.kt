@@ -1,0 +1,53 @@
+package com.example.core
+
+import com.example.data.maps.GuidanceText
+
+/** Parse only explicit turn fields. A secondary expanded step is never preferred to a
+ * primary collapsed maneuver. Summary distances never become turn distances. */
+internal object ExternalTurnFields {
+    data class Turn(val instruction: String?, val distance: String?)
+    private val maneuver = Regex("""^(?:turn|slight|sharp|keep|bear|merge|exit|continue|head|roundabout|u-turn|make a|arrive|take|at the roundabout)\b""", RegexOption.IGNORE_CASE)
+    private val secondary = Regex("""^(?:then|after that|next step)\b""", RegexOption.IGNORE_CASE)
+    private val generic = Regex("""^head\s+""", RegexOption.IGNORE_CASE)
+    private val summary = Regex("""\b(?:remaining|ETA|arrival)\b|\bleft\s*(?:[·,;]|$)""", RegexOption.IGNORE_CASE)
+    private val trailing = Regex("""\s*[·,;–—-]\s*(\d+(?:[.,]\d+)?\s*(?:km|mi|ft|m))\s*$""", RegexOption.IGNORE_CASE)
+    fun resolve(title: String, text: String, bigText: String, extraLines: List<String>): Turn {
+        fun parse(line: String): Turn? {
+            val normalized = line.trim()
+            if (secondary.containsMatchIn(normalized)) return null
+            val prefix = GuidanceText.leadingDistance(normalized)
+            val stripped = GuidanceText.withoutLeadingDistance(normalized)
+            if (!maneuver.containsMatchIn(stripped)) return null
+            val suffix = trailing.find(stripped)
+            val instruction = if (suffix != null) stripped.substring(0, suffix.range.first).trim() else stripped
+            return Turn(instruction, prefix ?: suffix?.groupValues?.get(1))
+        }
+        val primary = listOfNotNull(parse(title), parse(text))
+        val explicit = primary.firstOrNull { it.distance != null && !generic.containsMatchIn(it.instruction.orEmpty()) }
+            ?: primary.firstOrNull { !generic.containsMatchIn(it.instruction.orEmpty()) }
+            ?: primary.firstOrNull()
+        val selected = explicit ?: (listOf(bigText) + extraLines).firstNotNullOfOrNull { parse(it) }
+            ?: return Turn(null, null)
+        val standalone = listOf(title, text).firstNotNullOfOrNull { line ->
+            val dist = GuidanceText.leadingDistance(line)
+            dist?.takeIf { GuidanceText.withoutLeadingDistance(line).isBlank() && !summary.containsMatchIn(line) }
+        }
+        return selected.copy(distance = selected.distance ?: standalone.takeIf { explicit != null })
+    }
+}
+
+internal data class ExternalNavigationCandidate(val key: String, val navigation: GoogleMapsLiveNavigation)
+
+internal object ExternalNavigationSelection {
+    fun select(candidates: List<ExternalNavigationCandidate>, currentKey: String?, postedKey: String?): ExternalNavigationCandidate? {
+        val current = candidates.firstOrNull { it.key == currentKey }
+        val posted = candidates.firstOrNull { it.key == postedKey }
+        fun hasTurn(c: ExternalNavigationCandidate) = c.navigation.turnInstruction != "Waiting for instruction"
+        // Prefer an actual updated maneuver, not a separate summary notification.
+        if (posted != null && (posted.key == currentKey || hasTurn(posted)) &&
+            (current == null || posted.navigation.updatedAtMs >= current.navigation.updatedAtMs)) return posted
+        if (current != null) return current
+        return candidates.filter { hasTurn(it) }.maxByOrNull { it.navigation.updatedAtMs }
+            ?: candidates.maxByOrNull { it.navigation.updatedAtMs }
+    }
+}

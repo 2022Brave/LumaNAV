@@ -359,9 +359,9 @@ private fun LandscapeCockpitSurface(
         Box(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp)
             .width(instrumentWidth).height(instrumentHeight)
             .clip(RoundedCornerShape(26.dp))
-            .background(Color(0xB5091014))
-            .opticalGlass(26.dp, GlassWhite)
-            .border(0.8.dp, GlassWhite.copy(alpha = 0.20f), RoundedCornerShape(26.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xDF080C0F), Color(0xCF101519), Color(0xDF080C0F))))
+            .opticalGlass(26.dp, GlassWhite, allowOptical = false)
+            .border(0.6.dp, GlassWhite.copy(alpha = 0.12f), RoundedCornerShape(26.dp))
             .padding(5.dp)) {
             LandscapeTelemetryPager(
                 telemetry = telemetry,
@@ -532,11 +532,14 @@ private fun SmartphonePortraitDriveDashboard(
             PrecisionSpeedInstrument(
                 speed = resolved.speedDisplay, maxSpeed = resolved.maxSpeed, unit = resolved.unitLabel,
                 live = telemetry.isLiveGpsActive && !telemetry.isLocationFallback && telemetry.reliableSpeed, heading = resolved.headingCardinal,
+                status = telemetry.speedQualityLabel,
                 accent = if (telemetry.isLiveGpsActive && !telemetry.isLocationFallback && telemetry.reliableSpeed && settings.overspeedThresholdKmh > 0 &&
                     telemetry.speedKmh > settings.overspeedThresholdKmh) Color(0xFFFF2A4B) else accent,
                 onOpenHud = { onSelectModule(AuvionyxModule.HUD) },
                 analog = settings.hudConfig.driveAnalogSpeedometer,
-                modifier = Modifier.size((portraitWidth * 0.40f).coerceIn(96.dp, 164.dp)).testTag("portrait_precision_speed")
+                modifier = Modifier.size((portraitWidth * 0.40f).coerceIn(96.dp, 164.dp))
+                    .clip(RoundedCornerShape(22.dp)).background(Color(0xD9091014))
+                    .opticalGlass(22.dp, GlassWhite, allowOptical = false).testTag("portrait_precision_speed")
             )
             Surface(onClick = { onSelectModule(AuvionyxModule.MAPS) },
                 modifier = Modifier.weight(1f), color = Color(0xE611161B), shape = RoundedCornerShape(18.dp)) {
@@ -544,7 +547,7 @@ private fun SmartphonePortraitDriveDashboard(
                     verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(if (mapsPulse.isExternalGoogleMapsSyncActive) mapsPulse.navigationSourceLabel ?: "EXTERNAL GUIDANCE" else if (mapsPulse.isNavigating) "NEXT MANOEUVRE" else "NAVIGATION",
                         color = accent, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                    if (!mapsPulse.isNavigating || resolved.nextTurnDistance != "--") Text(
+                    if (!mapsPulse.isNavigating || resolved.nextTurnDistance !in setOf("--", "—")) Text(
                         if (mapsPulse.isNavigating) resolved.nextTurnDistance else "Ready",
                         color = GlassWhite, style = MaterialTheme.typography.titleLarge, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
