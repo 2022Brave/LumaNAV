@@ -71,7 +71,9 @@ data class HudConfig(
     val speedometerMatchPercent: Float = 4f,
     val layFlatToStartHud: Boolean = false,
     val cockpitStyle: HudCockpitStyle = HudCockpitStyle.ARC_GAUGE,
-    val driveAnalogSpeedometer: Boolean = true
+    val driveAnalogSpeedometer: Boolean = true,
+    val projectionBrightness: Float = 0.75f,
+    val projectionIntensity: Float = 0.85f
 )
 
 enum class AodStyle(val label: String, val description: String) {

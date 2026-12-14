@@ -70,6 +70,8 @@ class AuvionyxPreferencesRepository(private val context: Context) {
         val HUD_FONT_SCALE = floatPreferencesKey("hud_font_scale")
         val HUD_POSITION = stringPreferencesKey("hud_position")
         val HUD_MIRROR = booleanPreferencesKey("hud_mirror")
+        val HUD_BRIGHTNESS = floatPreferencesKey("hud_projection_brightness")
+        val HUD_INTENSITY = floatPreferencesKey("hud_projection_intensity")
         val HUD_SHOW_SPEED = booleanPreferencesKey("hud_show_speed")
         val HUD_SHOW_LIMIT = booleanPreferencesKey("hud_show_limit")
         val HUD_SHOW_TURN = booleanPreferencesKey("hud_show_turn")
@@ -155,7 +157,9 @@ class AuvionyxPreferencesRepository(private val context: Context) {
                 cockpitStyle = prefs[Keys.HUD_COCKPIT_STYLE]?.let {
                     runCatching { HudCockpitStyle.valueOf(it) }.getOrNull()
                 } ?: HudCockpitStyle.ARC_GAUGE,
-                driveAnalogSpeedometer = prefs[Keys.DRIVE_ANALOG_SPEED] ?: true
+                driveAnalogSpeedometer = prefs[Keys.DRIVE_ANALOG_SPEED] ?: true,
+                projectionBrightness = com.example.core.cockpit.HudProjectionPolicy.brightness(prefs[Keys.HUD_BRIGHTNESS] ?: 0.75f),
+                projectionIntensity = com.example.core.cockpit.HudProjectionPolicy.intensity(prefs[Keys.HUD_INTENSITY] ?: 0.85f)
             ),
             aodStyle = prefs[Keys.AOD_STYLE]?.let {
                 runCatching { AodStyle.valueOf(it) }.getOrNull()
@@ -224,6 +228,8 @@ class AuvionyxPreferencesRepository(private val context: Context) {
             prefs[Keys.HUD_FONT_SCALE] = com.example.core.cockpit.CockpitSizing.hudScale(config.fontScale)
             prefs[Keys.HUD_POSITION] = config.speedPosition.name
             prefs[Keys.HUD_MIRROR] = config.mirrorFlipForWindshield
+            prefs[Keys.HUD_BRIGHTNESS] = com.example.core.cockpit.HudProjectionPolicy.brightness(config.projectionBrightness)
+            prefs[Keys.HUD_INTENSITY] = com.example.core.cockpit.HudProjectionPolicy.intensity(config.projectionIntensity)
             prefs[Keys.HUD_SHOW_SPEED] = config.showSpeedometer
             prefs[Keys.HUD_SHOW_LIMIT] = config.showSpeedLimit
             prefs[Keys.HUD_SHOW_TURN] = config.showNextTurn
