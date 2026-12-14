@@ -1,9 +1,9 @@
 {
-  "versionCode": 179724279,
-  "versionName": "2.5.0",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49261281927/LumaNAV-dev-2.5.0.apk",
-  "notes": "# What's New in This Update\n\n- Fix Compose vector path curve calls in roundabout icon\n\n- v2.5.0: adaptive navigation camera, roundabout guidance and journey cockpit\n\n- Fix missing ElectricCyan import in navigation rail GPS status\n\n- Fix projection scope; full-bleed Drive cockpit, HUD context and external notification recovery\n\n- v2.4.0: source-aware projection, shared heading and stable HUD/AOD instrument zones\n\n- Premium v2.3.0: dual-spring glass navigation, shared media islands and refined cockpit\n\n- Fix heading-up maps and media skips; enlarge HUD instruments and refine sliders (2.2.1)\n\n- Fix projection layout scope and introduce v2.2.0 development version names\n\n- Redesign HUD projection and Map AOD with dedicated instrument zones and live route ribbon\n\n- Add orientation-specific HUD instrument profiles and focused guidance",
-  "commit": "b90876db035205fe9f118911de78c053a7236c53",
+  "versionCode": 179725100,
+  "versionName": "2.6.0",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49272473794/LumaNAV-dev-2.6.0.apk",
+  "notes": "# What's New in This Update\n\n- Restore native HUD street map and pace navigation camera to measured update cadence\n\n- v2.6.0: vehicle marker, highway guidance, reroute evidence, media and Bluetooth reliability\n\n- Fix Compose vector path curve calls in roundabout icon\n\n- v2.5.0: adaptive navigation camera, roundabout guidance and journey cockpit\n\n- Fix missing ElectricCyan import in navigation rail GPS status\n\n- Fix projection scope; full-bleed Drive cockpit, HUD context and external notification recovery\n\n- v2.4.0: source-aware projection, shared heading and stable HUD/AOD instrument zones\n\n- Premium v2.3.0: dual-spring glass navigation, shared media islands and refined cockpit\n\n- Fix heading-up maps and media skips; enlarge HUD instruments and refine sliders (2.2.1)\n\n- Fix projection layout scope and introduce v2.2.0 development version names",
+  "commit": "6b6ed0c0184c774a58989aebf88985278def031c",
   "channel": "development",
-  "buildNumber": "628"
+  "buildNumber": "631"
 }
