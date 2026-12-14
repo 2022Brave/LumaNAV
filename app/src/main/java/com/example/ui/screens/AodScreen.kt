@@ -169,12 +169,12 @@ fun AodScreen(
                 if (wide) Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     speed(Modifier.weight(0.9f).fillMaxHeight())
-                    map(Modifier.weight(1.4f).fillMaxHeight())
-                    guidance(Modifier.weight(1f).fillMaxHeight())
+                    map(Modifier.weight(1.5f).fillMaxHeight())
+                    guidance(Modifier.weight(1.1f).fillMaxHeight())
                 } else Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     speed(Modifier.weight(0.85f).fillMaxWidth())
                     map(Modifier.weight(1.4f).fillMaxWidth())
-                    guidance(Modifier.weight(0.85f).fillMaxWidth())
+                    guidance(Modifier.weight(1f).fillMaxWidth())
                 }
                 if (!compact) ProjectionJourney(telemetry, isNavigating, true, true, accent,
                     Modifier.offset { IntOffset(shiftX, shiftY) })

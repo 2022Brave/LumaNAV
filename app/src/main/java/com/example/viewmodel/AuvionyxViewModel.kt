@@ -945,10 +945,33 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         publishMediaSession()
     }
 
+    private var skipObservationJob: Job? = null
+
+    private fun observeSkipResponse(before: MediaPlayerState, previous: Boolean) {
+        skipObservationJob?.cancel()
+        if (!before.isExternalSessionActive) return
+        skipObservationJob = viewModelScope.launch {
+            delay(2_500L)
+            val after = _mediaState.value
+            if (!after.isExternalSessionActive ||
+                after.bridgeStatus.activeControllerPackage != before.bridgeStatus.activeControllerPackage) return@launch
+            val changed = after.externalTitle != before.externalTitle ||
+                after.externalArtist != before.externalArtist || after.externalAlbum != before.externalAlbum ||
+                after.externalDurationSec != before.externalDurationSec
+            val restarted = previous && before.effectivePositionSec >= 3 &&
+                after.effectivePositionSec + 1 < before.effectivePositionSec
+            if (!changed && !restarted) {
+                Toast.makeText(getApplication<Application>(),
+                    "Player has not reported a track change. Check its queue or skip availability.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     fun nextTrack() {
         val state = _mediaState.value
         if (!state.userStartedLocalPlayback || state.isExternalSessionActive) {
             if (!mediaSessionBridge.dispatchTransportNext()) mediaCommandUnavailable()
+            else observeSkipResponse(state, previous = false)
             return
         }
         _mediaState.update { MediaPlaybackReducer.nextTrack(it) }
@@ -959,6 +982,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         val state = _mediaState.value
         if (!state.userStartedLocalPlayback || state.isExternalSessionActive) {
             if (!mediaSessionBridge.dispatchTransportPrevious()) mediaCommandUnavailable()
+            else observeSkipResponse(state, previous = true)
             return
         }
         _mediaState.update { MediaPlaybackReducer.previousTrack(it) }

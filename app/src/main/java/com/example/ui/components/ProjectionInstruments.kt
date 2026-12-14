@@ -38,31 +38,31 @@ internal fun ProjectionSpeed(speed: Int, unit: String, accent: Color, warning: S
     BoxWithConstraints(modifier.testTag("hud_speedometer"), contentAlignment = Alignment.Center) {
         val digits = if (speed >= 0) speed.toString() else "—"
         val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-        val fit = minOf(maxWidth.value * 0.88f / (digits.length * 0.65f),
-            maxHeight.value * (if (warning.isBlank()) 0.62f else 0.48f), 148f)
-        val textSize = minOf(fit, fit * 0.85f * scale.coerceIn(0.85f, 1.2f)) / fontScale
+        val fit = minOf(maxWidth.value * 0.96f / (3f * 0.60f),
+            maxHeight.value * (if (warning.isBlank()) 0.73f else 0.56f), 180f)
+        val textSize = minOf(fit, fit * 0.95f * scale.coerceIn(0.85f, 1.2f)) / fontScale
         val numberSize = textSize.coerceAtLeast(12f).sp
         val arcDiameter = minOf(maxWidth, maxHeight)
         if (arcMaximum != null && arcDiameter >= 64.dp) Canvas(Modifier.size(arcDiameter)) {
-            val inset = 5.dp.toPx()
-            val stroke = 2.dp.toPx()
+            val stroke = (arcDiameter.value * 0.028f).coerceIn(4f, 9f).dp.toPx()
+            val inset = stroke * 1.7f
             val diameter = size.width - 2 * inset
             if (diameter <= 0f) return@Canvas
-            drawArc(accent.copy(alpha = 0.12f), 145f, 250f, false, Offset(inset, inset),
+            drawArc(accent.copy(alpha = 0.52f), 145f, 250f, false, Offset(inset, inset),
                 Size(diameter, diameter), style = Stroke(stroke, cap = StrokeCap.Round))
             if (speed > 0) {
                 val sweep = 250f * (speed.toFloat() / arcMaximum).coerceIn(0f, 1f)
-                drawArc(accent.copy(alpha = 0.18f * glow), 145f, sweep, false, Offset(inset, inset),
+                drawArc(accent.copy(alpha = 0.30f * glow), 145f, sweep, false, Offset(inset, inset),
                     Size(diameter, diameter), style = Stroke(stroke * 3f, cap = StrokeCap.Round))
                 drawArc(accent, 145f, sweep, false, Offset(inset, inset), Size(diameter, diameter),
                     style = Stroke(stroke, cap = StrokeCap.Round))
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-            Text(digits, color = accent, fontFamily = SpaceGroteskFontFamily, fontWeight = FontWeight.SemiBold,
+            Text(digits, color = accent, fontFamily = SpaceGroteskFontFamily, fontWeight = FontWeight.Bold,
                 fontSize = numberSize, lineHeight = numberSize, maxLines = 1, softWrap = false,
-                style = MaterialTheme.typography.displayLarge.copy(shadow = if (glow > 0f)
-                    Shadow(accent.copy(alpha = 0.5f * glow), Offset.Zero, 6f * glow) else null))
+                style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum", shadow = if (glow > 0f)
+                    Shadow(accent.copy(alpha = 0.5f * glow), Offset.Zero, 9f * glow) else null))
             Text(unit, color = accent, style = MaterialTheme.typography.labelMedium, maxLines = 1)
             if (warning.isNotBlank()) Text(warning, color = accent, fontSize = 10.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
@@ -77,7 +77,7 @@ internal fun ProjectionGuidance(telemetry: VehicleTelemetry, navigating: Boolean
         val availableHeight = maxHeight
         val availableWidth = maxWidth
         val compact = availableHeight < 116.dp || availableWidth < 110.dp
-        val arrowSize = minOf(maxWidth * 0.53f, maxHeight * 0.40f, if (large) 94.dp else 72.dp)
+        val arrowSize = minOf(maxWidth * 0.79f, maxHeight * 0.48f, if (large) 126.dp else 106.dp)
         val distance = telemetry.nextTurnDistanceLabel.takeUnless { it.isBlank() || it == "--" }
         val instruction = telemetry.nextTurnInstruction.ifBlank { telemetry.nextTurnRoad }
         val live = telemetry.isLiveGpsActive && !telemetry.isLocationFallback
@@ -88,7 +88,7 @@ internal fun ProjectionGuidance(telemetry: VehicleTelemetry, navigating: Boolean
                     modifier = Modifier.size(arrowSize.coerceAtLeast(16.dp)))
                 val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
                 val label = distance ?: "GUIDANCE"
-                val font = minOf(if (large) 44f else 36f, availableHeight.value * 0.24f,
+                val font = minOf(if (large) 56f else 48f, availableHeight.value * 0.28f,
                     availableWidth.value / (label.length.coerceAtLeast(3) * 0.58f)) / fontScale
                 Text(label, color = accent, fontFamily = SpaceGroteskFontFamily, fontWeight = FontWeight.SemiBold,
                     fontSize = font.coerceAtLeast(12f).sp, lineHeight = font.coerceAtLeast(12f).sp,
@@ -132,7 +132,9 @@ internal fun RouteRibbon(route: List<Pair<Double, Double>>, position: Pair<Doubl
     telemetry: VehicleTelemetry, navigating: Boolean, accent: Color, modifier: Modifier = Modifier) {
     val prepared = remember(route) { RouteRibbonGeometry.prepare(route) }
     val live = navigating && telemetry.isLiveGpsActive && !telemetry.isLocationFallback
-    val bearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing && live }
+    val travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing && live }
+    val facing = rememberMapFacing(travelBearing, position, enabled = navigating)
+    val bearing = facing.degrees
     val ribbon = remember(prepared, position, telemetry.journeyProgress, live, telemetry.gpsAccuracyMeters, bearing) {
         RouteRibbonGeometry.excerpt(prepared, position, telemetry.journeyProgress, live, telemetry.gpsAccuracyMeters, bearing)
     }
@@ -146,26 +148,26 @@ internal fun RouteRibbon(route: List<Pair<Double, Double>>, position: Pair<Doubl
                 val ys = ribbon.points.map { it.y } + 0.0
                 val minX = xs.minOrNull() ?: 0.0; val maxX = xs.maxOrNull() ?: 0.0
                 val minY = ys.minOrNull() ?: 0.0; val maxY = ys.maxOrNull() ?: 0.0
-                val scale = minOf(size.width * 0.72 / (maxX - minX).coerceAtLeast(30.0),
-                    size.height * 0.76 / (maxY - minY).coerceAtLeast(30.0))
+                val scale = minOf(size.width * 0.87 / (maxX - minX).coerceAtLeast(30.0),
+                    size.height * 0.86 / (maxY - minY).coerceAtLeast(30.0))
                 fun screen(p: RouteRibbonGeometry.Point) = Offset(
                     (size.width / 2 + (p.x - (minX + maxX) / 2) * scale).toFloat(),
                     (size.height / 2 - (p.y - (minY + maxY) / 2) * scale).toFloat())
                 val path = Path()
                 ribbon.points.forEachIndexed { i, p -> val q = screen(p); if (i == 0) path.moveTo(q.x,q.y) else path.lineTo(q.x,q.y) }
-                drawPath(path, accent.copy(alpha = 0.12f), style = Stroke(10.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                drawPath(path, accent, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(path, accent.copy(alpha = 0.12f), style = Stroke(15.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(path, accent, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                 val center = screen(RouteRibbonGeometry.Point(0.0, 0.0))
-                if (ribbon.headingUp) {
-                    val r = 8.dp.toPx()
+                if (travelBearing != null) {
+                    val r = 11.dp.toPx()
                     val arrow = Path().apply {
                         moveTo(center.x, center.y - r); lineTo(center.x - r * 0.7f, center.y + r)
                         lineTo(center.x, center.y + r * 0.4f); lineTo(center.x + r * 0.7f, center.y + r); close()
                     }
                     drawPath(arrow, accent)
-                } else drawCircle(accent, 4.dp.toPx(), center)
+                } else drawCircle(accent, 5.dp.toPx(), center)
             }
-            Text(if (ribbon.headingUp) "HEADING UP" else "NORTH UP", color = accent, fontSize = 10.sp, maxLines = 1)
+            Text(if (ribbon.headingUp) facing.label else "HEADING UNAVAILABLE", color = accent, fontSize = 10.sp, maxLines = 1)
             Text("© OpenStreetMap contributors", color = accent.copy(alpha = 0.65f), fontSize = 8.sp, maxLines = 1,
                 overflow = TextOverflow.Ellipsis)
         }

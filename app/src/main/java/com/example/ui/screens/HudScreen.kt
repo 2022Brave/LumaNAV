@@ -262,10 +262,10 @@ fun HudScreen(
             translationX = g.x
             translationY = g.y
         }) {
-        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 4.dp)) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 2.dp)) {
             val wide = maxWidth > maxHeight
             val compact = maxHeight < 230.dp || maxWidth < 320.dp
-            val showContext = !instruments.focus && !compact
+            val showContext = !instruments.focus && !compact && !showDisplayControls
             val showRibbon = !isArcGauge
             val showMusic = showContext && !toolbarVisible && !showDisplayControls &&
                 maxHeight >= 340.dp && HudProjectionPolicy.showMedia(hudConfig.showMediaInfo, mirrorForWindshield, mediaState.hasCockpitMedia)
@@ -295,9 +295,9 @@ fun HudScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (showRibbon) {
                             when (speedPosition) {
-                                HudPosition.LEFT -> { speed(Modifier.weight(1.1f).fillMaxHeight()); guidance(Modifier.weight(0.85f).fillMaxHeight()); ribbon(Modifier.weight(0.8f).fillMaxHeight()) }
-                                HudPosition.RIGHT -> { ribbon(Modifier.weight(0.8f).fillMaxHeight()); guidance(Modifier.weight(0.85f).fillMaxHeight()); speed(Modifier.weight(1.1f).fillMaxHeight()) }
-                                HudPosition.CENTER -> { guidance(Modifier.weight(0.85f).fillMaxHeight()); speed(Modifier.weight(1.1f).fillMaxHeight()); ribbon(Modifier.weight(0.8f).fillMaxHeight()) }
+                                HudPosition.LEFT -> { speed(Modifier.weight(1.1f).fillMaxHeight()); guidance(Modifier.weight(1.0f).fillMaxHeight()); ribbon(Modifier.weight(1.0f).fillMaxHeight()) }
+                                HudPosition.RIGHT -> { ribbon(Modifier.weight(1.0f).fillMaxHeight()); guidance(Modifier.weight(1.0f).fillMaxHeight()); speed(Modifier.weight(1.1f).fillMaxHeight()) }
+                                HudPosition.CENTER -> { guidance(Modifier.weight(1.0f).fillMaxHeight()); speed(Modifier.weight(1.1f).fillMaxHeight()); ribbon(Modifier.weight(1.0f).fillMaxHeight()) }
                             }
                         } else if (speedPosition == HudPosition.RIGHT) {
                             guidance(Modifier.weight(1f).fillMaxHeight()); speed(Modifier.weight(1.25f).fillMaxHeight())
@@ -309,8 +309,8 @@ fun HudScreen(
                     Box(Modifier.weight(1.15f).fillMaxWidth(), contentAlignment = portraitAlignment) {
                         speed(Modifier.fillMaxWidth(if (speedPosition == HudPosition.CENTER) 1f else 0.86f).fillMaxHeight())
                     }
-                    if (showRibbon) ribbon(Modifier.weight(0.8f).fillMaxWidth())
-                    guidance(Modifier.weight(0.85f).fillMaxWidth())
+                    if (showRibbon) ribbon(Modifier.weight(1.1f).fillMaxWidth())
+                    guidance(Modifier.weight(1f).fillMaxWidth())
                 }
                 if (!compact) ProjectionJourney(telemetry, isNavigating, hudConfig.showEta, hudConfig.showJourneyProgress, hudAccent)
                 if (showMusic) HudBottomMusicBar(
@@ -365,7 +365,7 @@ fun HudScreen(
                                 }
                             },
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            color = Color(0x66101722), shape = RoundedCornerShape(50)
+                            color = Color(0x44202A30), shape = RoundedCornerShape(50)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(if (isArcGauge) "Arc" else "Map", color = hudAccent, style = MaterialTheme.typography.labelMedium, maxLines = 1)
@@ -388,13 +388,13 @@ fun HudScreen(
                             alignmentGrid = false
                             toolbarInteraction += 1
                         } },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp), color = Color(0x66101722), shape = RoundedCornerShape(50)) {
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp), color = Color(0x44202A30), shape = RoundedCornerShape(50)) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(if (!canAdjust) "Park to edit" else if (showDisplayControls) "Hide" else "Adjust", color = GlassWhite, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                             }
                         }
                         Surface(onClick = onExitHud, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            color = Color(0x66101722), shape = RoundedCornerShape(50)) {
+                            color = Color(0x44202A30), shape = RoundedCornerShape(50)) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text("Exit", color = GlassWhite, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                             }

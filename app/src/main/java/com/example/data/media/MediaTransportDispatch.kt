@@ -24,6 +24,15 @@ internal object MediaTransportDispatch {
     fun sendForAction(actions: Long, requestedAction: Long, sendNotification: () -> Boolean,
         sendCommand: () -> Boolean, sendScopedKey: () -> Boolean, sendVerifiedSystemKey: () -> Boolean): Boolean {
         if (sendNotification()) return true
+        if (requestedAction == PlaybackState.ACTION_SKIP_TO_NEXT || requestedAction == PlaybackState.ACTION_SKIP_TO_PREVIOUS) {
+            // Some players accept a Binder transport call but do not advance their queue.
+            // The verified OS key owner is a stronger first path for physical skip semantics.
+            return sendVerifiedSystemKey() || if (prefersMediaButton(actions, requestedAction)) {
+                sendScopedKey() || sendCommand()
+            } else {
+                sendCommand() || sendScopedKey()
+            }
+        }
         return if (prefersMediaButton(actions, requestedAction)) {
             sendScopedKey() || sendVerifiedSystemKey() || sendCommand()
         } else {

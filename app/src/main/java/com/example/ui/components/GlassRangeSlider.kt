@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -42,8 +43,10 @@ internal fun GlassRangeSlider(
     val pressed by interaction.collectIsPressedAsState()
     val active = dragging || pressed
     val reduced = LocalAuvionyxMotion.current.reducedMotion
-    val width by animateDpAsState(if (active) 24.dp else 16.dp, tween(if (reduced) 0 else 150), label = "glassSliderWidth")
-    val height by animateDpAsState(if (active) 22.dp else 16.dp, tween(if (reduced) 0 else 150), label = "glassSliderHeight")
+    val width by animateDpAsState(if (active) 30.dp else 18.dp,
+        if (reduced) tween(0) else spring(dampingRatio = 0.78f, stiffness = 520f), label = "glassSliderWidth")
+    val height by animateDpAsState(if (active) 16.dp else 18.dp,
+        if (reduced) tween(0) else spring(dampingRatio = 0.86f, stiffness = 620f), label = "glassSliderHeight")
     Slider(
         value = value.coerceIn(valueRange),
         onValueChange = onValueChange,
@@ -54,7 +57,7 @@ internal fun GlassRangeSlider(
         colors = SliderDefaults.colors(activeTrackColor = accent, inactiveTrackColor = GlassWhite.copy(alpha = 0.18f)),
         modifier = modifier.heightIn(min = 48.dp),
         thumb = {
-            Box(Modifier.size(24.dp, 24.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            Box(Modifier.size(34.dp, 26.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
                 Box(Modifier.size(width, height).clip(RoundedCornerShape(50))
                     .background(Color(0xFFD3DDE0)).opticalGlass(16.dp, GlassWhite, enabled = !active))
             }

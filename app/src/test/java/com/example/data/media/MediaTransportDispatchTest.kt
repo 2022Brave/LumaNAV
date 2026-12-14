@@ -15,12 +15,20 @@ class MediaTransportDispatchTest {
         assertEquals(listOf("notification", "command"), calls)
     }
 
-    @Test fun unadvertisedActionTriesScopedKeyThenVerifiedOwnerBeforeDirectFallback() {
+    @Test fun skipUsesVerifiedOwnerBeforeScopedKeyOrDirectFallback() {
         val calls = mutableListOf<String>()
         assertTrue(MediaTransportDispatch.sendForAction(0L, PlaybackState.ACTION_SKIP_TO_NEXT,
             { calls.add("notification"); false }, { calls.add("command"); true },
             { calls.add("scoped"); false }, { calls.add("system"); true }))
-        assertEquals(listOf("notification", "scoped", "system"), calls)
+        assertEquals(listOf("notification", "system"), calls)
+    }
+
+    @Test fun skipWithoutVerifiedOwnerUsesAdvertisedSessionAndDoesNotDuplicate() {
+        val calls = mutableListOf<String>()
+        assertTrue(MediaTransportDispatch.sendForAction(PlaybackState.ACTION_SKIP_TO_PREVIOUS, PlaybackState.ACTION_SKIP_TO_PREVIOUS,
+            { calls.add("notification"); false }, { calls.add("command"); true },
+            { calls.add("scoped"); true }, { calls.add("system"); false }))
+        assertEquals(listOf("notification", "system", "command"), calls)
     }
 
     @Test fun tokenMatchedNotificationShortCircuitsAllOtherPaths() {

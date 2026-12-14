@@ -33,8 +33,8 @@ internal object MediaNotificationActions {
         return when (action) {
             PlaybackState.ACTION_PLAY -> normalized in setOf("play", "resume", "resume playback")
             PlaybackState.ACTION_PAUSE -> normalized in setOf("pause", "pause playback")
-            PlaybackState.ACTION_SKIP_TO_NEXT -> normalized in setOf("next", "next track", "next song", "skip next", "skip to next", "skip to next track")
-            PlaybackState.ACTION_SKIP_TO_PREVIOUS -> normalized in setOf("previous", "previous track", "previous song", "skip previous", "skip to previous", "skip to previous track")
+            PlaybackState.ACTION_SKIP_TO_NEXT -> normalized in setOf("next", "next track", "next song", "skip next", "skip to next", "skip to next track", "skip to next song", "next media")
+            PlaybackState.ACTION_SKIP_TO_PREVIOUS -> normalized in setOf("previous", "previous track", "previous song", "skip previous", "skip to previous", "skip to previous track", "skip to previous song", "previous media", "prev", "prev track")
             else -> false
         }
     }
