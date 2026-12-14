@@ -55,6 +55,14 @@ enum class HudPosition(val label: String) {
     RIGHT("Right")
 }
 
+/** A bounded instrument arrangement for one screen orientation. */
+data class HudInstrumentProfile(
+    val gaugeScale: Float = 1f,
+    val gaugePosition: HudPosition = HudPosition.CENTER,
+    val focus: Boolean = false,
+    val largeGuidance: Boolean = false
+)
+
 data class HudConfig(
     val layoutMode: HudLayoutMode = HudLayoutMode.NAVIGATION,
     val accentChoice: HudAccentChoice = HudAccentChoice.ELECTRIC_CYAN,
@@ -78,7 +86,9 @@ data class HudConfig(
     val projectionTilt: Float = 0f,
     val projectionX: Float = 0f,
     val projectionY: Float = 0f,
-    val projectionVerticalFlip: Boolean = false
+    val projectionVerticalFlip: Boolean = false,
+    val portraitInstruments: HudInstrumentProfile? = null,
+    val landscapeInstruments: HudInstrumentProfile? = null
 )
 
 enum class AodStyle(val label: String, val description: String) {

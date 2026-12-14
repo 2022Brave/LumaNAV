@@ -4,6 +4,11 @@ import android.app.Activity
 import android.graphics.Bitmap
 import android.os.SystemClock
 import com.example.core.cockpit.HudProjectionPolicy
+import com.example.core.cockpit.CockpitSizing
+import com.example.data.model.HudInstrumentProfile
+import com.example.data.model.HudPosition
+import androidx.compose.ui.platform.LocalConfiguration
+import android.content.res.Configuration
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -130,13 +135,11 @@ fun HudScreen(
     isNavigating: Boolean = routePoints.size >= 2
 ) {
     val mirrorForWindshield = hudConfig.mirrorFlipForWindshield
-    val instrumentScale = com.example.core.cockpit.CockpitSizing.hudScale(hudConfig.fontScale)
-    val speedPosition = hudConfig.speedPosition
-    val portraitAlignment = when (speedPosition) {
-        com.example.data.model.HudPosition.LEFT -> Alignment.CenterStart
-        com.example.data.model.HudPosition.CENTER -> Alignment.Center
-        com.example.data.model.HudPosition.RIGHT -> Alignment.CenterEnd
-    }
+    val landscapeProfile = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val savedInstruments = CockpitSizing.profile(hudConfig, landscapeProfile)
+    var instrumentEditor by remember(landscapeProfile) { mutableStateOf(false) }
+    var instrumentDraft by remember(landscapeProfile, savedInstruments) { mutableStateOf(savedInstruments) }
+    var instrumentField by remember(landscapeProfile) { mutableStateOf(0) }
     val activity = LocalContext.current as? Activity
     val originalWindowBrightness = remember(activity) { activity?.window?.attributes?.screenBrightness ?: -1f }
     var hudBrightness by remember(hudConfig.projectionBrightness) { mutableFloatStateOf(HudProjectionPolicy.brightness(hudConfig.projectionBrightness)) }
@@ -157,6 +160,14 @@ fun HudScreen(
     var alignmentGrid by remember { mutableStateOf(false) }
     var geometryField by remember { mutableStateOf(0) }
     val projectedConfig = if (showDisplayControls && geometryEditor && canAdjust) geometryDraft else hudConfig
+    val instruments = if (showDisplayControls && instrumentEditor && canAdjust) instrumentDraft else savedInstruments
+    val instrumentScale = instruments.gaugeScale
+    val speedPosition = instruments.gaugePosition
+    val portraitAlignment = when (speedPosition) {
+        HudPosition.LEFT -> Alignment.CenterStart
+        HudPosition.CENTER -> Alignment.Center
+        HudPosition.RIGHT -> Alignment.CenterEnd
+    }
     fun persistDisplay() {
         if (parkedForAdjustment()) onUpdateHudConfig(hudConfig.copy(projectionBrightness = hudBrightness, projectionIntensity = glowIntensity))
         else {
@@ -186,6 +197,8 @@ fun HudScreen(
         if (!canAdjust) {
             showDisplayControls = false
             geometryEditor = false
+            instrumentEditor = false
+            instrumentDraft = savedInstruments
             alignmentGrid = false
             geometryDraft = hudConfig
             hudBrightness = HudProjectionPolicy.brightness(hudConfig.projectionBrightness)
@@ -269,6 +282,9 @@ fun HudScreen(
                     accent = hudAccent, instrumentScale = instrumentScale,
                     speedAccent = speedAccent, warningLabel = warningLabel, glowIntensity = glowIntensity,
                     showCompass = hudConfig.showCompass,
+                    instruments = instruments,
+                    showEta = hudConfig.showEta,
+                    showJourneyProgress = hudConfig.showJourneyProgress,
                     modifier = Modifier.fillMaxWidth().weight(1f)
                 )
             } else if (!isMapHud) {
@@ -284,8 +300,12 @@ fun HudScreen(
                 HudMapGuidance(
                     telemetry = telemetry,
                     isNavigating = isNavigating,
-                    hasGps = telemetry.isLiveGpsActive,
+                    hasGps = telemetry.isLiveGpsActive && !telemetry.isLocationFallback,
                     accent = hudAccent,
+                    focus = instruments.focus,
+                    largeGuidance = instruments.largeGuidance,
+                    showEta = hudConfig.showEta,
+                    showJourneyProgress = hudConfig.showJourneyProgress,
                     modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 12.dp, end = 64.dp, top = 8.dp)
                 )
                 BoxWithConstraints(
@@ -293,7 +313,7 @@ fun HudScreen(
                 ) {
                     val contentWidth = maxWidth
                     val sideBySide = contentWidth >= 480.dp && speedPosition != com.example.data.model.HudPosition.CENTER
-                    val showMusic = HudProjectionPolicy.showMedia(hudConfig.showMediaInfo, mirrorForWindshield, mediaState.hasCockpitMedia) && maxHeight >= (if (sideBySide) 76.dp else 184.dp)
+                    val showMusic = !instruments.focus && HudProjectionPolicy.showMedia(hudConfig.showMediaInfo, mirrorForWindshield, mediaState.hasCockpitMedia) && maxHeight >= (if (sideBySide) 76.dp else 184.dp)
                     if (sideBySide) {
                         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
                             val right = speedPosition == com.example.data.model.HudPosition.RIGHT
@@ -401,6 +421,8 @@ fun HudScreen(
                         Surface(onClick = { if (parkedForAdjustment()) {
                             showDisplayControls = !showDisplayControls
                             geometryEditor = false
+                            instrumentEditor = false
+                            instrumentDraft = savedInstruments
                             geometryDraft = hudConfig
                             alignmentGrid = false
                             toolbarInteraction += 1
@@ -424,6 +446,8 @@ fun HudScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Surface(onClick = { if (parkedForAdjustment()) {
                             geometryEditor = !geometryEditor
+                            instrumentEditor = false
+                            instrumentDraft = savedInstruments
                             geometryDraft = hudConfig
                             alignmentGrid = false
                         } }, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
@@ -433,8 +457,33 @@ fun HudScreen(
                                     style = MaterialTheme.typography.labelMedium)
                             }
                         }
+                        Surface(onClick = { if (parkedForAdjustment()) {
+                            instrumentEditor = !instrumentEditor
+                            geometryEditor = false
+                            alignmentGrid = false
+                            instrumentDraft = savedInstruments
+                        } }, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            color = Color(0x66101722), shape = RoundedCornerShape(12.dp)) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(if (instrumentEditor) "Display" else "Instruments", color = ElectricCyan,
+                                    style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
                     }
-                    if (geometryEditor) {
+                    if (instrumentEditor) {
+                        InstrumentProfileEditor(
+                            profile = instrumentDraft,
+                            landscape = landscapeProfile,
+                            field = instrumentField,
+                            onField = { if (parkedForAdjustment()) instrumentField = (instrumentField + 1) % 3 },
+                            onChange = { if (parkedForAdjustment()) instrumentDraft = it },
+                            onReset = { if (parkedForAdjustment()) instrumentDraft = CockpitSizing.defaultProfile(hudConfig, landscapeProfile) },
+                            onSave = { if (parkedForAdjustment()) {
+                                onUpdateHudConfig(CockpitSizing.withProfile(hudConfig, landscapeProfile, instrumentDraft))
+                                instrumentEditor = false
+                            } }
+                        )
+                    } else if (geometryEditor) {
                         ProjectionGeometryEditor(
                             draft = geometryDraft, field = geometryField, grid = alignmentGrid,
                             onField = { if (parkedForAdjustment()) geometryField = (geometryField + 1) % 4 },
@@ -535,6 +584,61 @@ private fun ProjectionGeometryEditor(
 }
 
 @Composable
+private fun InstrumentProfileEditor(
+    profile: HudInstrumentProfile,
+    landscape: Boolean,
+    field: Int,
+    onField: () -> Unit,
+    onChange: (HudInstrumentProfile) -> Unit,
+    onReset: () -> Unit,
+    onSave: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Text("LIVE PREVIEW · ${if (landscape) "LANDSCAPE" else "PORTRAIT"} · PARKED ONLY",
+            color = TextSecondary, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Surface(onClick = onField, modifier = Modifier.width(94.dp).heightIn(min = 48.dp),
+                color = Color(0x66101722), shape = RoundedCornerShape(12.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(listOf("Gauge size ›", "Placement ›", "Guidance ›")[field], color = ElectricCyan,
+                        style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                }
+            }
+            if (field == 0) {
+                GlassRangeSlider(value = profile.gaugeScale, onValueChange = { onChange(profile.copy(gaugeScale = CockpitSizing.hudScale(it))) },
+                    valueRange = 0.85f..1.2f, accent = ElectricCyan, modifier = Modifier.weight(1f))
+            } else {
+                Surface(onClick = {
+                    onChange(if (field == 1) profile.copy(gaugePosition = HudPosition.entries[(profile.gaugePosition.ordinal + 1) % HudPosition.entries.size])
+                        else profile.copy(largeGuidance = !profile.largeGuidance))
+                }, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    color = Color(0x66101722), shape = RoundedCornerShape(12.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(if (field == 1) profile.gaugePosition.label else if (profile.largeGuidance) "Large arrow" else "Standard arrow",
+                            color = ElectricCyan, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            val actions = listOf(
+                (if (profile.focus) "Focus" else "Full") to { onChange(profile.copy(focus = !profile.focus)) },
+                "Reset" to onReset, "Save" to onSave
+            )
+            actions.forEach { (label, action) ->
+                Surface(onClick = action, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    color = Color(0x66101722), shape = RoundedCornerShape(12.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(label, color = ElectricCyan, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ArcGaugeHudLayout(
     speed: Int,
     maxSpeed: Int,
@@ -545,6 +649,9 @@ private fun ArcGaugeHudLayout(
     accent: Color,
     instrumentScale: Float,
     showCompass: Boolean,
+    instruments: HudInstrumentProfile,
+    showEta: Boolean,
+    showJourneyProgress: Boolean,
     speedAccent: Color,
     warningLabel: String,
     glowIntensity: Float,
@@ -566,7 +673,11 @@ private fun ArcGaugeHudLayout(
                 Column(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    horizontalAlignment = when (instruments.gaugePosition) {
+                        HudPosition.LEFT -> Alignment.Start
+                        HudPosition.CENTER -> Alignment.CenterHorizontally
+                        HudPosition.RIGHT -> Alignment.End
+                    }
                 ) {
                     val gaugeSize = minOf(availableWidth * 0.90f, availableHeight * 0.48f,
                         minOf(availableWidth * 0.76f, availableHeight * 0.40f) * instrumentScale)
@@ -581,7 +692,8 @@ private fun ArcGaugeHudLayout(
                         headingDegrees = headingDegrees,
                         isNavigating = isNavigating,
                         accent = accent,
-                        compact = compactPanel, showCompass = showCompass,
+                        compact = compactPanel, showCompass = showCompass, focus = instruments.focus,
+                        largeGuidance = instruments.largeGuidance, showEta = showEta, showJourneyProgress = showJourneyProgress,
                         modifier = Modifier.fillMaxWidth().weight(1f)
                     )
                 }
@@ -591,17 +703,21 @@ private fun ArcGaugeHudLayout(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
-                    Box(Modifier.weight(0.44f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                        HudSpeedometerGauge(speed, maxSpeed, unitLabel, speedAccent, instrumentScale = instrumentScale, warningLabel = warningLabel, glowIntensity = glowIntensity)
+                    val right = instruments.gaugePosition == HudPosition.RIGHT
+                    val gauge: @Composable () -> Unit = {
+                        Box(Modifier.weight(0.44f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                            HudSpeedometerGauge(speed, maxSpeed, unitLabel, speedAccent, instrumentScale = instrumentScale, warningLabel = warningLabel, glowIntensity = glowIntensity)
+                        }
                     }
-                    ArcGaugeTelemetryPanel(
-                        telemetry = telemetry,
-                        headingDegrees = headingDegrees,
-                        isNavigating = isNavigating,
-                        accent = accent,
-                        compact = compactPanel, showCompass = showCompass,
-                        modifier = Modifier.weight(0.56f).fillMaxHeight().padding(top = 8.dp, bottom = 8.dp)
-                    )
+                    val guidance: @Composable () -> Unit = {
+                        ArcGaugeTelemetryPanel(
+                            telemetry = telemetry, headingDegrees = headingDegrees, isNavigating = isNavigating,
+                            accent = accent, compact = compactPanel, showCompass = showCompass, focus = instruments.focus,
+                            largeGuidance = instruments.largeGuidance, showEta = showEta, showJourneyProgress = showJourneyProgress,
+                            modifier = Modifier.weight(0.56f).fillMaxHeight().padding(top = 8.dp, bottom = 8.dp)
+                        )
+                    }
+                    if (right) { guidance(); gauge() } else { gauge(); guidance() }
                 }
             }
         }
@@ -615,6 +731,10 @@ private fun ArcGaugeTelemetryPanel(
     accent: Color,
     compact: Boolean = false,
     showCompass: Boolean = true,
+    focus: Boolean = false,
+    largeGuidance: Boolean = false,
+    showEta: Boolean = true,
+    showJourneyProgress: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val distanceValue = telemetry.tripDistanceKm.takeIf { it > 0f }?.let {
@@ -624,7 +744,7 @@ private fun ArcGaugeTelemetryPanel(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 12.dp, Alignment.CenterVertically)
     ) {
-        Column(
+        if (!focus) Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp)
         ) {
@@ -634,7 +754,8 @@ private fun ArcGaugeTelemetryPanel(
             }
             Row(modifier = Modifier.fillMaxWidth()) {
                 ArcGaugeMetric("TRIP DIST", distanceValue, "km", accent, Modifier.weight(1f))
-                if (showCompass) ArcGaugeMetric("HEADING", "${telemetry.headingCardinal} ${headingDegrees}°", "", accent, Modifier.weight(1f))
+                if (showCompass) ArcGaugeMetric("HEADING",
+                    if (telemetry.hasLiveTravelBearing) "${telemetry.headingCardinal} ${headingDegrees}°" else "—", "", accent, Modifier.weight(1f))
             }
         }
         val turnMeters = telemetry.nextTurnDistanceLabel
@@ -667,7 +788,7 @@ private fun ArcGaugeTelemetryPanel(
                     maneuverIcon(telemetry.nextTurnInstruction, isNavigating),
                     contentDescription = "Next turn",
                     tint = accent,
-                    modifier = Modifier.size(if (compact) 36.dp else 44.dp).graphicsLayer {
+                    modifier = Modifier.size(if (compact) 36.dp else if (largeGuidance) 56.dp else 44.dp).graphicsLayer {
                         val scale = if (pulseEnabled) pulse else 1f
                         scaleX = scale
                         scaleY = scale
@@ -677,7 +798,7 @@ private fun ArcGaugeTelemetryPanel(
                     Text(
                         text = if (isNavigating) telemetry.nextTurnDistanceLabel.takeUnless { it.isBlank() || it == "--" } ?: "GUIDANCE" else "READY",
                         color = accent,
-                        style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall
+                        style = if (compact) MaterialTheme.typography.titleMedium else if (largeGuidance) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall
                     )
                     Text(
                         text = if (isNavigating) telemetry.nextTurnInstruction else "NO ACTIVE ROUTE",
@@ -686,8 +807,13 @@ private fun ArcGaugeTelemetryPanel(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (isNavigating && telemetry.isLiveGpsActive && !compact)
+                    if (isNavigating && telemetry.isLiveGpsActive && !telemetry.isLocationFallback && !compact)
                         com.example.ui.components.LaneGuidanceStrip(telemetry.nextTurnLanes, accent)
+                    if (isNavigating && !compact) {
+                        val summary = hudJourneySummary(telemetry, showEta, showJourneyProgress)
+                        if (summary.isNotBlank()) Text(summary, color = accent, style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
@@ -743,12 +869,22 @@ private fun ArcGaugeMetric(
     }
 }
 
+private fun hudJourneySummary(telemetry: VehicleTelemetry, showEta: Boolean, showProgress: Boolean): String =
+    listOfNotNull(
+        telemetry.etaTimeLabel.takeIf { showEta && it.isNotBlank() && it != "--:--" }?.let { "ETA $it" },
+        telemetry.remainingDistanceKm.takeIf { showProgress && it.isFinite() && it > 0f }?.let { formatNavigationDistance(it) }
+    ).joinToString(" · ")
+
 @Composable
 private fun HudMapGuidance(
     telemetry: VehicleTelemetry,
     isNavigating: Boolean,
     hasGps: Boolean,
     accent: Color,
+    focus: Boolean = false,
+    largeGuidance: Boolean = false,
+    showEta: Boolean = true,
+    showJourneyProgress: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -765,13 +901,13 @@ private fun HudMapGuidance(
                 imageVector = maneuverIcon(telemetry.nextTurnInstruction, isNavigating),
                 contentDescription = "Next maneuver",
                 tint = accent,
-                modifier = Modifier.size(36.dp)
+                modifier = Modifier.size(if (largeGuidance) 48.dp else 36.dp)
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = if (isNavigating) telemetry.nextTurnDistanceLabel.takeUnless { it.isBlank() || it == "--" } ?: "GUIDANCE" else if (hasGps) "READY" else "WAITING FOR GPS",
                     color = GlassWhite, fontFamily = SpaceGroteskFontFamily,
-                    fontWeight = FontWeight.Bold, fontSize = 24.sp, maxLines = 1
+                    fontWeight = FontWeight.Bold, fontSize = if (largeGuidance) 28.sp else 24.sp, maxLines = 1
                 )
                 Text(
                     text = if (isNavigating) telemetry.nextTurnInstruction.ifBlank { telemetry.nextTurnRoad } else "NO ACTIVE ROUTE",
@@ -779,14 +915,13 @@ private fun HudMapGuidance(
                     maxLines = 2, overflow = TextOverflow.Ellipsis
                 )
                 if (isNavigating) {
-                    if (telemetry.isLiveGpsActive) com.example.ui.components.LaneGuidanceStrip(telemetry.nextTurnLanes, accent)
-                    Text(
-                        text = listOfNotNull(telemetry.etaTimeLabel.takeIf { it.isNotBlank() && it != "--:--" }?.let { "ETA $it" },
-                            telemetry.remainingDistanceKm.takeIf { it > 0f }?.let { formatNavigationDistance(it) },
-                            telemetry.destinationLabel.takeIf { it.isNotBlank() }?.let { "TO $it" }).joinToString(" · "),
-                        color = accent, style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
+                    if (hasGps) com.example.ui.components.LaneGuidanceStrip(telemetry.nextTurnLanes, accent)
+                    val summary = listOfNotNull(
+                        hudJourneySummary(telemetry, showEta, showJourneyProgress).takeIf { it.isNotBlank() },
+                        telemetry.destinationLabel.takeIf { !focus && it.isNotBlank() }?.let { "TO $it" }
+                    ).joinToString(" · ")
+                    if (summary.isNotBlank()) Text(summary, color = accent, style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

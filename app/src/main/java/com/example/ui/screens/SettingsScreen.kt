@@ -315,14 +315,15 @@ fun SettingsScreen(
                     }
                 )
                 Spacer(Modifier.height(12.dp))
-                Text("HUD instrument size", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
+                Text("Default HUD instrument size", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
+                Text("Parked HUD → Adjust → Instruments sets a separate portrait or landscape profile. Saved profiles override these defaults.", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                 val sizes = listOf(0.85f, 1f, 1.20f)
                 GlassSegmentedControl(
                     labels = listOf("Compact", "Standard", "Large"),
                     selectedIndex = sizes.indices.minByOrNull { kotlin.math.abs(sizes[it] - settings.hudConfig.fontScale) } ?: 1,
                     onSelect = { onSetHudConfig(settings.hudConfig.copy(fontScale = sizes[it])) }
                 )
-                Text("Wireframe gauge placement", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
+                Text("Default Wireframe gauge placement", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
                 val positions = com.example.data.model.HudPosition.entries
                 GlassSegmentedControl(labels = positions.map { it.label },
                     selectedIndex = positions.indexOf(settings.hudConfig.speedPosition),
@@ -364,7 +365,7 @@ fun SettingsScreen(
                 Text("Overspeed Alert", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
                 Text(
                     if (settings.overspeedThresholdKmh == 0) "Silent visual alert disabled"
-                    else "Pulse the speed ring above ${settings.overspeedThresholdKmh} km/h",
+                    else "Visual warning above your set GPS threshold of ${settings.overspeedThresholdKmh} km/h (not the road speed limit)",
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary
                 )
