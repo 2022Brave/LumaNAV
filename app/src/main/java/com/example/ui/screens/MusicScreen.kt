@@ -354,12 +354,12 @@ private fun MusicTransport(
         Row(Modifier.clip(RoundedCornerShape(32.dp)).background(Color(0x99101519))
             .opticalGlass(32.dp, GlassWhite).padding(horizontal = 2.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onPrevTrack, modifier = Modifier.size(if (large) 56.dp else 48.dp)) {
-            Icon(Icons.Rounded.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(large.let { if (it) 34.dp else 30.dp }))
+        IconButton(onClick = onPrevTrack, modifier = Modifier.size(if (large) 60.dp else 52.dp)) {
+            Icon(Icons.Rounded.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(large.let { if (it) 38.dp else 34.dp }))
         }
         Surface(
             onClick = onPlayPause,
-            modifier = Modifier.padding(horizontal = if (large) 8.dp else 4.dp).size(if (large) 64.dp else 48.dp),
+            modifier = Modifier.padding(horizontal = if (large) 8.dp else 4.dp).size(if (large) 70.dp else 54.dp),
             shape = CircleShape,
             color = Color.White,
             contentColor = Color(0xFF071016),
@@ -373,8 +373,8 @@ private fun MusicTransport(
                 )
             }
         }
-        IconButton(onClick = onNextTrack, modifier = Modifier.size(if (large) 56.dp else 48.dp)) {
-            Icon(Icons.Rounded.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(large.let { if (it) 34.dp else 30.dp }))
+        IconButton(onClick = onNextTrack, modifier = Modifier.size(if (large) 60.dp else 52.dp)) {
+            Icon(Icons.Rounded.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(large.let { if (it) 38.dp else 34.dp }))
         }
         }
     }
