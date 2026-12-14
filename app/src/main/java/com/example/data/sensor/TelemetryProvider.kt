@@ -8,6 +8,7 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
+import android.os.CancellationSignal
 import android.os.Looper
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
@@ -59,6 +60,9 @@ class TelemetryProvider(private val context: Context) {
         var lastAcceptedFixElapsedMillis = -1L
         var lastLiveFixElapsedMillis: Long? = null
         var lastFallbackFixElapsedMillis = -1L
+        var lastTrustedPositionAt: Long? = null
+        var lastRecoveryRequestAt: Long? = null
+        var recoverySignal: CancellationSignal? = null
         val acceptedSpeedSamples = ArrayDeque<Float>(3)
         if (!hasLocationPermission()) {
             trySend(null)
@@ -100,6 +104,7 @@ class TelemetryProvider(private val context: Context) {
                     acceptedSpeedSamples.clear()
                 lastAcceptedFixElapsedMillis = fixElapsedMillis
                 lastLiveFixElapsedMillis = fixElapsedMillis
+                if (accuracy != null && accuracy.isFinite() && accuracy in 0f..35f) lastTrustedPositionAt = fixElapsedMillis
             }
             val measuredSpeedKmh = if (location.hasSpeed()) location.speed * 3.6f else 0f
             val speedAccuracy = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && location.hasSpeedAccuracy())
@@ -169,15 +174,31 @@ class TelemetryProvider(private val context: Context) {
         val freshnessWatchdog = launch {
             while (true) {
                 delay(1_000L)
-                val last = lastLiveFixElapsedMillis ?: continue
-                if (GpsReadingPolicy.hasLiveFixExpired(last, SystemClock.elapsedRealtime())) {
+                val now = SystemClock.elapsedRealtime()
+                val last = lastLiveFixElapsedMillis
+                if (last != null && GpsReadingPolicy.hasLiveFixExpired(last, now)) {
                     lastLiveFixElapsedMillis = null
                     acceptedSpeedSamples.clear()
                     trySend(null)
                 }
+                if (Build.VERSION.SDK_INT >= 30 &&
+                    GpsReadingPolicy.shouldRequestRecovery(now, lastTrustedPositionAt, lastRecoveryRequestAt) &&
+                    runCatching { locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false) &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                    lastRecoveryRequestAt = now
+                    recoverySignal?.cancel()
+                    val signal = CancellationSignal()
+                    recoverySignal = signal
+                    runCatching {
+                        locationManager.getCurrentLocation(LocationManager.GPS_PROVIDER, signal, context.mainExecutor) { fix ->
+                            if (!signal.isCanceled && fix != null) emitLocation(fix, isLastKnown = false)
+                        }
+                    }
+                }
             }
         }
         awaitClose {
+            recoverySignal?.cancel()
             freshnessWatchdog.cancel()
             runCatching { locationManager.removeUpdates(listener) }
         }

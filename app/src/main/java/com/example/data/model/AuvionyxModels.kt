@@ -197,6 +197,17 @@ data class VehicleTelemetry(
 ) {
     val hasTrustedMapPosition: Boolean get() = isLiveGpsActive && !isLocationFallback &&
         gpsAccuracyMeters?.let { it.isFinite() && it in 0f..35f } == true
+    val gpsQualityLabel: String get() = when {
+        hasTrustedMapPosition -> "LIVE FIX"
+        isLiveGpsActive && !isLocationFallback -> "WEAK GPS"
+        isLocationFallback && gpsAccuracyMeters != null -> "LAST POSITION"
+        else -> "ACQUIRING GPS"
+    }
+    val speedQualityLabel: String get() = when {
+        isLiveGpsActive && !isLocationFallback && reliableSpeed -> if (hasTrustedMapPosition) "GPS LIVE" else "SPEED LIVE"
+        isLiveGpsActive && !isLocationFallback -> "SPEED UNAVAILABLE"
+        else -> gpsQualityLabel
+    }
 }
 
 object AuvionyxSampleData {

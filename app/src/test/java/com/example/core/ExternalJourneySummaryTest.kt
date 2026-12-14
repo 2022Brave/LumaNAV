@@ -5,6 +5,31 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ExternalJourneySummaryTest {
+    @Test fun specificCollapsedTurnSupersedesGenericHeading() {
+        val g = LiveGoogleMapsSyncBridge.parseNavigationNotification("com.google.android.apps.maps",
+            "Head northeast", "50 m · Turn right onto Haridwar Main Rd", "ETA 19:49")!!
+        assertEquals("50 m", g.nextTurnDistanceLabel)
+        assertEquals("Turn right onto Haridwar Main Rd", g.turnInstruction)
+    }
+    @Test fun expandedCurrentTurnCanRecoverMissingPrimaryInstruction() {
+        val g = LiveGoogleMapsSyncBridge.parseNavigationNotification("com.google.android.apps.maps",
+            "Navigation", "ETA 19:49", bigText = "In 50 m turn right onto Main Road")!!
+        assertEquals("50 m", g.nextTurnDistanceLabel)
+        assertEquals("turn right onto Main Road", g.turnInstruction)
+    }
+    @Test fun laterExpandedStepDoesNotReplaceCollapsedTurn() {
+        val g = LiveGoogleMapsSyncBridge.parseNavigationNotification("com.google.android.apps.maps",
+            "2 km", "Turn left", bigText = "In 5 km turn right")!!
+        assertEquals("2 km", g.nextTurnDistanceLabel)
+        assertEquals("Turn left", g.turnInstruction)
+    }
+    @Test fun summaryOnlyDoesNotInventDirection() {
+        val g = LiveGoogleMapsSyncBridge.parseNavigationNotification("com.waze",
+            "Navigation", "12 km left · ETA 14:25")!!
+        assertEquals("--", g.nextTurnDistanceLabel)
+        assertEquals("Waiting for instruction", g.turnInstruction)
+    }
+
     @Test fun explicitlyCategorizedNavigationNeedNotBeOngoing() {
         org.junit.Assert.assertTrue(LiveGoogleMapsSyncBridge.isNavigationCandidate(false, "navigation"))
         org.junit.Assert.assertTrue(LiveGoogleMapsSyncBridge.isNavigationCandidate(true, null))

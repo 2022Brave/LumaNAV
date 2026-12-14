@@ -57,22 +57,27 @@ object LiveGoogleMapsSyncBridge {
 
     internal fun setListenerConnected(connected: Boolean) {
         _isListenerConnected.value = connected
-        if (!connected) _activeNavigation.value = null
+        if (!connected) {
+            selectedNavigationKey = null
+            _activeNavigation.value = null
+        }
     }
 
-    internal fun processActiveNotifications(notifications: Array<StatusBarNotification>?) {
+    private var selectedNavigationKey: String? = null
+
+    internal fun processActiveNotifications(notifications: Array<StatusBarNotification>?, postedKey: String? = null) {
         if (notifications == null) return
-        val active = notifications
+        val candidates = notifications
             .asSequence()
             .filter { sbn -> PROVIDERS.containsKey(sbn.packageName) &&
                 isNavigationCandidate(sbn.isOngoing, sbn.notification.category) }
-            .sortedByDescending { it.postTime }
             .mapNotNull { sbn ->
                 parseNotification(sbn.packageName, sbn.notification)?.copy(updatedAtMs = sbn.postTime)
-            }
-            .firstOrNull()
-
-        _activeNavigation.value = active
+                    ?.let { ExternalNavigationCandidate(sbn.key, it) }
+            }.toList()
+        val selected = ExternalNavigationSelection.select(candidates, selectedNavigationKey, postedKey)
+        selectedNavigationKey = selected?.key
+        _activeNavigation.value = selected?.navigation
         _mediaUpdatePulse.value = System.currentTimeMillis()
     }
 
@@ -127,13 +132,6 @@ object LiveGoogleMapsSyncBridge {
             """\b(\d+(?:[.,]\d+)?\s*(?:km|m|mi|ft))\b""",
             RegexOption.IGNORE_CASE
         )
-        // Summary distances may describe the whole journey, not the next turn.
-        val distanceLabel = listOf(title, text).firstNotNullOfOrNull { line ->
-            GuidanceText.leadingDistance(line)?.takeIf {
-                !Regex("""\b(remaining|ETA|arrival)\b|\bleft\s*(?:[·,;]|$)""", RegexOption.IGNORE_CASE).containsMatchIn(line)
-            }
-        } ?: "--"
-
         val maneuverRegex = Regex(
             """\b(turn|slight|sharp|keep|bear|merge|exit|continue|head|roundabout|u-turn|make a|arrive|destination)\b""",
             RegexOption.IGNORE_CASE
@@ -143,12 +141,11 @@ object LiveGoogleMapsSyncBridge {
             Regex("""\b(navigation|navigating|arrival|arriving|eta)\b""", RegexOption.IGNORE_CASE).containsMatchIn(joined)
         if (!hasNavigationSignal) return null
 
-        val rawInstruction = parts.firstOrNull { maneuverRegex.containsMatchIn(it) && GuidanceText.withoutLeadingDistance(it).isNotBlank() }
-            ?: text.takeIf { it.isNotBlank() && !distanceRegex.matches(it) }
-            ?: bigText.takeIf { it.isNotBlank() && !distanceRegex.matches(it) }
-            ?: title.takeIf { it.isNotBlank() && !distanceRegex.matches(it) }
-            ?: "Waiting for instruction"
-        val instruction = GuidanceText.withoutLeadingDistance(rawInstruction).ifBlank { "Waiting for instruction" }
+        // Collapsed notification fields represent the primary turn. Expanded text may
+        // contain a subsequent maneuver and must not replace an explicit primary one.
+        val guidance = ExternalTurnFields.resolve(title, text, bigText, extraLines)
+        val distanceLabel = guidance.distance ?: "--"
+        val instruction = guidance.instruction ?: "Waiting for instruction"
 
         val roadMatch = Regex(
             """(?:onto|on|towards?|to)\s+(.+)$""",
@@ -255,7 +252,11 @@ class AuvionyxNotificationListener : NotificationListenerService() {
             if (posted != null) current.add(posted)
             val snapshot = current.toTypedArray()
             MediaNotificationActions.update(snapshot)
-            runCatching { LiveGoogleMapsSyncBridge.processActiveNotifications(snapshot) }
+            runCatching { LiveGoogleMapsSyncBridge.processActiveNotifications(snapshot, posted?.key) }
+        }.onFailure {
+            // A missing snapshot cannot be treated as a successful update.
+            if (removedKey != null) LiveGoogleMapsSyncBridge.processActiveNotifications(emptyArray())
+            else if (posted != null) LiveGoogleMapsSyncBridge.processActiveNotifications(arrayOf(posted), posted.key)
         }
     }
 
