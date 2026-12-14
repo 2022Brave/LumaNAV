@@ -14,6 +14,36 @@ class HudProjectionPolicyTest {
         assertEquals(1f, HudProjectionPolicy.intensity(2f), 0f)
     }
 
+    @Test fun geometryRejectsInvalidPreferencesAndViewport() {
+        assertEquals(1f, HudProjectionPolicy.scale(Float.NaN), 0f)
+        assertEquals(0.85f, HudProjectionPolicy.scale(0f), 0f)
+        assertEquals(5f, HudProjectionPolicy.tilt(90f), 0f)
+        assertEquals(0f, HudProjectionPolicy.offset(Float.NaN), 0f)
+        assertEquals(HudProjectionPolicy.Geometry(1f, 0f, 0f, 0f),
+            HudProjectionPolicy.geometry(0f, 100f, 0.9f, 3f, 0.08f, 0.08f))
+    }
+
+    @Test fun defaultGeometryIsIdentityAndTranslationCannotClipContent() {
+        assertEquals(HudProjectionPolicy.Geometry(1f, 0f, 0f, 0f),
+            HudProjectionPolicy.geometry(800f, 360f, 1f, 0f, 0f, 0f))
+        val g = HudProjectionPolicy.geometry(800f, 360f, 0.9f, 0f, 0.08f, -0.08f)
+        assertEquals(40f, g.x, 0.01f)
+        assertEquals(-18f, g.y, 0.01f)
+    }
+
+    @Test fun tiltedProjectionFitsPortraitAndShortLandscape() {
+        for ((w, h) in listOf(360f to 800f, 1000f to 300f, 1280f to 800f)) {
+            for (angle in listOf(-5f, 5f)) {
+                val g = HudProjectionPolicy.geometry(w, h, 1f, angle, 0.08f, -0.08f)
+                val r = angle * Math.PI / 180.0
+                val c = kotlin.math.abs(kotlin.math.cos(r))
+                val s = kotlin.math.abs(kotlin.math.sin(r))
+                assertTrue((c * w + s * h) * g.scale + 2 * kotlin.math.abs(g.x) <= w + 0.01)
+                assertTrue((s * w + c * h) * g.scale + 2 * kotlin.math.abs(g.y) <= h + 0.01)
+            }
+        }
+    }
+
     @Test fun mirrorAlwaysHidesMedia() {
         assertTrue(HudProjectionPolicy.showMedia(true, false, true))
         assertFalse(HudProjectionPolicy.showMedia(true, true, true))
