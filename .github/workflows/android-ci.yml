@@ -132,6 +132,19 @@ jobs:
           VERSION_CODE="$(($(date -u +%s) / 10))"
           echo "LUMANAV_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           export LUMANAV_VERSION_CODE="$VERSION_CODE"
+          # Keep the numeric upgrade sequence intact; use a separate human-readable dev version.
+          # Older branches and the stable workflow retain their existing version naming.
+          if [[ -f app/dev-version.txt ]]; then
+            VERSION_NAME="$(tr -d '[:space:]' < app/dev-version.txt)"
+            if [[ ! "$VERSION_NAME" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]; then
+              echo "::error::app/dev-version.txt must contain a semantic version (major.minor.patch)."
+              exit 1
+            fi
+          else
+            VERSION_NAME="1.0.${VERSION_CODE}"
+          fi
+          export LUMANAV_VERSION_NAME="$VERSION_NAME"
+          echo "LUMANAV_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           ./gradlew --no-daemon :app:assembleDebug
 
       - name: Verify APK signature and certificate fingerprint
@@ -141,6 +154,12 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          if ! grep -Fq "versionCode='$LUMANAV_VERSION_CODE' versionName='$LUMANAV_VERSION_NAME'" <<< "$BADGING"; then
+            echo "::error::Packaged APK version does not match the OTA metadata."
+            exit 1
+          fi
           ACTUAL="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest:/ {print toupper($2); exit}' | tr -d ':')"
           EXPECTED="CB E B AF 3E 99 C5 7E 56 3F 0F 28 5E 6D 58 40 30 61 A7 D5 D1 C0 28 EE 18 78 92 3B CE BE FD 21 57"
           EXPECTED="$(printf '%s' "$EXPECTED" | tr -d ' :')"
@@ -174,7 +193,7 @@ jobs:
         run: |
           set -euo pipefail
           VERSION_CODE="$LUMANAV_VERSION_CODE"
-          VERSION="1.0.${VERSION_CODE}"
+          VERSION="$LUMANAV_VERSION_NAME"
           APK="LumaNAV-dev-${VERSION}.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "${APK}"
           PREVIOUS_TAG="$(git describe --tags --match 'dev-*' --abbrev=0 HEAD^ 2>/dev/null || true)"
@@ -195,7 +214,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: dev-${{ github.run_id }}
-          name: LumaNAV Development ${{ github.run_id }}
+          name: LumaNAV v${{ env.LUMANAV_VERSION_NAME }} (Development build ${{ github.run_number }})
           body_path: dev-release-notes.md
           files: LumaNAV-dev-*.apk
           prerelease: true
@@ -210,7 +229,7 @@ jobs:
           set -euo pipefail
           RELEASE_NOTES="$(cat dev-release-notes.md)"
           VERSION_CODE="$LUMANAV_VERSION_CODE"
-          VERSION="1.0.${VERSION_CODE}"
+          VERSION="$LUMANAV_VERSION_NAME"
           APK="LumaNAV-dev-${VERSION}.apk"
           APK_URL="https://github.com/2022Brave/LumaNAV/releases/download/dev-${GITHUB_RUN_ID}/${APK}"
           jq -n \

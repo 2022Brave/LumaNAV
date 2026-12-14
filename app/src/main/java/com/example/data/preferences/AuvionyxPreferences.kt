@@ -77,6 +77,8 @@ class AuvionyxPreferencesRepository(private val context: Context) {
         val HUD_PROJECTION_X = floatPreferencesKey("hud_projection_x")
         val HUD_PROJECTION_Y = floatPreferencesKey("hud_projection_y")
         val HUD_PROJECTION_FLIP = booleanPreferencesKey("hud_projection_vertical_flip")
+        val HUD_PORTRAIT_INSTRUMENTS = stringPreferencesKey("hud_portrait_instruments")
+        val HUD_LANDSCAPE_INSTRUMENTS = stringPreferencesKey("hud_landscape_instruments")
         val HUD_SHOW_SPEED = booleanPreferencesKey("hud_show_speed")
         val HUD_SHOW_LIMIT = booleanPreferencesKey("hud_show_limit")
         val HUD_SHOW_TURN = booleanPreferencesKey("hud_show_turn")
@@ -169,7 +171,9 @@ class AuvionyxPreferencesRepository(private val context: Context) {
                 projectionTilt = com.example.core.cockpit.HudProjectionPolicy.tilt(prefs[Keys.HUD_PROJECTION_TILT] ?: 0f),
                 projectionX = com.example.core.cockpit.HudProjectionPolicy.offset(prefs[Keys.HUD_PROJECTION_X] ?: 0f),
                 projectionY = com.example.core.cockpit.HudProjectionPolicy.offset(prefs[Keys.HUD_PROJECTION_Y] ?: 0f),
-                projectionVerticalFlip = prefs[Keys.HUD_PROJECTION_FLIP] ?: false
+                projectionVerticalFlip = prefs[Keys.HUD_PROJECTION_FLIP] ?: false,
+                portraitInstruments = com.example.core.cockpit.CockpitSizing.decodeProfile(prefs[Keys.HUD_PORTRAIT_INSTRUMENTS]),
+                landscapeInstruments = com.example.core.cockpit.CockpitSizing.decodeProfile(prefs[Keys.HUD_LANDSCAPE_INSTRUMENTS])
             ),
             aodStyle = prefs[Keys.AOD_STYLE]?.let {
                 runCatching { AodStyle.valueOf(it) }.getOrNull()
@@ -245,6 +249,10 @@ class AuvionyxPreferencesRepository(private val context: Context) {
             prefs[Keys.HUD_PROJECTION_X] = com.example.core.cockpit.HudProjectionPolicy.offset(config.projectionX)
             prefs[Keys.HUD_PROJECTION_Y] = com.example.core.cockpit.HudProjectionPolicy.offset(config.projectionY)
             prefs[Keys.HUD_PROJECTION_FLIP] = config.projectionVerticalFlip
+            config.portraitInstruments?.let { prefs[Keys.HUD_PORTRAIT_INSTRUMENTS] = com.example.core.cockpit.CockpitSizing.encodeProfile(it) }
+                ?: prefs.remove(Keys.HUD_PORTRAIT_INSTRUMENTS)
+            config.landscapeInstruments?.let { prefs[Keys.HUD_LANDSCAPE_INSTRUMENTS] = com.example.core.cockpit.CockpitSizing.encodeProfile(it) }
+                ?: prefs.remove(Keys.HUD_LANDSCAPE_INSTRUMENTS)
             prefs[Keys.HUD_SHOW_SPEED] = config.showSpeedometer
             prefs[Keys.HUD_SHOW_LIMIT] = config.showSpeedLimit
             prefs[Keys.HUD_SHOW_TURN] = config.showNextTurn
