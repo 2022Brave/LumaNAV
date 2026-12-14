@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import android.app.Activity
 import android.graphics.Bitmap
+import android.os.SystemClock
+import com.example.core.cockpit.HudProjectionPolicy
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -137,8 +139,17 @@ fun HudScreen(
     }
     val activity = LocalContext.current as? Activity
     val originalWindowBrightness = remember(activity) { activity?.window?.attributes?.screenBrightness ?: -1f }
-    var hudBrightness by remember { mutableFloatStateOf(if (originalWindowBrightness in 0f..1f) originalWindowBrightness else 0.75f) }
-    var glowIntensity by remember { mutableFloatStateOf(0.85f) }
+    var hudBrightness by remember(hudConfig.projectionBrightness) { mutableFloatStateOf(HudProjectionPolicy.brightness(hudConfig.projectionBrightness)) }
+    var glowIntensity by remember(hudConfig.projectionIntensity) { mutableFloatStateOf(HudProjectionPolicy.intensity(hudConfig.projectionIntensity)) }
+    fun parkedForAdjustment(): Boolean = HudProjectionPolicy.canAdjust(telemetry, SystemClock.elapsedRealtime())
+    val canAdjust = parkedForAdjustment()
+    fun persistDisplay() {
+        if (parkedForAdjustment()) onUpdateHudConfig(hudConfig.copy(projectionBrightness = hudBrightness, projectionIntensity = glowIntensity))
+        else {
+            hudBrightness = HudProjectionPolicy.brightness(hudConfig.projectionBrightness)
+            glowIntensity = HudProjectionPolicy.intensity(hudConfig.projectionIntensity)
+        }
+    }
     SideEffect {
         activity?.window?.let { window ->
             val attributes = window.attributes
@@ -158,6 +169,13 @@ fun HudScreen(
     var toolbarVisible by remember { mutableStateOf(true) }
     var showDisplayControls by remember { mutableStateOf(false) }
     var toolbarInteraction by remember { mutableStateOf(0) }
+    LaunchedEffect(canAdjust) {
+        if (!canAdjust) {
+            showDisplayControls = false
+            hudBrightness = HudProjectionPolicy.brightness(hudConfig.projectionBrightness)
+            glowIntensity = HudProjectionPolicy.intensity(hudConfig.projectionIntensity)
+        }
+    }
     LaunchedEffect(toolbarInteraction) {
         delay(4_000L)
         toolbarVisible = false
@@ -166,21 +184,15 @@ fun HudScreen(
     val calibratedSpeedKmh = (telemetry.speedKmh *
         (1f + hudConfig.speedometerMatchPercent.coerceIn(0f, 10f) / 100f)).toInt()
     val reducedMotion = LocalAuvionyxMotion.current.reducedMotion
-    val overspeedActive = telemetry.isLiveGpsActive && telemetry.reliableSpeed && settings.overspeedThresholdKmh > 0 &&
-        calibratedSpeedKmh > settings.overspeedThresholdKmh
-    val overspeedPulse = if (overspeedActive && !reducedMotion) {
-        val transition = rememberInfiniteTransition(label = "hudOverspeedPulse")
-        val pulse by transition.animateFloat(
-            initialValue = 0.55f, targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(620), RepeatMode.Reverse),
-            label = "hudOverspeedPulseAlpha"
-        )
-        pulse
-    } else 1f
-    val hudAccent = if (overspeedActive) Color(0xFFFF2A4B).copy(alpha = overspeedPulse)
-        else ElectricCyan.copy(alpha = glowIntensity.coerceIn(0.25f, 1f))
-    val speedDisplay = if (!telemetry.isLiveGpsActive || !telemetry.reliableSpeed) -1 else if (settings.useMetricUnits) calibratedSpeedKmh
+    val overspeedActive = HudProjectionPolicy.isOverspeed(telemetry, settings.overspeedThresholdKmh)
+    val hudAccent = ElectricCyan.copy(alpha = glowIntensity)
+    val speedAccent = if (overspeedActive) Color(0xFFFF2A4B) else hudAccent
+    val speedDisplay = if (!telemetry.isLiveGpsActive || telemetry.isLocationFallback || !telemetry.reliableSpeed) -1 else if (settings.useMetricUnits) calibratedSpeedKmh
         else (calibratedSpeedKmh * 0.621371f).toInt()
+    val warningLabel = if (overspeedActive) {
+        val threshold = if (settings.useMetricUnits) settings.overspeedThresholdKmh else (settings.overspeedThresholdKmh * 0.621371f).toInt()
+        "SET ALERT · $threshold ${if (settings.useMetricUnits) "KM/H" else "MPH"}"
+    } else ""
     val unitLabel = if (settings.useMetricUnits) "KM/H" else "MPH"
 
     val isArcGauge = hudConfig.cockpitStyle == com.example.data.model.HudCockpitStyle.ARC_GAUGE
@@ -231,6 +243,7 @@ fun HudScreen(
                     isNavigating = isNavigating,
                     headingDegrees = headingDegrees,
                     accent = hudAccent, instrumentScale = instrumentScale,
+                    speedAccent = speedAccent, warningLabel = warningLabel, glowIntensity = glowIntensity,
                     showCompass = hudConfig.showCompass,
                     modifier = Modifier.fillMaxWidth().weight(1f)
                 )
@@ -256,7 +269,7 @@ fun HudScreen(
                 ) {
                     val contentWidth = maxWidth
                     val sideBySide = contentWidth >= 480.dp && speedPosition != com.example.data.model.HudPosition.CENTER
-                    val showMusic = hudConfig.showMediaInfo && mediaState.hasCockpitMedia && maxHeight >= (if (sideBySide) 76.dp else 184.dp)
+                    val showMusic = HudProjectionPolicy.showMedia(hudConfig.showMediaInfo, mirrorForWindshield, mediaState.hasCockpitMedia) && maxHeight >= (if (sideBySide) 76.dp else 184.dp)
                     if (sideBySide) {
                         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
                             val right = speedPosition == com.example.data.model.HudPosition.RIGHT
@@ -275,7 +288,7 @@ fun HudScreen(
                                 contentAlignment = if (right) Alignment.BottomEnd else Alignment.BottomStart) {
                                 HudFloatingSpeedOverlay(
                                     speed = speedDisplay, maxSpeed = if (settings.useMetricUnits) 160 else 100,
-                                    unitLabel = unitLabel, accent = hudAccent, landscape = isLandscapeWide, instrumentScale = instrumentScale
+                                    unitLabel = unitLabel, accent = speedAccent, landscape = isLandscapeWide, instrumentScale = instrumentScale, warningLabel = warningLabel, glowIntensity = glowIntensity
                                 )
                             }
                             if (showMusic && !right) music()
@@ -285,7 +298,7 @@ fun HudScreen(
                             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = portraitAlignment) {
                                 HudFloatingSpeedOverlay(
                                     speed = speedDisplay, maxSpeed = if (settings.useMetricUnits) 160 else 100,
-                                    unitLabel = unitLabel, accent = hudAccent, landscape = false, instrumentScale = instrumentScale
+                                    unitLabel = unitLabel, accent = speedAccent, landscape = false, instrumentScale = instrumentScale, warningLabel = warningLabel, glowIntensity = glowIntensity
                                 )
                             }
                             if (showMusic) {
@@ -346,10 +359,10 @@ fun HudScreen(
                                 Text(if (mirrorForWindshield) "Mirrored" else "Mirror", color = GlassWhite, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
-                        Surface(onClick = { showDisplayControls = !showDisplayControls; toolbarInteraction += 1 },
+                        Surface(onClick = { if (parkedForAdjustment()) { showDisplayControls = !showDisplayControls; toolbarInteraction += 1 } },
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp), color = Color(0x66101722), shape = RoundedCornerShape(50)) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text(if (showDisplayControls) "Hide" else "Adjust", color = GlassWhite, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                Text(if (!canAdjust) "Park to edit" else if (showDisplayControls) "Hide" else "Adjust", color = GlassWhite, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                             }
                         }
                         Surface(onClick = onExitHud, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
@@ -359,18 +372,18 @@ fun HudScreen(
                             }
                         }
                     }
-                    AnimatedVisibility(visible = showDisplayControls,
+                    AnimatedVisibility(visible = showDisplayControls && canAdjust,
                         enter = fadeIn(tween(if (reducedMotion) 0 else 150)),
                         exit = fadeOut(tween(if (reducedMotion) 0 else 100))) {
                     Row(Modifier.clip(RoundedCornerShape(16.dp)).opticalGlass(16.dp, GlassWhite)
                         .padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("DISPLAY", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
-                            GlassRangeSlider(value = hudBrightness, onValueChange = { hudBrightness = it; toolbarInteraction += 1 }, valueRange = 0.05f..1f, accent = hudAccent)
+                            GlassRangeSlider(value = hudBrightness, onValueChange = { if (parkedForAdjustment()) { hudBrightness = it; toolbarInteraction += 1 } }, valueRange = 0.05f..1f, accent = hudAccent, onValueChangeFinished = { persistDisplay() })
                         }
                         Column(Modifier.weight(1f)) {
                             Text("ACCENT GLOW", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
-                            GlassRangeSlider(value = glowIntensity, onValueChange = { glowIntensity = it; toolbarInteraction += 1 }, valueRange = 0.25f..1f, accent = hudAccent)
+                            GlassRangeSlider(value = glowIntensity, onValueChange = { if (parkedForAdjustment()) { glowIntensity = it; toolbarInteraction += 1 } }, valueRange = 0.25f..1f, accent = hudAccent, onValueChangeFinished = { persistDisplay() })
                         }
                     }
                     }
@@ -392,6 +405,9 @@ private fun ArcGaugeHudLayout(
     accent: Color,
     instrumentScale: Float,
     showCompass: Boolean,
+    speedAccent: Color,
+    warningLabel: String,
+    glowIntensity: Float,
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier) {
@@ -418,7 +434,7 @@ private fun ArcGaugeHudLayout(
                         modifier = Modifier.size(gaugeSize).aspectRatio(1f),
                         contentAlignment = Alignment.Center
                     ) {
-                        HudSpeedometerGauge(speed, maxSpeed, unitLabel, accent, instrumentScale = instrumentScale)
+                        HudSpeedometerGauge(speed, maxSpeed, unitLabel, speedAccent, instrumentScale = instrumentScale, warningLabel = warningLabel, glowIntensity = glowIntensity)
                     }
                     ArcGaugeTelemetryPanel(
                         telemetry = telemetry,
@@ -436,7 +452,7 @@ private fun ArcGaugeHudLayout(
                     horizontalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
                     Box(Modifier.weight(0.44f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                        HudSpeedometerGauge(speed, maxSpeed, unitLabel, accent, instrumentScale = instrumentScale)
+                        HudSpeedometerGauge(speed, maxSpeed, unitLabel, speedAccent, instrumentScale = instrumentScale, warningLabel = warningLabel, glowIntensity = glowIntensity)
                     }
                     ArcGaugeTelemetryPanel(
                         telemetry = telemetry,
@@ -546,7 +562,9 @@ private fun HudFloatingSpeedOverlay(
     unitLabel: String,
     accent: Color,
     landscape: Boolean,
-    instrumentScale: Float = 1f
+    instrumentScale: Float = 1f,
+    warningLabel: String = "",
+    glowIntensity: Float = 0.85f
 ) {
     BoxWithConstraints(contentAlignment = Alignment.Center) {
         val diameter = minOf(maxWidth, maxHeight, (if (landscape) 220.dp else 184.dp) * instrumentScale)
@@ -560,10 +578,10 @@ private fun HudFloatingSpeedOverlay(
                 ),
                 contentAlignment = Alignment.Center
             ) {
-                HudSpeedometerGauge(speed, maxSpeed, unitLabel, accent, compact = diameter < 160.dp, instrumentScale = instrumentScale)
+                HudSpeedometerGauge(speed, maxSpeed, unitLabel, accent, compact = diameter < 160.dp, instrumentScale = instrumentScale, warningLabel = warningLabel, glowIntensity = glowIntensity)
             }
         } else {
-            Text(if (speed < 0) "— $unitLabel" else "$speed $unitLabel", color = GlassWhite, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            Text(if (speed < 0) "— $unitLabel" else "$speed $unitLabel", color = if (warningLabel.isNotBlank()) accent else GlassWhite, style = MaterialTheme.typography.titleMedium, maxLines = 1)
         }
     }
 }
@@ -642,7 +660,9 @@ private fun HudSpeedometerGauge(
     unitLabel: String,
     accent: Color,
     compact: Boolean = false,
-    instrumentScale: Float = 1f
+    instrumentScale: Float = 1f,
+    warningLabel: String = "",
+    glowIntensity: Float = 0.85f
 ) {
     val boxSize = (if (compact) 140.dp else 220.dp) * instrumentScale
     val speedGlow by androidx.compose.animation.core.animateFloatAsState(
@@ -659,7 +679,7 @@ private fun HudSpeedometerGauge(
         val fontSize = com.example.ui.components.fitSpeedNumerals(diameter.value, digits.length,
             androidx.compose.ui.platform.LocalDensity.current.fontScale, true).sp
         Canvas(modifier = Modifier.size(diameter)) {
-            val stroke = if (compact) 6.dp.toPx() else 9.dp.toPx()
+            val stroke = if (compact) 4.dp.toPx() else 6.dp.toPx()
             val inset = stroke / 2f + 4.dp.toPx()
             if (size.width <= inset * 2 || size.height <= inset * 2) return@Canvas
             val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
@@ -671,7 +691,7 @@ private fun HudSpeedometerGauge(
             val cy = size.height / 2f
 
             drawArc(
-                color = GlassWhite.copy(alpha = 0.32f),
+                color = GlassWhite.copy(alpha = 0.13f * glowIntensity),
                 startAngle = startAngle,
                 sweepAngle = sweepTotal,
                 useCenter = false,
@@ -680,7 +700,7 @@ private fun HudSpeedometerGauge(
                 style = Stroke(width = stroke, cap = StrokeCap.Round)
             )
             drawArc(
-                color = accent.copy(alpha = speedGlow),
+                color = accent.copy(alpha = speedGlow * glowIntensity),
                 startAngle = startAngle,
                 sweepAngle = sweepTotal * fraction,
                 useCenter = false,
@@ -689,7 +709,7 @@ private fun HudSpeedometerGauge(
                 style = Stroke(width = stroke + 8.dp.toPx(), cap = StrokeCap.Round)
             )
             drawArc(
-                brush = Brush.sweepGradient(listOf(DeepBlue, accent, IceBlue)),
+                color = accent,
                 startAngle = startAngle,
                 sweepAngle = sweepTotal * fraction,
                 useCenter = false,
@@ -702,7 +722,7 @@ private fun HudSpeedometerGauge(
                 val angle = (startAngle + sweepTotal * i / 20f) * PI / 180.0
                 val outer = (radius - stroke).coerceAtLeast(0f)
                 val inner = (outer - (if (i % 5 == 0) 6.dp else 3.dp).toPx()).coerceAtLeast(0f)
-                drawLine(GlassWhite.copy(alpha = if (i % 5 == 0) 0.65f else 0.32f),
+                drawLine(GlassWhite.copy(alpha = (if (i % 5 == 0) 0.40f else 0.18f) * glowIntensity),
                     Offset(cx + cos(angle).toFloat() * inner, cy + sin(angle).toFloat() * inner),
                     Offset(cx + cos(angle).toFloat() * outer, cy + sin(angle).toFloat() * outer),
                     strokeWidth = 1.dp.toPx())
@@ -723,13 +743,14 @@ private fun HudSpeedometerGauge(
                 fontFamily = SpaceGroteskFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = fontSize,
-                color = GlassWhite
+                color = if (warningLabel.isNotBlank()) accent else GlassWhite
             )
             Text(
                 text = unitLabel,
                 style = MaterialTheme.typography.labelMedium,
                 color = accent
             )
+            if (warningLabel.isNotBlank()) Text(warningLabel, color = accent, style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
     }
 }
