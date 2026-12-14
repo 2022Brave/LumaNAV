@@ -101,12 +101,15 @@ internal fun rememberMapFacing(travelBearing: Int?, location: Pair<Double, Doubl
 // The provider stays alive when the user changes tabs. The sensor itself runs only
 // when needed, and its output is never written into the GPS travel state.
 internal val LocalMapFacing = compositionLocalOf<MapFacingPolicy.Facing?> { null }
+// Distinguish the user's explicit motion preference from driving-focus/AOD decorative animation budgets.
+internal val LocalCameraMotionReduced = compositionLocalOf<Boolean?> { null }
 
 @Composable
 internal fun ProvideMapFacing(travelBearing: Int?, location: Pair<Double, Double>?,
-    enabled: Boolean, content: @Composable () -> Unit) {
+    enabled: Boolean, reduceCameraMotion: Boolean = false, content: @Composable () -> Unit) {
     val facing = rememberMapFacing(travelBearing, location, enabled)
-    CompositionLocalProvider(LocalMapFacing provides facing, content = content)
+    CompositionLocalProvider(LocalMapFacing provides facing,
+        LocalCameraMotionReduced provides reduceCameraMotion, content = content)
 }
 
 @Composable

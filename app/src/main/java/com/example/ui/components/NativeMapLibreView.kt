@@ -111,7 +111,8 @@ fun NativeMapLibreView(
     navigating: Boolean = false,
     trustedSpeedKmh: Int? = null,
     nextTurnDistance: String? = null,
-    forwardLook: Boolean = false
+    forwardLook: Boolean = false,
+    projectionMode: Boolean = false
 ) {
     val context = LocalContext.current
     val facing = LocalMapFacing.current ?: rememberMapFacing(travelBearing.takeIf { livePosition }, currentLocation,
@@ -130,9 +131,12 @@ fun NativeMapLibreView(
         return CameraPosition.Builder().target(LatLng(center.first, center.second))
             .zoom(framing.zoom).bearing(cameraHeading.toDouble()).tilt(framing.tilt).build()
     }
-    val performance = LocalDisplayPerformance.current.decision
+    val performanceState = LocalDisplayPerformance.current
+    val performance = performanceState.decision
     val mapFps = if (ambientMode || experimentalPreview) minOf(30, performance.mapFps) else performance.mapFps
-    val reducedMotion = performance.reduceMotion || com.example.ui.theme.LocalAuvionyxMotion.current.reducedMotion
+    val reducedMotion = (LocalCameraMotionReduced.current ?: com.example.ui.theme.LocalAuvionyxMotion.current.reducedMotion) ||
+        !android.animation.ValueAnimator.areAnimatorsEnabled() || performanceState.thermalStatus >= 3
+    val moving = navigating && livePosition && travelBearing != null && (trustedSpeedKmh ?: 0) >= 5
     val lifecycleOwner = LocalLifecycleOwner.current
     val mapView = remember(context, lifecycleOwner) {
         MapLibre.getInstance(context.applicationContext)
@@ -164,6 +168,7 @@ fun NativeMapLibreView(
         }
     }
     val cameraPolicy = remember(mapView) { MapCameraUpdatePolicy() }
+    val cameraPacing = remember(mapView) { CameraPacingPolicy() }
     val recovery = remember(mapView, styleUri, wireframeMode, show3DBuildings) { MapRecoveryBudget() }
     val currentTiltEnabled by rememberUpdatedState(show3DBuildings)
     val currentRecovery by rememberUpdatedState(recovery)
@@ -189,6 +194,7 @@ fun NativeMapLibreView(
             if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
                 cameraFollowEnabled = false
                 cameraPolicy.reset()
+                cameraPacing.reset()
             }
         }
     }
@@ -214,6 +220,7 @@ fun NativeMapLibreView(
                     currentRecovery.reset(); retryToken += 1
                 }
                 cameraPolicy.reset()
+                cameraPacing.reset()
                 resumeEpoch++
             }
             override fun onPause(owner: LifecycleOwner) = mapLifecycle.pause()
@@ -249,8 +256,13 @@ fun NativeMapLibreView(
         if (mapLibreMap != null && !mapLifecycle.isDestroyed) mapView.setMaximumFps(mapFps.coerceAtLeast(1))
     }
 
-    LaunchedEffect(mapLibreMap, show3DBuildings) {
-        if (!mapLifecycle.isDestroyed) mapLibreMap?.uiSettings?.isTiltGesturesEnabled = show3DBuildings
+    LaunchedEffect(mapLibreMap, show3DBuildings, projectionMode) {
+        if (!mapLifecycle.isDestroyed) mapLibreMap?.uiSettings?.let { ui ->
+            ui.isTiltGesturesEnabled = show3DBuildings && !projectionMode
+            ui.isScrollGesturesEnabled = !projectionMode
+            ui.isZoomGesturesEnabled = !projectionMode
+            ui.isRotateGesturesEnabled = !projectionMode
+        }
     }
 
     LaunchedEffect(mapLibreMap, attributionBottomMarginDp) {
@@ -411,7 +423,7 @@ fun NativeMapLibreView(
             circleColor(if (livePosition) "#00D9F5" else "#89949B")
         )
     }
-    LaunchedEffect(loadedStyle, currentLocation, cameraHeading, cameraFollowEnabled, routePoints.firstOrNull(), framing, ambientMode, reducedMotion, resumeEpoch) {
+    LaunchedEffect(loadedStyle, currentLocation, cameraHeading, cameraFollowEnabled, routePoints.firstOrNull(), framing, ambientMode, reducedMotion, moving, resumeEpoch) {
         if (loadedStyle == null || mapLifecycle.isDestroyed || !cameraFollowEnabled) return@LaunchedEffect
         val map = mapLibreMap ?: return@LaunchedEffect
         if (currentLocation != null) {
@@ -420,10 +432,18 @@ fun NativeMapLibreView(
                 framing.tilt > 0.0, ambientMode, framing)
             if (shouldMove) {
                 val camera = followCamera(latitude, longitude)
-                if (!hasCenteredOnFix || ambientMode || reducedMotion) {
-                    map.moveCamera(CameraUpdateFactory.newCameraPosition(camera))
+                val duration = cameraPacing.duration(android.os.SystemClock.elapsedRealtime(), moving)
+                val update = CameraUpdateFactory.newCameraPosition(camera)
+                if (!hasCenteredOnFix || reducedMotion) {
+                    map.moveCamera(update)
+                } else if (moving) {
+                    // Native linear easing tracks measured fixes over most of the fix interval.
+                    // Do not extrapolate a future GPS point or run a Compose animation loop.
+                    map.easeCamera(update, duration, false)
+                } else if (ambientMode) {
+                    map.moveCamera(update)
                 } else {
-                    map.animateCamera(CameraUpdateFactory.newCameraPosition(camera), 420)
+                    map.easeCamera(update, duration, true)
                 }
                 hasCenteredOnFix = true
             }
@@ -450,8 +470,10 @@ fun NativeMapLibreView(
                         map.uiSettings.setAttributionGravity(android.view.Gravity.BOTTOM or android.view.Gravity.END)
                         map.uiSettings.setAttributionMargins(0, 0, 12, bottomMarginPx)
                     }
-                    map.uiSettings.isRotateGesturesEnabled = true
-                    map.uiSettings.isTiltGesturesEnabled = currentTiltEnabled
+                    map.uiSettings.isRotateGesturesEnabled = !projectionMode
+                    map.uiSettings.isScrollGesturesEnabled = !projectionMode
+                    map.uiSettings.isZoomGesturesEnabled = !projectionMode
+                    map.uiSettings.isTiltGesturesEnabled = currentTiltEnabled && !projectionMode
                     map.addOnCameraMoveStartedListener(cameraGestureListener)
                     map.cameraPosition = CameraPosition.Builder()
                         .target(LatLng(28.6139, 77.2090))
@@ -464,7 +486,7 @@ fun NativeMapLibreView(
             update = { /* Native map view is retained. */ }
         )
         }
-        if (!experimentalPreview && (!ambientMode || !cameraFollowEnabled)) Surface(
+        if (!projectionMode && !experimentalPreview && (!ambientMode || !cameraFollowEnabled)) Surface(
             modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
             shape = CircleShape,
             color = Color(0xCC07111D),
@@ -474,6 +496,7 @@ fun NativeMapLibreView(
                 onClick = {
                     cameraFollowEnabled = true
                     cameraPolicy.reset()
+                    cameraPacing.reset()
                     currentLocation?.let { (lat, lon) ->
                         hasCenteredOnFix = true
                         if (ambientMode || reducedMotion) {
