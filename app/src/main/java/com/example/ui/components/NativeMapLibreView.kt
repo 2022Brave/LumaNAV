@@ -110,7 +110,7 @@ fun NativeMapLibreView(
     onPreviewStatus: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val facing = rememberMapFacing(travelBearing.takeIf { livePosition }, currentLocation,
+    val facing = LocalMapFacing.current ?: rememberMapFacing(travelBearing.takeIf { livePosition }, currentLocation,
         enabled = !experimentalPreview)
     val cameraHeading = if (experimentalPreview) headingDegrees else facing.degrees ?: headingDegrees
     val performance = LocalDisplayPerformance.current.decision

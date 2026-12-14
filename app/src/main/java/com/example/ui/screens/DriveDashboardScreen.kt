@@ -121,7 +121,9 @@ private fun CockpitNativeMapPanel(
     travelBearing: Int?,
     nextTurnDistance: String,
     nextTurnRoad: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    externalGuidance: Boolean = false,
+    sourceLabel: String? = null
 ) {
     Box(modifier = modifier.clip(RoundedCornerShape(24.dp))) {
         NativeMapLibreView(
@@ -147,7 +149,9 @@ private fun CockpitNativeMapPanel(
                         Text(com.example.data.maps.GuidanceText.withoutLeadingDistance(nextTurnRoad),
                             color = GlassWhite, style = MaterialTheme.typography.bodyMedium,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (routePoints.size < 2) Text("EXTERNAL GUIDANCE · NO ROUTE SHAPE", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                        if (externalGuidance) Text(sourceLabel ?: "EXTERNAL GUIDANCE", color = TextSecondary,
+                            style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        else if (routePoints.size < 2) Text("ROUTE SHAPE UNAVAILABLE", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
                     }
                 } else Text(if (liveGps) "GPS LIVE · NO ACTIVE ROUTE" else "WAITING FOR GPS",
                     color = GlassWhite, style = MaterialTheme.typography.titleSmall, maxLines = 2)
@@ -205,7 +209,7 @@ private fun resolveCockpitDisplay(
         unitLabel = unitLabel,
         maxSpeed = maxSpeed,
         speedLimitDisplay = limit,
-        headingCardinal = telemetry.headingCardinal,
+        headingCardinal = com.example.core.cockpit.MapFacingPolicy.display(com.example.ui.components.currentMapFacing()),
         nextTurnDistance = nextTurnDist,
         nextTurnRoad = nextTurnRoad,
         remainingMinutes = remMinutes,
@@ -320,60 +324,90 @@ private fun LandscapeCockpitSurface(
         val drivingRestricted = com.example.core.cockpit.LocalCockpitAdaptation.current.drivingRestricted
         val expanded = mediaExpanded && !short && cockpitWidth >= 540.dp && !drivingRestricted
         val mediaHeight by animateDpAsState(
-            targetValue = if (expanded) 96.dp else 58.dp,
+            targetValue = if (expanded) 90.dp else 54.dp,
             animationSpec = if (reducedMotion || drivingRestricted) tween(0) else LumaMotion.IslandSpring,
             label = "precisionMediaHeight"
         )
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                LandscapeTelemetryPager(
-                    telemetry = telemetry,
-                    currentLocation = mapsPulse.currentLatLon,
-                    onOpenHud = { onSelectModule(AuvionyxModule.HUD) },
-                    overspeedThresholdKmh = settings.overspeedThresholdKmh,
-                    speedDisplay = resolved.speedDisplay,
-                    speedUnit = resolved.unitLabel,
-                    maxSpeed = resolved.maxSpeed,
-                    analog = settings.hudConfig.driveAnalogSpeedometer,
-                    modifier = Modifier.weight(instrumentWeight).fillMaxHeight()
-                )
-                Column(Modifier.weight(1f - instrumentWeight).fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CockpitNativeMapPanel(
-                        currentLocation = mapsPulse.currentLatLon,
-                        routePoints = mapsPulse.routePolylineGeo,
-                        headingDegrees = telemetry.headingDegrees,
-                        accent = accent,
-                        isNavigating = mapsPulse.isNavigating,
-                        liveGps = telemetry.isLiveGpsActive && !telemetry.isLocationFallback,
-                        travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing },
-                        nextTurnDistance = resolved.nextTurnDistance,
-                        nextTurnRoad = telemetry.nextTurnInstruction.ifBlank { resolved.nextTurnRoad },
-                        modifier = Modifier.fillMaxWidth().weight(1f)
-                    )
-                    if (mapsPulse.isNavigating && !short && cockpitWidth >= 540.dp) {
-                        Surface(color = Color(0xFF0B1013), shape = RoundedCornerShape(50),
-                            border = BorderStroke(0.7.dp, GlassWhite.copy(alpha = 0.12f))) {
-                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween) {
-                                CockpitMetric("REMAINING", if (resolved.remainingKm > 0f)
-                                    if (settings.useMetricUnits) "%.1f km".format(resolved.remainingKm)
-                                    else "%.1f mi".format(resolved.remainingKm * 0.621371f) else "—")
-                                CockpitMetric("ETA", resolved.etaLabel)
-                            }
+        val mediaInset = if (mediaState.hasCockpitMedia) mediaHeight + 10.dp else 0.dp
+        val instrumentWidth = (cockpitWidth * instrumentWeight.coerceIn(0.25f, 0.38f))
+            .coerceAtMost(280.dp)
+        val instrumentHeight = (maxHeight - mediaInset - 62.dp).coerceIn(48.dp, 245.dp)
+        val guidanceWidth = minOf(cockpitWidth * 0.46f, (cockpitWidth - instrumentWidth - 82.dp).coerceAtLeast(80.dp), 400.dp)
+        val live = telemetry.isLiveGpsActive && !telemetry.isLocationFallback
+
+        // A single MapLibre surface fills the cockpit, including the area behind the speed pod.
+        // Attribution stays above the floating media bar; no map bitmap capture or live blur.
+        NativeMapLibreView(
+            currentLocation = mapsPulse.currentLatLon,
+            routePoints = mapsPulse.routePolylineGeo,
+            headingDegrees = telemetry.headingDegrees,
+            accent = accent,
+            travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing && live },
+            livePosition = live,
+            attributionBottomMarginDp = mediaInset.value.toInt() + 6,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp)
+            .width(instrumentWidth).height(instrumentHeight)
+            .clip(RoundedCornerShape(26.dp))
+            .background(Color(0xB5091014))
+            .opticalGlass(26.dp, GlassWhite)
+            .border(0.8.dp, GlassWhite.copy(alpha = 0.20f), RoundedCornerShape(26.dp))
+            .padding(5.dp)) {
+            LandscapeTelemetryPager(
+                telemetry = telemetry,
+                currentLocation = mapsPulse.currentLatLon,
+                onOpenHud = { onSelectModule(AuvionyxModule.HUD) },
+                overspeedThresholdKmh = settings.overspeedThresholdKmh,
+                speedDisplay = resolved.speedDisplay,
+                speedUnit = resolved.unitLabel,
+                maxSpeed = resolved.maxSpeed,
+                analog = settings.hudConfig.driveAnalogSpeedometer,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        if (mapsPulse.isNavigating) {
+            Surface(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 64.dp)
+                .width(guidanceWidth), shape = RoundedCornerShape(20.dp),
+                color = Color(0xE5091014), border = BorderStroke(0.7.dp, GlassWhite.copy(alpha = 0.18f))) {
+                Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    val instruction = telemetry.nextTurnInstruction.ifBlank { resolved.nextTurnRoad }
+                    val guidance = com.example.core.cockpit.ProjectionGuidancePolicy.resolve(
+                        true, mapsPulse.isExternalGoogleMapsSyncActive, mapsPulse.navigationSourceLabel,
+                        instruction, resolved.nextTurnDistance)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (guidance.showManeuver) Icon(maneuverIcon(instruction), "Next manoeuvre",
+                            tint = accent, modifier = Modifier.size(if (short) 32.dp else 40.dp))
+                        Column(Modifier.weight(1f)) {
+                            guidance.distance?.let { Text(it, color = accent, style = MaterialTheme.typography.titleLarge, maxLines = 1) }
+                            Text(if (guidance.showManeuver) instruction else guidance.status, color = GlassWhite,
+                                style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (mapsPulse.isExternalGoogleMapsSyncActive && guidance.showManeuver)
+                                Text(guidance.status, color = TextSecondary, style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (resolved.remainingKm > 0f || resolved.etaLabel != "--:--") {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            if (resolved.remainingKm > 0f) CockpitMetric("REMAINING",
+                                if (settings.useMetricUnits) com.example.ui.components.formatNavigationDistance(resolved.remainingKm)
+                                else "%.1f mi".format(resolved.remainingKm * 0.621371f))
+                            if (resolved.etaLabel != "--:--") CockpitMetric("ETA", resolved.etaLabel)
                         }
                     }
                 }
             }
-            if (mediaState.hasCockpitMedia) com.example.ui.components.DriveMediaIsland(
-                state = mediaState, accent = accent, expanded = expanded,
-                canExpand = !short && cockpitWidth >= 540.dp && !drivingRestricted,
-                onExpand = { mediaExpanded = !mediaExpanded },
-                onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) },
-                onPrevious = onPrevTrack, onPlayPause = onPlayPause, onNext = onNextTrack,
-                modifier = Modifier.fillMaxWidth().height(mediaHeight).testTag("precision_media_strip")
-            )
         }
+        if (mediaState.hasCockpitMedia) com.example.ui.components.DriveMediaIsland(
+            state = mediaState, accent = accent, expanded = expanded,
+            canExpand = !short && cockpitWidth >= 540.dp && !drivingRestricted,
+            onExpand = { mediaExpanded = !mediaExpanded },
+            onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) },
+            onPrevious = onPrevTrack, onPlayPause = onPlayPause, onNext = onNextTrack,
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp).height(mediaHeight).testTag("precision_media_strip")
+        )
     }
 }
 
@@ -456,9 +490,10 @@ private fun SmartphonePortraitDriveDashboard(
                 modifier = Modifier.weight(1f), color = Color(0xE611161B), shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(if (mapsPulse.isExternalGoogleMapsSyncActive) "LIVE SYNC" else if (mapsPulse.isNavigating) "NEXT MANOEUVRE" else "NAVIGATION",
+                    Text(if (mapsPulse.isExternalGoogleMapsSyncActive) mapsPulse.navigationSourceLabel ?: "EXTERNAL GUIDANCE" else if (mapsPulse.isNavigating) "NEXT MANOEUVRE" else "NAVIGATION",
                         color = accent, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                    Text(if (mapsPulse.isNavigating) resolved.nextTurnDistance else "Ready",
+                    if (!mapsPulse.isNavigating || resolved.nextTurnDistance != "--") Text(
+                        if (mapsPulse.isNavigating) resolved.nextTurnDistance else "Ready",
                         color = GlassWhite, style = MaterialTheme.typography.titleLarge, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
                     Text(if (mapsPulse.isNavigating) telemetry.nextTurnInstruction.ifBlank { resolved.nextTurnRoad } else "Tap to open Maps",

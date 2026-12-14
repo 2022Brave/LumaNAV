@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -97,6 +98,7 @@ import com.example.data.model.ServiceAvailabilityState
 import com.example.data.model.TrafficSeverity
 import com.example.ui.theme.DarkNeonFill
 import com.example.ui.theme.DeepBlue
+import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.GlassBorderSubtle
 import com.example.ui.theme.GlassSurfaceHigh
 import com.example.ui.theme.GlassSurfaceLow
@@ -707,7 +709,9 @@ fun GlassTopStatusBar(
 fun GlassNavigationRail(
     activeModule: AuvionyxModule,
     onSelectModule: (AuvionyxModule) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    gpsStatus: String? = null,
+    gpsLive: Boolean = false
 ) {
     val railAccent = LocalAuvionyxPalette.current.accentPrimary
     val railItems = listOf(
@@ -728,7 +732,9 @@ fun GlassNavigationRail(
         translucentFloating = true,
         contentPadding = PaddingValues(vertical = 5.dp, horizontal = 4.dp)
     ) {
-        Box(Modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
+        BoxWithConstraints(Modifier.fillMaxHeight()) {
+            val showStatus = maxHeight >= 348.dp && gpsStatus != null
+            Box(Modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
             RubberLens(bounds = lens, pitch = 50.dp, cell = 48.dp, crossSize = 48.dp,
                 vertical = true, accent = railAccent)
         Column(
@@ -755,6 +761,13 @@ fun GlassNavigationRail(
                     }
                 }
             }
+            if (showStatus) {
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.size(6.dp).background(if (gpsLive) ElectricCyan else TextSecondary, CircleShape))
+                Text(gpsStatus.orEmpty(), color = if (gpsLive) ElectricCyan else TextSecondary,
+                    style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
+        }
         }
         }
     }

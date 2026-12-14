@@ -11,6 +11,13 @@ internal object MapFacingPolicy {
         last != null -> Facing(last.mod(360), "LAST HEADING")
         else -> Facing(null, "HEADING UNAVAILABLE")
     }
+    fun display(facing: Facing): String {
+        val degrees = facing.degrees ?: return "UNAVAILABLE"
+        val compass = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+        val cardinal = compass[((degrees.mod(360) + 22.5) / 45.0).toInt() % 8]
+        return "$cardinal · ${degrees.mod(360).toString().padStart(3, '0')}°"
+    }
+
     fun smooth(previous: Int?, next: Int): Int {
         if (previous == null) return next.mod(360)
         val delta = ((next - previous + 540) % 360) - 180

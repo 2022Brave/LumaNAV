@@ -192,7 +192,8 @@ data class VehicleTelemetry(
     val reliableSpeed: Boolean = false,
     val speedFixElapsedMillis: Long = -1L,
     val nextTurnLanes: List<com.example.data.maps.NavigationLane> = emptyList(),
-    val hasLiveTravelBearing: Boolean = false
+    val hasLiveTravelBearing: Boolean = false,
+    val weatherObservedAtMs: Long = 0L
 )
 
 object AuvionyxSampleData {

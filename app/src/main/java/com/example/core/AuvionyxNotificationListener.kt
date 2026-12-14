@@ -64,7 +64,8 @@ object LiveGoogleMapsSyncBridge {
         if (notifications == null) return
         val active = notifications
             .asSequence()
-            .filter { it.isOngoing && PROVIDERS.containsKey(it.packageName) }
+            .filter { sbn -> PROVIDERS.containsKey(sbn.packageName) &&
+                isNavigationCandidate(sbn.isOngoing, sbn.notification.category) }
             .sortedByDescending { it.postTime }
             .mapNotNull { sbn ->
                 parseNotification(sbn.packageName, sbn.notification)
@@ -74,6 +75,9 @@ object LiveGoogleMapsSyncBridge {
         _activeNavigation.value = active
         _mediaUpdatePulse.value = System.currentTimeMillis()
     }
+
+    internal fun isNavigationCandidate(ongoing: Boolean, category: String?): Boolean =
+        ongoing || category == "navigation"
 
     internal fun parseNotification(
         packageName: String,
@@ -133,8 +137,8 @@ object LiveGoogleMapsSyncBridge {
             RegexOption.IGNORE_CASE
         )
         val hasNavigationSignal = maneuverRegex.containsMatchIn(joined) ||
-            distanceRegex.containsMatchIn(joined) ||
-            Regex("""\b(navigat|destination|arrival|arriving|eta)\b""", RegexOption.IGNORE_CASE).containsMatchIn(joined)
+            GuidanceText.leadingDistance(title) != null || GuidanceText.leadingDistance(text) != null ||
+            Regex("""\b(navigation|navigating|arrival|arriving|eta)\b""", RegexOption.IGNORE_CASE).containsMatchIn(joined)
         if (!hasNavigationSignal) return null
 
         val rawInstruction = parts.firstOrNull { maneuverRegex.containsMatchIn(it) && GuidanceText.withoutLeadingDistance(it).isNotBlank() }
@@ -239,10 +243,15 @@ object LiveGoogleMapsSyncBridge {
 }
 
 class AuvionyxNotificationListener : NotificationListenerService() {
-    private fun refreshNotifications() {
+    private fun refreshNotifications(posted: StatusBarNotification? = null, removedKey: String? = null) {
         runCatching { activeNotifications }.onSuccess { notifications ->
-            MediaNotificationActions.update(notifications)
-            runCatching { LiveGoogleMapsSyncBridge.processActiveNotifications(notifications) }
+            val current = notifications.orEmpty()
+                .filterNot { it.key == removedKey || it.key == posted?.key }
+                .toMutableList()
+            if (posted != null) current.add(posted)
+            val snapshot = current.toTypedArray()
+            MediaNotificationActions.update(snapshot)
+            runCatching { LiveGoogleMapsSyncBridge.processActiveNotifications(snapshot) }
         }
     }
 
@@ -258,8 +267,17 @@ class AuvionyxNotificationListener : NotificationListenerService() {
         super.onListenerDisconnected()
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification?) = refreshNotifications()
+    override fun onNotificationPosted(sbn: StatusBarNotification?) = refreshNotifications(posted = sbn)
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification?) = refreshNotifications()
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) = refreshNotifications(removedKey = sbn?.key)
+
+    companion object {
+        fun requestReconnectIfNeeded(context: Context) {
+            if (LiveGoogleMapsSyncBridge.isNotificationAccessEnabled(context) &&
+                !LiveGoogleMapsSyncBridge.isListenerConnected.value) {
+                runCatching { requestRebind(ComponentName(context, AuvionyxNotificationListener::class.java)) }
+            }
+        }
+    }
 
 }

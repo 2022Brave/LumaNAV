@@ -95,7 +95,9 @@ fun AodScreen(
     onSelectAodStyle: (AodStyle) -> Unit,
     onExitAod: () -> Unit,
     modifier: Modifier = Modifier,
-    overspeedThresholdKmh: Int = 0
+    overspeedThresholdKmh: Int = 0,
+    externalGuidance: Boolean = false,
+    navigationSourceLabel: String? = null
 ) {
     val isLandscapeWide = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val reducedMotion = LocalAuvionyxMotion.current.reducedMotion
@@ -145,13 +147,13 @@ fun AodScreen(
             }
             val guidance: @Composable (Modifier) -> Unit = { slot ->
                 ProjectionGuidance(telemetry, isNavigating, accent, true, !compact,
-                    slot.offset { IntOffset(-shiftX, -shiftY) })
+                    slot.offset { IntOffset(-shiftX, -shiftY) }, externalGuidance, navigationSourceLabel)
             }
             val map: @Composable (Modifier) -> Unit = { slot ->
                 Box(slot) {
                     if (aodStyle == AodStyle.MAP) NativeMapLibreView(
                         currentLocation = currentLocation.takeIf { live },
-                        routePoints = routePoints.takeIf { isNavigating }.orEmpty(),
+                        routePoints = routePoints.takeIf { isNavigating && !externalGuidance }.orEmpty(),
                         headingDegrees = headingDegrees,
                         accent = accent,
                         travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing && live },
@@ -162,6 +164,9 @@ fun AodScreen(
                         show3DBuildings = false,
                         ambientMode = true
                     )
+                    if (externalGuidance) Text("POSITION MAP · ROUTE NOT SHARED", color = accent,
+                        fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.align(Alignment.TopCenter).background(Color.Black).padding(4.dp))
                 }
             }
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -176,13 +181,14 @@ fun AodScreen(
                     map(Modifier.weight(1.4f).fillMaxWidth())
                     guidance(Modifier.weight(1f).fillMaxWidth())
                 }
-                if (!compact) ProjectionJourney(telemetry, isNavigating, true, true, accent,
-                    Modifier.offset { IntOffset(shiftX, shiftY) })
+                ProjectionJourney(telemetry, isNavigating, true, true, accent,
+                    Modifier.offset { IntOffset(shiftX, shiftY) }, useMetricUnits)
             }
         }
 
         // Controls fade away after four seconds to keep the AOD canvas quiet.
-        AnimatedVisibility(
+        Box(Modifier.fillMaxWidth().height(52.dp)) {
+        androidx.compose.animation.AnimatedVisibility(
             visible = controlsVisible,
             enter = fadeIn(tween(if (reducedMotion) 0 else 220)),
             exit = fadeOut(tween(if (reducedMotion) 0 else 320)),
@@ -222,4 +228,5 @@ fun AodScreen(
             }
         }
     }
+}
 }
