@@ -67,6 +67,9 @@ internal fun LandscapeTelemetryPager(
     analog: Boolean = true
 ) {
     val pagerState = rememberPagerState(pageCount = { 3 })
+    val facing = com.example.ui.components.currentMapFacing(telemetry.headingDegrees.takeIf {
+        telemetry.hasLiveTravelBearing && telemetry.isLiveGpsActive && !telemetry.isLocationFallback })
+    val headingDisplay = com.example.core.cockpit.MapFacingPolicy.display(facing)
     val overspeedActive = telemetry.isLiveGpsActive && !telemetry.isLocationFallback && telemetry.reliableSpeed && overspeedThresholdKmh > 0 && telemetry.speedKmh > overspeedThresholdKmh
     val ringAccent = if (overspeedActive) Color(0xFFFF2A4B) else com.example.ui.theme.ElectricCyan
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -74,7 +77,7 @@ internal fun LandscapeTelemetryPager(
             when (page) {
                 0 -> PrecisionSpeedInstrument(
                     speed = speedDisplay, maxSpeed = maxSpeed, unit = speedUnit,
-                    live = telemetry.isLiveGpsActive && !telemetry.isLocationFallback && telemetry.reliableSpeed, heading = if (telemetry.hasLiveTravelBearing && telemetry.isLiveGpsActive && !telemetry.isLocationFallback) telemetry.headingCardinal else "GPS LIVE",
+                    live = telemetry.isLiveGpsActive && !telemetry.isLocationFallback && telemetry.reliableSpeed, heading = if (facing.degrees != null) headingDisplay else "GPS LIVE",
                     accent = ringAccent, onOpenHud = onOpenHud, analog = analog, modifier = Modifier.fillMaxSize()
                 )
                 1 -> TelemetryPanel("TRIP COMPUTER", if (telemetry.isTripActive) "RECORDING · AUTO TRIP" else "WAITING FOR 15 KM/H") {
@@ -87,7 +90,7 @@ internal fun LandscapeTelemetryPager(
                 }
                 else -> TelemetryPanel("COMPASS & GPS", "LIVE POSITION STATUS") {
                     MetricGrid {
-                    MetricGridRow("TRAVEL HEADING", if (telemetry.hasLiveTravelBearing && telemetry.isLiveGpsActive && !telemetry.isLocationFallback) "${telemetry.headingCardinal} · %03d°".format(telemetry.headingDegrees) else "UNAVAILABLE",
+                    MetricGridRow(facing.label, headingDisplay,
                         "ACCURACY", telemetry.gpsAccuracyMeters?.let { "± %.0f m".format(it) } ?: "ACQUIRING")
                     MetricGridRow("ALTITUDE", telemetry.altitudeMeters?.let { "%.0f m".format(it) } ?: "UNAVAILABLE",
                         "GPS STATUS", if (telemetry.isLiveGpsActive) "LIVE FIX" else "SEARCHING")

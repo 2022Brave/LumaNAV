@@ -271,6 +271,13 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
         }
     }
 
+    com.example.ui.components.ProvideMapFacing(
+        travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing &&
+            telemetry.isLiveGpsActive && !telemetry.isLocationFallback },
+        location = mapsPulse.currentLatLon,
+        enabled = !showBootSplash && activeModule in setOf(AuvionyxModule.DRIVE, AuvionyxModule.MAPS,
+            AuvionyxModule.HUD, AuvionyxModule.AOD)
+    ) {
     AuvionyxTheme(
         adaptiveAccentColor = mediaState.currentTrack.adaptiveColor,
         useAdaptiveAlbumColors = settings.useAdaptiveAlbumColors,
@@ -336,7 +343,9 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                 hasActiveMedia = mediaState.isExternalSessionActive || mediaState.userStartedLocalPlayback,
                 onSelectAodStyle = { viewModel.setAodStyle(it) },
                 onExitAod = { viewModel.navigateTo(AuvionyxModule.DRIVE) },
-                overspeedThresholdKmh = settings.overspeedThresholdKmh
+                overspeedThresholdKmh = settings.overspeedThresholdKmh,
+                externalGuidance = mapsPulse.isExternalGoogleMapsSyncActive,
+                navigationSourceLabel = mapsPulse.navigationSourceLabel
             )
             return@AuvionyxTheme
         }
@@ -520,6 +529,8 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
     }
 }
 
+}
+
 @Composable
 private fun ModuleContentRouter(
     activeModule: AuvionyxModule,
@@ -625,6 +636,7 @@ private fun ModuleContentRouter(
                 isNavigating = mapsPulse.isNavigating,
                 onSelectModule = { viewModel.navigateTo(it) },
                 navigationSourceLabel = mapsPulse.navigationSourceLabel,
+                externalGuidance = mapsPulse.isExternalGoogleMapsSyncActive,
                 onExitHud = { viewModel.navigateToPreviousModule() },
                 onUpdateHudConfig = { viewModel.updateHudConfig(it) },
                 onPlayPause = { viewModel.togglePlayPause() },

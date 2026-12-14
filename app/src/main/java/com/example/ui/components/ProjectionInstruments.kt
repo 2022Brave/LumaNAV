@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.cockpit.RouteRibbonGeometry
+import com.example.core.cockpit.ProjectionGuidancePolicy
 import com.example.data.model.VehicleTelemetry
 import com.example.ui.theme.SpaceGroteskFontFamily
 import kotlinx.coroutines.delay
@@ -48,8 +49,22 @@ internal fun ProjectionSpeed(speed: Int, unit: String, accent: Color, warning: S
             val inset = stroke * 1.7f
             val diameter = size.width - 2 * inset
             if (diameter <= 0f) return@Canvas
-            drawArc(accent.copy(alpha = 0.52f), 145f, 250f, false, Offset(inset, inset),
+            if (glow > 0f) drawArc(accent.copy(alpha = 0.12f * glow), 145f, 250f, false,
+                Offset(inset, inset), Size(diameter, diameter), style = Stroke(stroke * 2.2f, cap = StrokeCap.Round))
+            drawArc(accent.copy(alpha = 0.68f), 145f, 250f, false, Offset(inset, inset),
                 Size(diameter, diameter), style = Stroke(stroke, cap = StrokeCap.Round))
+            val outer = diameter / 2f - stroke * 1.25f
+            for (index in 0..20) {
+                val radians = Math.toRadians(145.0 + 250.0 * index / 20.0)
+                val dx = cos(radians).toFloat()
+                val dy = sin(radians).toFloat()
+                val inner = outer - stroke * if (index % 5 == 0) 1.35f else 0.65f
+                if (inner > 0f) drawLine(accent.copy(alpha = if (index % 5 == 0) 0.82f else 0.42f),
+                    Offset(center.x + dx * inner, center.y + dy * inner),
+                    Offset(center.x + dx * outer, center.y + dy * outer),
+                    strokeWidth = if (index % 5 == 0) 1.6.dp.toPx() else 1.dp.toPx(),
+                    cap = StrokeCap.Round)
+            }
             if (speed > 0) {
                 val sweep = 250f * (speed.toFloat() / arcMaximum).coerceIn(0f, 1f)
                 drawArc(accent.copy(alpha = 0.30f * glow), 145f, sweep, false, Offset(inset, inset),
@@ -72,7 +87,8 @@ internal fun ProjectionSpeed(speed: Int, unit: String, accent: Color, warning: S
 
 @Composable
 internal fun ProjectionGuidance(telemetry: VehicleTelemetry, navigating: Boolean, accent: Color,
-    large: Boolean, context: Boolean, modifier: Modifier = Modifier) {
+    large: Boolean, context: Boolean, modifier: Modifier = Modifier,
+    externalGuidance: Boolean = false, sourceLabel: String? = null) {
     BoxWithConstraints(modifier.testTag("hud_live_map_panel"), contentAlignment = Alignment.Center) {
         val availableHeight = maxHeight
         val availableWidth = maxWidth
@@ -80,25 +96,30 @@ internal fun ProjectionGuidance(telemetry: VehicleTelemetry, navigating: Boolean
         val arrowSize = minOf(maxWidth * 0.79f, maxHeight * 0.48f, if (large) 126.dp else 106.dp)
         val distance = telemetry.nextTurnDistanceLabel.takeUnless { it.isBlank() || it == "--" }
         val instruction = telemetry.nextTurnInstruction.ifBlank { telemetry.nextTurnRoad }
+        val presentation = ProjectionGuidancePolicy.resolve(navigating, externalGuidance, sourceLabel, instruction, distance)
         val live = telemetry.isLiveGpsActive && !telemetry.isLocationFallback
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
-            if (navigating) {
+            if (presentation.showManeuver) {
                 Icon(maneuverIcon(instruction, true), "Next maneuver", tint = accent,
                     modifier = Modifier.size(arrowSize.coerceAtLeast(16.dp)))
                 val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-                val label = distance ?: "GUIDANCE"
+                val label = presentation.distance ?: ""
                 val font = minOf(if (large) 56f else 48f, availableHeight.value * 0.28f,
                     availableWidth.value / (label.length.coerceAtLeast(3) * 0.58f)) / fontScale
-                Text(label, color = accent, fontFamily = SpaceGroteskFontFamily, fontWeight = FontWeight.SemiBold,
+                if (label.isNotBlank()) Text(label, color = accent, fontFamily = SpaceGroteskFontFamily, fontWeight = FontWeight.Bold,
                     fontSize = font.coerceAtLeast(12f).sp, lineHeight = font.coerceAtLeast(12f).sp,
                     maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                Text(instruction, color = accent.copy(alpha = 0.90f), fontSize = if (compact) 10.sp else 14.sp,
+                Text(instruction, color = accent.copy(alpha = 0.95f),
+                    fontWeight = if (label.isBlank()) FontWeight.SemiBold else FontWeight.Normal,
+                    fontSize = if (compact) 12.sp else if (label.isBlank()) 22.sp else 16.sp,
                     maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                if (!live && !compact) Text("GPS UNAVAILABLE", color = accent, fontSize = 10.sp, maxLines = 1)
-                if (context && live && !compact && availableHeight >= 220.dp)
+                if (externalGuidance && !compact) Text(presentation.status, color = accent.copy(alpha = 0.76f),
+                    fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!externalGuidance && !live && !compact) Text("GPS UNAVAILABLE", color = accent, fontSize = 10.sp, maxLines = 1)
+                if (!externalGuidance && context && live && !compact && availableHeight >= 220.dp)
                     LaneGuidanceStrip(telemetry.nextTurnLanes, accent)
-            } else Text(if (live) "NO ACTIVE ROUTE" else "WAITING FOR GPS", color = accent,
+            } else Text(if (navigating) presentation.status else if (live) "NO ACTIVE ROUTE" else "WAITING FOR GPS", color = accent,
                 style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2)
         }
     }
@@ -117,14 +138,20 @@ internal fun ProjectionClock(accent: Color) {
 
 @Composable
 internal fun ProjectionJourney(telemetry: VehicleTelemetry, navigating: Boolean, showEta: Boolean,
-    showRemaining: Boolean, accent: Color, modifier: Modifier = Modifier) {
+    showRemaining: Boolean, accent: Color, modifier: Modifier = Modifier, useMetricUnits: Boolean = true) {
     if (!navigating) return
-    val summary = listOfNotNull(
-        telemetry.etaTimeLabel.takeIf { showEta && it.isNotBlank() && it != "--:--" }?.let { "ETA $it" },
-        telemetry.remainingDistanceKm.takeIf { showRemaining && it.isFinite() && it > 0f }?.let { "${formatNavigationDistance(it)} REMAINING" }
-    ).joinToString("  ·  ")
-    if (summary.isNotBlank()) Text(summary, color = accent, style = MaterialTheme.typography.labelMedium,
-        modifier = modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val eta = telemetry.etaTimeLabel.takeIf { showEta && it.isNotBlank() && it != "--:--" }
+    val remaining = telemetry.remainingDistanceKm.takeIf { showRemaining && it.isFinite() && it > 0f }?.let {
+        if (useMetricUnits) formatNavigationDistance(it) else String.format(Locale.getDefault(), "%.1f mi", it * 0.621371f)
+    }
+    if (eta == null && remaining == null) return
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically) {
+        if (eta != null) Text("ETA $eta", color = accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (remaining != null) Text("$remaining LEFT", color = accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 @Composable
@@ -133,7 +160,7 @@ internal fun RouteRibbon(route: List<Pair<Double, Double>>, position: Pair<Doubl
     val prepared = remember(route) { RouteRibbonGeometry.prepare(route) }
     val live = navigating && telemetry.isLiveGpsActive && !telemetry.isLocationFallback
     val travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing && live }
-    val facing = rememberMapFacing(travelBearing, position, enabled = navigating)
+    val facing = LocalMapFacing.current ?: rememberMapFacing(travelBearing, position, enabled = navigating)
     val bearing = facing.degrees
     val ribbon = remember(prepared, position, telemetry.journeyProgress, live, telemetry.gpsAccuracyMeters, bearing) {
         RouteRibbonGeometry.excerpt(prepared, position, telemetry.journeyProgress, live, telemetry.gpsAccuracyMeters, bearing)
@@ -165,7 +192,11 @@ internal fun RouteRibbon(route: List<Pair<Double, Double>>, position: Pair<Doubl
                         lineTo(center.x, center.y + r * 0.4f); lineTo(center.x + r * 0.7f, center.y + r); close()
                     }
                     drawPath(arrow, accent)
-                } else drawCircle(accent, 5.dp.toPx(), center)
+                } else {
+                    drawCircle(accent.copy(alpha = 0.24f), 10.dp.toPx(), center)
+                    drawCircle(Color.Black, 6.dp.toPx(), center)
+                    drawCircle(accent, 4.dp.toPx(), center)
+                }
             }
             Text(if (ribbon.headingUp) facing.label else "HEADING UNAVAILABLE", color = accent, fontSize = 10.sp, maxLines = 1)
             Text("© OpenStreetMap contributors", color = accent.copy(alpha = 0.65f), fontSize = 8.sp, maxLines = 1,

@@ -121,7 +121,9 @@ private fun CockpitNativeMapPanel(
     travelBearing: Int?,
     nextTurnDistance: String,
     nextTurnRoad: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    externalGuidance: Boolean = false,
+    sourceLabel: String? = null
 ) {
     Box(modifier = modifier.clip(RoundedCornerShape(24.dp))) {
         NativeMapLibreView(
@@ -147,7 +149,9 @@ private fun CockpitNativeMapPanel(
                         Text(com.example.data.maps.GuidanceText.withoutLeadingDistance(nextTurnRoad),
                             color = GlassWhite, style = MaterialTheme.typography.bodyMedium,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (routePoints.size < 2) Text("EXTERNAL GUIDANCE · NO ROUTE SHAPE", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                        if (externalGuidance) Text(sourceLabel ?: "EXTERNAL GUIDANCE", color = TextSecondary,
+                            style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        else if (routePoints.size < 2) Text("ROUTE SHAPE UNAVAILABLE", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
                     }
                 } else Text(if (liveGps) "GPS LIVE · NO ACTIVE ROUTE" else "WAITING FOR GPS",
                     color = GlassWhite, style = MaterialTheme.typography.titleSmall, maxLines = 2)
@@ -205,7 +209,7 @@ private fun resolveCockpitDisplay(
         unitLabel = unitLabel,
         maxSpeed = maxSpeed,
         speedLimitDisplay = limit,
-        headingCardinal = telemetry.headingCardinal,
+        headingCardinal = com.example.core.cockpit.MapFacingPolicy.display(com.example.ui.components.currentMapFacing()),
         nextTurnDistance = nextTurnDist,
         nextTurnRoad = nextTurnRoad,
         remainingMinutes = remMinutes,
@@ -349,6 +353,8 @@ private fun LandscapeCockpitSurface(
                         travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing },
                         nextTurnDistance = resolved.nextTurnDistance,
                         nextTurnRoad = telemetry.nextTurnInstruction.ifBlank { resolved.nextTurnRoad },
+                        externalGuidance = mapsPulse.isExternalGoogleMapsSyncActive,
+                        sourceLabel = mapsPulse.navigationSourceLabel,
                         modifier = Modifier.fillMaxWidth().weight(1f)
                     )
                     if (mapsPulse.isNavigating && !short && cockpitWidth >= 540.dp) {
@@ -456,7 +462,7 @@ private fun SmartphonePortraitDriveDashboard(
                 modifier = Modifier.weight(1f), color = Color(0xE611161B), shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(if (mapsPulse.isExternalGoogleMapsSyncActive) "LIVE SYNC" else if (mapsPulse.isNavigating) "NEXT MANOEUVRE" else "NAVIGATION",
+                    Text(if (mapsPulse.isExternalGoogleMapsSyncActive) mapsPulse.navigationSourceLabel ?: "EXTERNAL GUIDANCE" else if (mapsPulse.isNavigating) "NEXT MANOEUVRE" else "NAVIGATION",
                         color = accent, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     Text(if (mapsPulse.isNavigating) resolved.nextTurnDistance else "Ready",
                         color = GlassWhite, style = MaterialTheme.typography.titleLarge, maxLines = 1,

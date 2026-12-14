@@ -97,3 +97,18 @@ internal fun rememberMapFacing(travelBearing: Int?, location: Pair<Double, Doubl
     }
     return MapFacingPolicy.choose(travelBearing, compass.takeIf { enabled }, lastHeading)
 }
+
+// The provider stays alive when the user changes tabs. The sensor itself runs only
+// when needed, and its output is never written into the GPS travel state.
+internal val LocalMapFacing = compositionLocalOf<MapFacingPolicy.Facing?> { null }
+
+@Composable
+internal fun ProvideMapFacing(travelBearing: Int?, location: Pair<Double, Double>?,
+    enabled: Boolean, content: @Composable () -> Unit) {
+    val facing = rememberMapFacing(travelBearing, location, enabled)
+    CompositionLocalProvider(LocalMapFacing provides facing, content = content)
+}
+
+@Composable
+internal fun currentMapFacing(travelBearing: Int? = null): MapFacingPolicy.Facing =
+    LocalMapFacing.current ?: MapFacingPolicy.choose(travelBearing, null, null)
