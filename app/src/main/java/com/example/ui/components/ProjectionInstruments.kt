@@ -169,7 +169,7 @@ internal fun ProjectionJourney(telemetry: VehicleTelemetry, navigating: Boolean,
 internal fun RouteRibbon(route: List<Pair<Double, Double>>, position: Pair<Double, Double>?,
     telemetry: VehicleTelemetry, navigating: Boolean, accent: Color, modifier: Modifier = Modifier) {
     val prepared = remember(route) { RouteRibbonGeometry.prepare(route) }
-    val live = navigating && telemetry.isLiveGpsActive && !telemetry.isLocationFallback
+    val live = navigating && telemetry.hasTrustedMapPosition
     val travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing && live }
     val facing = LocalMapFacing.current ?: rememberMapFacing(travelBearing, position, enabled = navigating)
     val bearing = facing.degrees

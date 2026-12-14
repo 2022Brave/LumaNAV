@@ -273,7 +273,7 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
 
     com.example.ui.components.ProvideMapFacing(
         travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing &&
-            telemetry.isLiveGpsActive && !telemetry.isLocationFallback },
+            telemetry.hasTrustedMapPosition },
         location = mapsPulse.currentLatLon,
         reduceCameraMotion = settings.reducedMotion,
         enabled = !showBootSplash && activeModule in setOf(AuvionyxModule.DRIVE, AuvionyxModule.MAPS,
@@ -448,8 +448,8 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                                     activeModule = activeModule,
                                     onSelectModule = { viewModel.navigateTo(it) },
                                     modifier = Modifier.width(if (compactLandscape) 56.dp else 64.dp),
-                                    gpsStatus = if (telemetry.isLiveGpsActive && !telemetry.isLocationFallback) "GPS" else "WAIT",
-                                    gpsLive = telemetry.isLiveGpsActive && !telemetry.isLocationFallback
+                                    gpsStatus = if (telemetry.hasTrustedMapPosition) "GPS" else "WAIT",
+                                    gpsLive = telemetry.hasTrustedMapPosition
                                 )
                             }
 

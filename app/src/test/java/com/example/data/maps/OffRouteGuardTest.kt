@@ -36,6 +36,13 @@ class OffRouteGuardTest {
         assertTrue(guard.shouldReroute(200.0, 10f, 6000L))
     }
 
+    @Test fun burstOfCallbacksIsNotSustainedOffRouteEvidence() {
+        val guard = OffRouteGuard()
+        assertFalse(guard.shouldReroute(200.0, 8f, 1000L))
+        assertFalse(guard.shouldReroute(200.0, 8f, 1010L))
+        assertFalse(guard.shouldReroute(200.0, 8f, 1020L))
+        assertTrue(guard.shouldReroute(200.0, 8f, 2600L))
+    }
     @Test fun preciseFixesAndEvidenceCannotMix() {
         val guard = OffRouteGuard()
         assertFalse(guard.shouldReroute(60.0, 8f, 1000L))

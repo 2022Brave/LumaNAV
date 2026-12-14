@@ -15,6 +15,7 @@ class OffRouteGuard(
     private var lastRerouteAtMillis = Long.MIN_VALUE
     private var lastObservationAt: Long? = null
     private var mismatchEvidence: Boolean? = null
+    private var firstStrikeAt: Long? = null
 
     fun shouldReroute(
         distanceToRouteMeters: Double,
@@ -33,7 +34,7 @@ class OffRouteGuard(
         }
         val previous = lastObservationAt
         if (previous != null && nowMillis <= previous) return false
-        if (previous != null && nowMillis - previous > 10_000L) strikes = 0
+        if (previous != null && nowMillis - previous > 10_000L) { strikes = 0; firstStrikeAt = null }
         lastObservationAt = nowMillis
 
         val geometricMinimum = if (accuracyMeters <= 12f) minOf(minimumOffRouteMeters, 55.0) else minimumOffRouteMeters
@@ -41,19 +42,22 @@ class OffRouteGuard(
         if (distanceToRouteMeters <= threshold && !progressMismatch) {
             strikes = 0
             mismatchEvidence = null
+            firstStrikeAt = null
             return false
         }
 
         val mismatchOnly = progressMismatch && distanceToRouteMeters <= threshold
-        if (mismatchEvidence != mismatchOnly) strikes = 0
+        if (mismatchEvidence != mismatchOnly) { strikes = 0; firstStrikeAt = null }
+        if (firstStrikeAt == null) firstStrikeAt = nowMillis
         mismatchEvidence = mismatchOnly
         strikes = (strikes + 1).coerceAtMost(requiredStrikes)
-        if (strikes < requiredStrikes) return false
+        if (strikes < requiredStrikes || nowMillis - (firstStrikeAt ?: nowMillis) < 1_500L) return false
         if (lastRerouteAtMillis != Long.MIN_VALUE &&
             nowMillis - lastRerouteAtMillis < rerouteCooldownMillis
         ) return false
 
         strikes = 0
+        firstStrikeAt = null
         lastRerouteAtMillis = nowMillis
         return true
     }
@@ -62,6 +66,7 @@ class OffRouteGuard(
         strikes = 0
         lastObservationAt = null
         mismatchEvidence = null
+        firstStrikeAt = null
     }
 
     fun resetForNewJourney() {
