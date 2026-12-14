@@ -72,6 +72,11 @@ class AuvionyxPreferencesRepository(private val context: Context) {
         val HUD_MIRROR = booleanPreferencesKey("hud_mirror")
         val HUD_BRIGHTNESS = floatPreferencesKey("hud_projection_brightness")
         val HUD_INTENSITY = floatPreferencesKey("hud_projection_intensity")
+        val HUD_PROJECTION_SCALE = floatPreferencesKey("hud_projection_scale")
+        val HUD_PROJECTION_TILT = floatPreferencesKey("hud_projection_tilt")
+        val HUD_PROJECTION_X = floatPreferencesKey("hud_projection_x")
+        val HUD_PROJECTION_Y = floatPreferencesKey("hud_projection_y")
+        val HUD_PROJECTION_FLIP = booleanPreferencesKey("hud_projection_vertical_flip")
         val HUD_SHOW_SPEED = booleanPreferencesKey("hud_show_speed")
         val HUD_SHOW_LIMIT = booleanPreferencesKey("hud_show_limit")
         val HUD_SHOW_TURN = booleanPreferencesKey("hud_show_turn")
@@ -159,7 +164,12 @@ class AuvionyxPreferencesRepository(private val context: Context) {
                 } ?: HudCockpitStyle.ARC_GAUGE,
                 driveAnalogSpeedometer = prefs[Keys.DRIVE_ANALOG_SPEED] ?: true,
                 projectionBrightness = com.example.core.cockpit.HudProjectionPolicy.brightness(prefs[Keys.HUD_BRIGHTNESS] ?: 0.75f),
-                projectionIntensity = com.example.core.cockpit.HudProjectionPolicy.intensity(prefs[Keys.HUD_INTENSITY] ?: 0.85f)
+                projectionIntensity = com.example.core.cockpit.HudProjectionPolicy.intensity(prefs[Keys.HUD_INTENSITY] ?: 0.85f),
+                projectionScale = com.example.core.cockpit.HudProjectionPolicy.scale(prefs[Keys.HUD_PROJECTION_SCALE] ?: 1f),
+                projectionTilt = com.example.core.cockpit.HudProjectionPolicy.tilt(prefs[Keys.HUD_PROJECTION_TILT] ?: 0f),
+                projectionX = com.example.core.cockpit.HudProjectionPolicy.offset(prefs[Keys.HUD_PROJECTION_X] ?: 0f),
+                projectionY = com.example.core.cockpit.HudProjectionPolicy.offset(prefs[Keys.HUD_PROJECTION_Y] ?: 0f),
+                projectionVerticalFlip = prefs[Keys.HUD_PROJECTION_FLIP] ?: false
             ),
             aodStyle = prefs[Keys.AOD_STYLE]?.let {
                 runCatching { AodStyle.valueOf(it) }.getOrNull()
@@ -230,6 +240,11 @@ class AuvionyxPreferencesRepository(private val context: Context) {
             prefs[Keys.HUD_MIRROR] = config.mirrorFlipForWindshield
             prefs[Keys.HUD_BRIGHTNESS] = com.example.core.cockpit.HudProjectionPolicy.brightness(config.projectionBrightness)
             prefs[Keys.HUD_INTENSITY] = com.example.core.cockpit.HudProjectionPolicy.intensity(config.projectionIntensity)
+            prefs[Keys.HUD_PROJECTION_SCALE] = com.example.core.cockpit.HudProjectionPolicy.scale(config.projectionScale)
+            prefs[Keys.HUD_PROJECTION_TILT] = com.example.core.cockpit.HudProjectionPolicy.tilt(config.projectionTilt)
+            prefs[Keys.HUD_PROJECTION_X] = com.example.core.cockpit.HudProjectionPolicy.offset(config.projectionX)
+            prefs[Keys.HUD_PROJECTION_Y] = com.example.core.cockpit.HudProjectionPolicy.offset(config.projectionY)
+            prefs[Keys.HUD_PROJECTION_FLIP] = config.projectionVerticalFlip
             prefs[Keys.HUD_SHOW_SPEED] = config.showSpeedometer
             prefs[Keys.HUD_SHOW_LIMIT] = config.showSpeedLimit
             prefs[Keys.HUD_SHOW_TURN] = config.showNextTurn

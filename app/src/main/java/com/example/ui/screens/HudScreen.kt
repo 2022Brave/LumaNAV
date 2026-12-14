@@ -142,7 +142,21 @@ fun HudScreen(
     var hudBrightness by remember(hudConfig.projectionBrightness) { mutableFloatStateOf(HudProjectionPolicy.brightness(hudConfig.projectionBrightness)) }
     var glowIntensity by remember(hudConfig.projectionIntensity) { mutableFloatStateOf(HudProjectionPolicy.intensity(hudConfig.projectionIntensity)) }
     fun parkedForAdjustment(): Boolean = HudProjectionPolicy.canAdjust(telemetry, SystemClock.elapsedRealtime())
-    val canAdjust = parkedForAdjustment()
+    var showDisplayControls by remember { mutableStateOf(false) }
+    var checkTime by remember { mutableStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(showDisplayControls) {
+        while (showDisplayControls) {
+            checkTime = SystemClock.elapsedRealtime()
+            delay(500L)
+        }
+    }
+    val canAdjust = HudProjectionPolicy.canAdjust(telemetry, maxOf(checkTime, SystemClock.elapsedRealtime()))
+    var geometryDraft by remember(hudConfig.projectionScale, hudConfig.projectionTilt,
+        hudConfig.projectionX, hudConfig.projectionY, hudConfig.projectionVerticalFlip) { mutableStateOf(hudConfig) }
+    var geometryEditor by remember { mutableStateOf(false) }
+    var alignmentGrid by remember { mutableStateOf(false) }
+    var geometryField by remember { mutableStateOf(0) }
+    val projectedConfig = if (showDisplayControls && geometryEditor && canAdjust) geometryDraft else hudConfig
     fun persistDisplay() {
         if (parkedForAdjustment()) onUpdateHudConfig(hudConfig.copy(projectionBrightness = hudBrightness, projectionIntensity = glowIntensity))
         else {
@@ -167,19 +181,22 @@ fun HudScreen(
         }
     }
     var toolbarVisible by remember { mutableStateOf(true) }
-    var showDisplayControls by remember { mutableStateOf(false) }
     var toolbarInteraction by remember { mutableStateOf(0) }
     LaunchedEffect(canAdjust) {
         if (!canAdjust) {
             showDisplayControls = false
+            geometryEditor = false
+            alignmentGrid = false
+            geometryDraft = hudConfig
             hudBrightness = HudProjectionPolicy.brightness(hudConfig.projectionBrightness)
             glowIntensity = HudProjectionPolicy.intensity(hudConfig.projectionIntensity)
         }
     }
-    LaunchedEffect(toolbarInteraction) {
-        delay(4_000L)
-        toolbarVisible = false
-        showDisplayControls = false
+    LaunchedEffect(toolbarInteraction, showDisplayControls) {
+        if (!showDisplayControls) {
+            delay(4_000L)
+            toolbarVisible = false
+        }
     }
     val calibratedSpeedKmh = (telemetry.speedKmh *
         (1f + hudConfig.speedometerMatchPercent.coerceIn(0f, 10f) / 100f)).toInt()
@@ -201,7 +218,6 @@ fun HudScreen(
         modifier = modifier
             .fillMaxSize()
             .background(ObsidianBlack)
-            .graphicsLayer { if (mirrorForWindshield) scaleX = -1f }
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
@@ -214,8 +230,16 @@ fun HudScreen(
                 }
             }
     ) {
-        // The map is independent of the measured HUD chrome: expanding controls never
-        // resizes or recreates its native surface.
+        // Transform the projection, not the touch controls. Keep the native map size stable.
+        Box(Modifier.fillMaxSize().graphicsLayer {
+            val g = HudProjectionPolicy.geometry(size.width, size.height, projectedConfig.projectionScale,
+                projectedConfig.projectionTilt, projectedConfig.projectionX, projectedConfig.projectionY)
+            scaleX = if (mirrorForWindshield) -g.scale else g.scale
+            scaleY = if (projectedConfig.projectionVerticalFlip) -g.scale else g.scale
+            rotationZ = g.tilt
+            translationX = g.x
+            translationY = g.y
+        }) {
         if (isMapHud || isArcGauge) {
             NativeMapLibreView(
                 currentLocation = currentLocation,
@@ -315,7 +339,20 @@ fun HudScreen(
                     }
                 }
             }
+        }
+        if (showDisplayControls && geometryEditor && canAdjust && alignmentGrid) {
+            Canvas(Modifier.matchParentSize()) {
+                for (i in 1..3) {
+                    val x = size.width * i / 4f
+                    val y = size.height * i / 4f
+                    drawLine(ElectricCyan.copy(alpha = 0.35f), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+                    drawLine(ElectricCyan.copy(alpha = 0.35f), Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+                }
+            }
+        }
+        }
         AnimatedVisibility(
+            modifier = Modifier.align(Alignment.BottomCenter),
             visible = toolbarVisible,
             enter = fadeIn(tween(220, easing = com.example.ui.components.LivingFlow.LaminarEasing)) +
                 slideInVertically(tween(260, easing = com.example.ui.components.LivingFlow.LaminarEasing)) { it / 2 },
@@ -333,6 +370,7 @@ fun HudScreen(
                         verticalAlignment = Alignment.CenterVertically) {
                         Surface(
                             onClick = {
+                                if (parkedForAdjustment()) {
                                 val nextStyle = when (hudConfig.cockpitStyle) {
                                     com.example.data.model.HudCockpitStyle.ARC_GAUGE -> com.example.data.model.HudCockpitStyle.WIREFRAME_MAP
                                     com.example.data.model.HudCockpitStyle.WIREFRAME_MAP -> com.example.data.model.HudCockpitStyle.ARC_GAUGE
@@ -343,6 +381,7 @@ fun HudScreen(
                                 }
                                 onUpdateHudConfig(hudConfig.copy(cockpitStyle = nextStyle, layoutMode = nextLayout))
                                 toolbarInteraction += 1
+                                }
                             },
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             color = Color(0x66101722), shape = RoundedCornerShape(50)
@@ -351,7 +390,7 @@ fun HudScreen(
                                 Text(if (isArcGauge) "Arc" else "Map", color = hudAccent, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                             }
                         }
-                        Surface(onClick = { onUpdateHudConfig(hudConfig.copy(mirrorFlipForWindshield = !mirrorForWindshield)); toolbarInteraction += 1 },
+                        Surface(onClick = { if (parkedForAdjustment()) { onUpdateHudConfig(hudConfig.copy(mirrorFlipForWindshield = !mirrorForWindshield)); toolbarInteraction += 1 } },
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             color = if (mirrorForWindshield) hudAccent.copy(alpha = 0.22f) else Color(0x66101722),
                             shape = RoundedCornerShape(50)) {
@@ -359,7 +398,13 @@ fun HudScreen(
                                 Text(if (mirrorForWindshield) "Mirrored" else "Mirror", color = GlassWhite, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
-                        Surface(onClick = { if (parkedForAdjustment()) { showDisplayControls = !showDisplayControls; toolbarInteraction += 1 } },
+                        Surface(onClick = { if (parkedForAdjustment()) {
+                            showDisplayControls = !showDisplayControls
+                            geometryEditor = false
+                            geometryDraft = hudConfig
+                            alignmentGrid = false
+                            toolbarInteraction += 1
+                        } },
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp), color = Color(0x66101722), shape = RoundedCornerShape(50)) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(if (!canAdjust) "Park to edit" else if (showDisplayControls) "Hide" else "Adjust", color = GlassWhite, style = MaterialTheme.typography.labelMedium, maxLines = 1)
@@ -375,7 +420,40 @@ fun HudScreen(
                     AnimatedVisibility(visible = showDisplayControls && canAdjust,
                         enter = fadeIn(tween(if (reducedMotion) 0 else 150)),
                         exit = fadeOut(tween(if (reducedMotion) 0 else 100))) {
-                    Row(Modifier.clip(RoundedCornerShape(16.dp)).opticalGlass(16.dp, GlassWhite)
+                    Column(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Surface(onClick = { if (parkedForAdjustment()) {
+                            geometryEditor = !geometryEditor
+                            geometryDraft = hudConfig
+                            alignmentGrid = false
+                        } }, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            color = Color(0x66101722), shape = RoundedCornerShape(12.dp)) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(if (geometryEditor) "Display controls" else "Projection calibration", color = ElectricCyan,
+                                    style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                    if (geometryEditor) {
+                        ProjectionGeometryEditor(
+                            draft = geometryDraft, field = geometryField, grid = alignmentGrid,
+                            onField = { if (parkedForAdjustment()) geometryField = (geometryField + 1) % 4 },
+                            onGrid = { if (parkedForAdjustment()) alignmentGrid = !alignmentGrid },
+                            onChange = { if (parkedForAdjustment()) geometryDraft = it },
+                            onSave = {
+                                if (parkedForAdjustment()) {
+                                    onUpdateHudConfig(hudConfig.copy(
+                                        projectionScale = geometryDraft.projectionScale,
+                                        projectionTilt = geometryDraft.projectionTilt,
+                                        projectionX = geometryDraft.projectionX,
+                                        projectionY = geometryDraft.projectionY,
+                                        projectionVerticalFlip = geometryDraft.projectionVerticalFlip))
+                                    geometryEditor = false
+                                    alignmentGrid = false
+                                }
+                            }
+                        )
+                    } else Row(Modifier.clip(RoundedCornerShape(16.dp)).opticalGlass(16.dp, GlassWhite)
                         .padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("DISPLAY", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
@@ -387,10 +465,72 @@ fun HudScreen(
                         }
                     }
                     }
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ProjectionGeometryEditor(
+    draft: HudConfig,
+    field: Int,
+    grid: Boolean,
+    onField: () -> Unit,
+    onGrid: () -> Unit,
+    onChange: (HudConfig) -> Unit,
+    onSave: () -> Unit
+) {
+    val label = listOf("Scale", "Tilt", "Horizontal", "Vertical")[field]
+    val value = when (field) {
+        0 -> draft.projectionScale
+        1 -> draft.projectionTilt
+        2 -> draft.projectionX
+        else -> draft.projectionY
+    }
+    val range = when (field) {
+        0 -> 0.85f..1f
+        1 -> -5f..5f
+        else -> -0.08f..0.08f
+    }
+    val displayValue = if (field == 1) "${value.toInt()}°" else "${(value * 100).toInt()}%"
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Surface(onClick = onField, modifier = Modifier.width(104.dp).heightIn(min = 48.dp),
+                color = Color(0x66101722), shape = RoundedCornerShape(12.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("$label $displayValue ›", color = ElectricCyan, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            GlassRangeSlider(value = value, valueRange = range, accent = ElectricCyan,
+                modifier = Modifier.weight(1f), onValueChange = {
+                    onChange(when (field) {
+                        0 -> draft.copy(projectionScale = HudProjectionPolicy.scale(it))
+                        1 -> draft.copy(projectionTilt = HudProjectionPolicy.tilt(it))
+                        2 -> draft.copy(projectionX = HudProjectionPolicy.offset(it))
+                        else -> draft.copy(projectionY = HudProjectionPolicy.offset(it))
+                    })
+                })
         }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            val actions = listOf(
+                (if (grid) "Grid on" else "Grid") to onGrid,
+                (if (draft.projectionVerticalFlip) "Flipped" else "Flip Y") to { onChange(draft.copy(projectionVerticalFlip = !draft.projectionVerticalFlip)) },
+                "Reset" to { onChange(draft.copy(projectionScale = 1f, projectionTilt = 0f, projectionX = 0f, projectionY = 0f, projectionVerticalFlip = false)) },
+                "Save" to onSave
+            )
+            actions.forEach { (name, action) ->
+                Surface(onClick = action, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    color = Color(0x66101722), shape = RoundedCornerShape(12.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(name, color = ElectricCyan, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    }
+                }
+            }
+        }
+        Text("Parked calibration · offsets limited to visible margins", color = TextSecondary,
+            style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
