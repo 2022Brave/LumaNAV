@@ -36,9 +36,9 @@ private val roundaboutIcon: ImageVector by lazy {
         path(fill = null, stroke = SolidColor(Color.Black), strokeLineWidth = 2.4f,
             strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
             moveTo(12f, 22f); lineTo(12f, 18f)
-            cubicTo(3f, 18f, 2f, 6f, 10f, 3f)
-            cubicTo(17f, 0.5f, 22f, 6f, 20f, 13f)
-            cubicTo(19f, 16f, 16f, 18f, 12f, 18f)
+            curveTo(3f, 18f, 2f, 6f, 10f, 3f)
+            curveTo(17f, 0.5f, 22f, 6f, 20f, 13f)
+            curveTo(19f, 16f, 16f, 18f, 12f, 18f)
             moveTo(12f, 3f); lineTo(12f, 0.9f)
             moveTo(20.5f, 10.5f); lineTo(23f, 10.5f)
         }
