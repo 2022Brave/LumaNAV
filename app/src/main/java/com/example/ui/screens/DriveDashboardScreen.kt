@@ -329,9 +329,14 @@ private fun LandscapeCockpitSurface(
             label = "precisionMediaHeight"
         )
         val mediaInset = if (mediaState.hasCockpitMedia) mediaHeight + 10.dp else 0.dp
-        val instrumentWidth = (cockpitWidth * instrumentWeight.coerceIn(0.25f, 0.38f))
-            .coerceAtMost(280.dp)
-        val instrumentHeight = (maxHeight - mediaInset - 62.dp).coerceIn(48.dp, 245.dp)
+        val highwayPolicy = remember { com.example.core.cockpit.NavigationFramingPolicy() }
+        val highway = remember(telemetry.speedKmh, telemetry.reliableSpeed, telemetry.isLiveGpsActive, telemetry.isLocationFallback) {
+            highwayPolicy.highwayMode(telemetry.speedKmh.takeIf { telemetry.reliableSpeed &&
+                telemetry.isLiveGpsActive && !telemetry.isLocationFallback })
+        }
+        val instrumentWidth = (cockpitWidth * if (highway) 0.23f else instrumentWeight.coerceIn(0.25f, 0.38f))
+            .coerceIn(92.dp, if (highway) 190.dp else 280.dp)
+        val instrumentHeight = (maxHeight - mediaInset - 62.dp).coerceIn(48.dp, if (highway) 180.dp else 245.dp)
         val guidanceWidth = minOf(cockpitWidth * 0.46f, (cockpitWidth - instrumentWidth - 82.dp).coerceAtLeast(80.dp), 400.dp)
         val live = telemetry.isLiveGpsActive && !telemetry.isLocationFallback
 
@@ -344,6 +349,10 @@ private fun LandscapeCockpitSurface(
             accent = accent,
             travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing && live },
             livePosition = live,
+            navigating = mapsPulse.isNavigating,
+            trustedSpeedKmh = telemetry.speedKmh.takeIf { telemetry.reliableSpeed && live },
+            nextTurnDistance = telemetry.nextTurnDistanceLabel,
+            forwardLook = true,
             attributionBottomMarginDp = mediaInset.value.toInt() + 6,
             modifier = Modifier.fillMaxSize()
         )
@@ -366,6 +375,16 @@ private fun LandscapeCockpitSurface(
                 modifier = Modifier.fillMaxSize()
             )
         }
+        telemetry.speedLimitKmh?.takeIf { live && it in 1..200 && cockpitWidth >= 420.dp }?.let { limit ->
+            Surface(Modifier.align(Alignment.CenterStart).padding(start = instrumentWidth + 16.dp)
+                .size(46.dp), color = Color.White, shape = CircleShape,
+                border = BorderStroke(3.dp, Color(0xFFE32D3D))) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text((if (settings.useMetricUnits) limit else (limit * 0.621371f).toInt()).toString(),
+                        color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                }
+            }
+        }
         if (mapsPulse.isNavigating) {
             Surface(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 64.dp)
                 .width(guidanceWidth), shape = RoundedCornerShape(20.dp),
@@ -377,8 +396,12 @@ private fun LandscapeCockpitSurface(
                         true, mapsPulse.isExternalGoogleMapsSyncActive, mapsPulse.navigationSourceLabel,
                         instruction, resolved.nextTurnDistance)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (guidance.showManeuver) Icon(maneuverIcon(instruction), "Next manoeuvre",
-                            tint = accent, modifier = Modifier.size(if (short) 32.dp else 40.dp))
+                        if (guidance.showManeuver) Box(Modifier.size(if (short) 32.dp else 40.dp), contentAlignment = Alignment.Center) {
+                            Icon(maneuverIcon(instruction), "Next manoeuvre", tint = accent, modifier = Modifier.fillMaxSize())
+                            com.example.data.maps.ManeuverDirectionPolicy.roundaboutExit(instruction)?.let { exit ->
+                                Text(exit.toString(), color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
                         Column(Modifier.weight(1f)) {
                             guidance.distance?.let { Text(it, color = accent, style = MaterialTheme.typography.titleLarge, maxLines = 1) }
                             Text(if (guidance.showManeuver) instruction else guidance.status, color = GlassWhite,
@@ -393,7 +416,15 @@ private fun LandscapeCockpitSurface(
                             if (resolved.remainingKm > 0f) CockpitMetric("REMAINING",
                                 if (settings.useMetricUnits) com.example.ui.components.formatNavigationDistance(resolved.remainingKm)
                                 else "%.1f mi".format(resolved.remainingKm * 0.621371f))
+                            if (resolved.remainingMinutes > 0 && !short && guidanceWidth >= 210.dp)
+                                CockpitMetric("TIME LEFT", "${resolved.remainingMinutes} min")
                             if (resolved.etaLabel != "--:--") CockpitMetric("ETA", resolved.etaLabel)
+                        }
+                    }
+                    if (!mapsPulse.isExternalGoogleMapsSyncActive && live && mapsPulse.routePolylineGeo.size >= 2 &&
+                        telemetry.journeyProgress.isFinite() && telemetry.journeyProgress in 0f..1f) {
+                        Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(GlassWhite.copy(alpha = 0.16f))) {
+                            Box(Modifier.fillMaxWidth(telemetry.journeyProgress).fillMaxHeight().background(accent))
                         }
                     }
                 }
@@ -468,6 +499,9 @@ private fun SmartphonePortraitDriveDashboard(
             accent = ElectricCyan,
             travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing },
             livePosition = telemetry.isLiveGpsActive && !telemetry.isLocationFallback,
+            navigating = mapsPulse.isNavigating,
+            trustedSpeedKmh = telemetry.speedKmh.takeIf { telemetry.reliableSpeed },
+            nextTurnDistance = telemetry.nextTurnDistanceLabel,
             modifier = Modifier.fillMaxSize()
         )
 

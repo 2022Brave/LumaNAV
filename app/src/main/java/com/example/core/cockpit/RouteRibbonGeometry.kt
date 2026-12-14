@@ -24,14 +24,15 @@ internal object RouteRibbonGeometry {
         return Prepared(route, meters)
     }
     fun excerpt(prepared: Prepared?, position: Pair<Double, Double>?, progress: Float,
-                live: Boolean, accuracy: Float?, bearing: Int?): Ribbon? {
+                live: Boolean, accuracy: Float?, bearing: Int?, lookAheadMeters: Double = 900.0): Ribbon? {
         if (!live || prepared == null || position == null || !valid(position) ||
             accuracy == null || !accuracy.isFinite() || accuracy !in 0f..35f ||
             !progress.isFinite() || progress !in 0f..1f) return null
         val meters = prepared.meters
         val route = prepared.route
         val along = meters.last() * progress
-        val end = minOf(meters.last(), along + 900.0)
+        val horizon = lookAheadMeters.takeIf { it.isFinite() }?.coerceIn(100.0, 5000.0) ?: 900.0
+        val end = minOf(meters.last(), along + horizon)
         if (end - along < 1.0) return null
         var segment = meters.binarySearch(along).let { if (it >= 0) it else -it - 2 }.coerceIn(0, route.lastIndex - 1)
         fun at(distance: Double): Point {

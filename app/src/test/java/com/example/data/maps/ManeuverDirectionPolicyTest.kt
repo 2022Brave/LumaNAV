@@ -37,6 +37,14 @@ class ManeuverDirectionPolicyTest {
         assertEquals(ManeuverDirection.UNKNOWN, ManeuverDirectionPolicy.resolve("Keep left or right"))
     }
 
+    @Test fun explicitRoundaboutAndExitNumbersAreRecognizedWithoutGuessing() {
+        org.junit.Assert.assertTrue(ManeuverDirectionPolicy.isRoundabout("At the roundabout, take the 2nd exit"))
+        assertEquals(2, ManeuverDirectionPolicy.roundaboutExit("At the roundabout, take the 2nd exit"))
+        assertEquals(3, ManeuverDirectionPolicy.roundaboutExit("In 200 m, take the third exit at the roundabout"))
+        assertEquals(null, ManeuverDirectionPolicy.roundaboutExit("Enter the roundabout"))
+        org.junit.Assert.assertFalse(ManeuverDirectionPolicy.isRoundabout("Turn left onto Roundabout Road"))
+    }
+
     @Test fun unsupportedOrAmbiguousManeuversStayNeutral() {
         listOf("", "No active route", "Take the second exit at the roundabout", "Make a U-turn", "Turn left or right", "Right Lane", "Left Bank Road").forEach {
             assertEquals(it, ManeuverDirection.UNKNOWN, ManeuverDirectionPolicy.resolve(it))

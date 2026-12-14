@@ -107,12 +107,29 @@ fun NativeMapLibreView(
     experimentalRefraction: Boolean = false,
     travelBearing: Int? = null,
     livePosition: Boolean = true,
-    onPreviewStatus: (String) -> Unit = {}
+    onPreviewStatus: (String) -> Unit = {},
+    navigating: Boolean = false,
+    trustedSpeedKmh: Int? = null,
+    nextTurnDistance: String? = null,
+    forwardLook: Boolean = false
 ) {
     val context = LocalContext.current
     val facing = LocalMapFacing.current ?: rememberMapFacing(travelBearing.takeIf { livePosition }, currentLocation,
         enabled = !experimentalPreview)
     val cameraHeading = if (experimentalPreview) headingDegrees else facing.degrees ?: headingDegrees
+    val framingPolicy = remember { com.example.core.cockpit.NavigationFramingPolicy() }
+    val framing = remember(navigating, livePosition, trustedSpeedKmh, nextTurnDistance, travelBearing,
+        ambientMode, experimentalPreview, show3DBuildings, wireframeMode, forwardLook) {
+        framingPolicy.profile(navigating && !experimentalPreview && livePosition,
+            trustedSpeedKmh.takeIf { livePosition }, com.example.core.cockpit.NavigationFramingPolicy.distanceMeters(nextTurnDistance),
+            travelBearing != null, ambientMode, show3DBuildings, wireframeMode, forwardLook)
+    }
+    fun followCamera(lat: Double, lon: Double): CameraPosition {
+        val center = com.example.core.cockpit.NavigationFramingPolicy.ahead(lat, lon,
+            travelBearing, framing.lookAheadMeters)
+        return CameraPosition.Builder().target(LatLng(center.first, center.second))
+            .zoom(framing.zoom).bearing(cameraHeading.toDouble()).tilt(framing.tilt).build()
+    }
     val performance = LocalDisplayPerformance.current.decision
     val mapFps = if (ambientMode || experimentalPreview) minOf(30, performance.mapFps) else performance.mapFps
     val reducedMotion = performance.reduceMotion || com.example.ui.theme.LocalAuvionyxMotion.current.reducedMotion
@@ -406,23 +423,19 @@ fun NativeMapLibreView(
             circleColor(if (livePosition) "#00D9F5" else "#89949B")
         )
     }
-    LaunchedEffect(loadedStyle, currentLocation, cameraHeading, cameraFollowEnabled, routePoints.firstOrNull(), show3DBuildings, ambientMode, reducedMotion, resumeEpoch) {
+    LaunchedEffect(loadedStyle, currentLocation, cameraHeading, cameraFollowEnabled, routePoints.firstOrNull(), framing, ambientMode, reducedMotion, resumeEpoch) {
         if (loadedStyle == null || mapLifecycle.isDestroyed || !cameraFollowEnabled) return@LaunchedEffect
         val map = mapLibreMap ?: return@LaunchedEffect
         if (currentLocation != null) {
             val (latitude, longitude) = currentLocation
-            val shouldMove = cameraPolicy.shouldUpdate(latitude, longitude, cameraHeading.toDouble(), show3DBuildings, ambientMode)
+            val shouldMove = cameraPolicy.shouldUpdate(latitude, longitude, cameraHeading.toDouble(),
+                framing.tilt > 0.0, ambientMode, framing)
             if (shouldMove) {
-                val camera = CameraPosition.Builder()
-                    .target(LatLng(latitude, longitude))
-                    .zoom(16.2)
-                    .bearing(cameraHeading.toDouble())
-                    .tilt(if (show3DBuildings) 40.0 else 0.0)
-                    .build()
+                val camera = followCamera(latitude, longitude)
                 if (!hasCenteredOnFix || ambientMode || reducedMotion) {
                     map.moveCamera(CameraUpdateFactory.newCameraPosition(camera))
                 } else {
-                    map.animateCamera(CameraUpdateFactory.newCameraPosition(camera), 650)
+                    map.animateCamera(CameraUpdateFactory.newCameraPosition(camera), 420)
                 }
                 hasCenteredOnFix = true
             }
@@ -476,18 +489,9 @@ fun NativeMapLibreView(
                     currentLocation?.let { (lat, lon) ->
                         hasCenteredOnFix = true
                         if (ambientMode || reducedMotion) {
-                            mapLibreMap?.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder()
-                                .target(LatLng(lat, lon)).zoom(16.2).bearing(cameraHeading.toDouble())
-                                .tilt(if (show3DBuildings) 40.0 else 0.0).build()))
+                            mapLibreMap?.moveCamera(CameraUpdateFactory.newCameraPosition(followCamera(lat, lon)))
                         } else mapLibreMap?.animateCamera(
-                            CameraUpdateFactory.newCameraPosition(
-                                CameraPosition.Builder()
-                                    .target(LatLng(lat, lon))
-                                    .zoom(16.2)
-                                    .bearing(cameraHeading.toDouble())
-                                    .tilt(if (show3DBuildings) 40.0 else 0.0)
-                                    .build()
-                            ),
+                            CameraUpdateFactory.newCameraPosition(followCamera(lat, lon)),
                             500
                         )
                     }

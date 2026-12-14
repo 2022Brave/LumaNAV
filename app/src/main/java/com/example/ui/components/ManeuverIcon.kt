@@ -21,10 +21,32 @@ import androidx.compose.material.icons.outlined.TurnSharpRight
 import androidx.compose.material.icons.outlined.TurnSlightLeft
 import androidx.compose.material.icons.outlined.TurnSlightRight
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.unit.dp
 import com.example.data.maps.ManeuverDirection
 import com.example.data.maps.ManeuverDirectionPolicy
 
+private val roundaboutIcon: ImageVector by lazy {
+    ImageVector.Builder(name = "Roundabout", defaultWidth = 24.dp, defaultHeight = 24.dp,
+        viewportWidth = 24f, viewportHeight = 24f).apply {
+        path(fill = null, stroke = SolidColor(Color.Black), strokeLineWidth = 2.4f,
+            strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+            moveTo(12f, 22f); lineTo(12f, 18f)
+            cubicTo(3f, 18f, 2f, 6f, 10f, 3f)
+            cubicTo(17f, 0.5f, 22f, 6f, 20f, 13f)
+            cubicTo(19f, 16f, 16f, 18f, 12f, 18f)
+            moveTo(12f, 3f); lineTo(12f, 0.9f)
+            moveTo(20.5f, 10.5f); lineTo(23f, 10.5f)
+        }
+    }.build()
+}
+
 internal fun maneuverIcon(instruction: String, active: Boolean = true): ImageVector =
+    if (active && ManeuverDirectionPolicy.isRoundabout(instruction)) roundaboutIcon else
     when (ManeuverDirectionPolicy.resolve(instruction, active)) {
         ManeuverDirection.LEFT -> Icons.Outlined.TurnLeft
         ManeuverDirection.RIGHT -> Icons.Outlined.TurnRight
