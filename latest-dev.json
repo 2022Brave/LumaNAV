@@ -1,9 +1,9 @@
 {
-  "versionCode": 179725327,
-  "versionName": "2.7.0",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49292044863/LumaNAV-dev-2.7.0.apk",
-  "notes": "# What's New in This Update\n\n- v2.7.0: trusted GPS position, sustained reroute evidence and Android Auto integration checkpoint\n\n- Measure map callback cadence, refine camera pacing and bounded glass rendering\n\n- Restore native HUD street map and pace navigation camera to measured update cadence\n\n- v2.6.0: vehicle marker, highway guidance, reroute evidence, media and Bluetooth reliability\n\n- Fix Compose vector path curve calls in roundabout icon\n\n- v2.5.0: adaptive navigation camera, roundabout guidance and journey cockpit\n\n- Fix missing ElectricCyan import in navigation rail GPS status\n\n- Fix projection scope; full-bleed Drive cockpit, HUD context and external notification recovery\n\n- v2.4.0: source-aware projection, shared heading and stable HUD/AOD instrument zones\n\n- Premium v2.3.0: dual-spring glass navigation, shared media islands and refined cockpit",
-  "commit": "197d036b436771aa60947d0bd83c471776228149",
+  "versionCode": 179725925,
+  "versionName": "2.7.1",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49311755888/LumaNAV-dev-2.7.1.apk",
+  "notes": "# What's New in This Update\n\n- Fix HUD GPS status Compose constraint scope in v2.7.1\n\n- Prevent weak-position crawl rounding into stationary evidence\n\n- v2.7.1: truthful GPS status, idle HUD/AOD layout, frosted cockpit and adaptive Music glass\n\n- Recover precise GNSS speed and fresh fixes; prioritize current external maneuver fields\n\n- v2.7.0: trusted GPS position, sustained reroute evidence and Android Auto integration checkpoint\n\n- Measure map callback cadence, refine camera pacing and bounded glass rendering\n\n- Restore native HUD street map and pace navigation camera to measured update cadence\n\n- v2.6.0: vehicle marker, highway guidance, reroute evidence, media and Bluetooth reliability\n\n- Fix Compose vector path curve calls in roundabout icon\n\n- v2.5.0: adaptive navigation camera, roundabout guidance and journey cockpit",
+  "commit": "1db8be3d8fe03178d690008666459b64ac0f7025",
   "channel": "development",
-  "buildNumber": "633"
+  "buildNumber": "637"
 }
