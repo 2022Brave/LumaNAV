@@ -446,7 +446,9 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                                 GlassNavigationRail(
                                     activeModule = activeModule,
                                     onSelectModule = { viewModel.navigateTo(it) },
-                                    modifier = Modifier.width(if (compactLandscape) 56.dp else 64.dp)
+                                    modifier = Modifier.width(if (compactLandscape) 56.dp else 64.dp),
+                                    gpsStatus = if (telemetry.isLiveGpsActive && !telemetry.isLocationFallback) "GPS" else "WAIT",
+                                    gpsLive = telemetry.isLiveGpsActive && !telemetry.isLocationFallback
                                 )
                             }
 

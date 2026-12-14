@@ -267,7 +267,7 @@ fun HudScreen(
             val wide = maxWidth > maxHeight
             val compact = maxHeight < 230.dp || maxWidth < 320.dp
             val showContext = !instruments.focus && !compact && !showDisplayControls
-            val showRibbon = !isArcGauge && !externalGuidance
+            val showRibbon = !isArcGauge && !externalGuidance && isNavigating
             val showMusic = showContext && !showDisplayControls &&
                 maxHeight >= 340.dp && HudProjectionPolicy.showMedia(hudConfig.showMediaInfo, mirrorForWindshield, mediaState.hasCockpitMedia)
             val speed: @Composable (Modifier) -> Unit = { slot ->
@@ -284,24 +284,21 @@ fun HudScreen(
             }
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 if (showContext) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    ProjectionClock(hudAccent)
-                    Text(navigationSourceLabel?.takeIf { isNavigating && it.isNotBlank() } ?: "LumaNAV",
-                        color = hudAccent, style = MaterialTheme.typography.labelSmall, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
-                    if (hudConfig.showCompass) {
-                        val facing = com.example.ui.components.currentMapFacing()
-                        Text("${facing.label} · ${com.example.core.cockpit.MapFacingPolicy.display(facing)}",
-                            color = hudAccent, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                    com.example.ui.components.ProjectionContextStrip(
+                        accent = hudAccent, telemetry = telemetry, location = currentLocation,
+                        source = navigationSourceLabel?.takeIf { isNavigating && it.isNotBlank() } ?: "LumaNAV",
+                        showCompass = hudConfig.showCompass, metric = settings.useMetricUnits,
+                        showCoordinates = wide && parkedForAdjustment() && !mirrorForWindshield
+                    )
                 }
                 if (wide) {
                     Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (showRibbon) {
                             when (speedPosition) {
-                                HudPosition.LEFT -> { speed(Modifier.weight(1.1f).fillMaxHeight()); guidance(Modifier.weight(1.0f).fillMaxHeight()); ribbon(Modifier.weight(1.0f).fillMaxHeight()) }
-                                HudPosition.RIGHT -> { ribbon(Modifier.weight(1.0f).fillMaxHeight()); guidance(Modifier.weight(1.0f).fillMaxHeight()); speed(Modifier.weight(1.1f).fillMaxHeight()) }
-                                HudPosition.CENTER -> { guidance(Modifier.weight(1.0f).fillMaxHeight()); speed(Modifier.weight(1.1f).fillMaxHeight()); ribbon(Modifier.weight(1.0f).fillMaxHeight()) }
+                                HudPosition.LEFT -> { speed(Modifier.weight(1.1f).fillMaxHeight()); guidance(Modifier.weight(1.0f).fillMaxHeight()); ribbon(Modifier.weight(1.25f).fillMaxHeight()) }
+                                HudPosition.RIGHT -> { ribbon(Modifier.weight(1.25f).fillMaxHeight()); guidance(Modifier.weight(1.0f).fillMaxHeight()); speed(Modifier.weight(1.1f).fillMaxHeight()) }
+                                HudPosition.CENTER -> { guidance(Modifier.weight(1.0f).fillMaxHeight()); speed(Modifier.weight(1.1f).fillMaxHeight()); ribbon(Modifier.weight(1.25f).fillMaxHeight()) }
                             }
                         } else if (speedPosition == HudPosition.RIGHT) {
                             guidance(Modifier.weight(1f).fillMaxHeight()); speed(Modifier.weight(1.25f).fillMaxHeight())
@@ -340,7 +337,7 @@ fun HudScreen(
         }
         // Reserve the compact toolbar footprint so hiding it never rescales projected instruments.
         Box(Modifier.fillMaxWidth().then(if (showDisplayControls && canAdjust) Modifier else Modifier.height(60.dp))) {
-        AnimatedVisibility(
+        androidx.compose.animation.AnimatedVisibility(
             modifier = Modifier.fillMaxWidth(),
             visible = toolbarVisible,
             enter = fadeIn(tween(if (reducedMotion) 0 else 180)),

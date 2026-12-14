@@ -5,6 +5,23 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ExternalJourneySummaryTest {
+    @Test fun explicitlyCategorizedNavigationNeedNotBeOngoing() {
+        org.junit.Assert.assertTrue(LiveGoogleMapsSyncBridge.isNavigationCandidate(false, "navigation"))
+        org.junit.Assert.assertTrue(LiveGoogleMapsSyncBridge.isNavigationCandidate(true, null))
+        org.junit.Assert.assertFalse(LiveGoogleMapsSyncBridge.isNavigationCandidate(false, "promo"))
+    }
+
+    @Test fun arbitraryDistanceInPromotionDoesNotStartNavigation() {
+        assertNull(LiveGoogleMapsSyncBridge.parseNavigationNotification("com.waze", "New places", "Cafe 2 km away"))
+    }
+
+    @Test fun wazeAndMapplsCanShareProviderSpecificGuidance() {
+        assertEquals("Waze", LiveGoogleMapsSyncBridge.parseNavigationNotification("com.waze",
+            "250 m", "Turn left", "ETA 14:25")?.providerLabel)
+        assertEquals("Mappls", LiveGoogleMapsSyncBridge.parseNavigationNotification("com.mmi.maps",
+            "Head west", "Continue on Main Road")?.providerLabel)
+    }
+
     @Test fun convertsExplicitMilesWithoutUsingTurnDistance() {
         val guidance = LiveGoogleMapsSyncBridge.parseNavigationNotification(
             "com.google.android.apps.maps", "2 km", "Turn left onto NH 19",

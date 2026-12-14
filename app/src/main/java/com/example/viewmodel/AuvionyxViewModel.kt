@@ -594,6 +594,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             notificationAccessGranted = notifGranted
         )
         syncExternalMediaSnapshot()
+        if (notifGranted) com.example.core.AuvionyxNotificationListener.requestReconnectIfNeeded(app)
         if (notifGranted) applyGoogleMapsLiveNavigation(LiveGoogleMapsSyncBridge.activeNavigation.value)
         else {
             externalSyncLossJob?.cancel()
@@ -847,7 +848,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                         it.copy(
                             weatherTempC = weather.tempC,
                             weatherCondition = weather.condition,
-                            isLiveWeather = true
+                            isLiveWeather = true,
+                            weatherObservedAtMs = System.currentTimeMillis()
                         )
                     }
                 }

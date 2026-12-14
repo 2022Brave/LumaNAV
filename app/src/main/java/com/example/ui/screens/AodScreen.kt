@@ -188,7 +188,7 @@ fun AodScreen(
 
         // Controls fade away after four seconds to keep the AOD canvas quiet.
         Box(Modifier.fillMaxWidth().height(52.dp)) {
-        AnimatedVisibility(
+        androidx.compose.animation.AnimatedVisibility(
             visible = controlsVisible,
             enter = fadeIn(tween(if (reducedMotion) 0 else 220)),
             exit = fadeOut(tween(if (reducedMotion) 0 else 320)),

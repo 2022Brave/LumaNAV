@@ -167,7 +167,7 @@ internal fun RouteRibbon(route: List<Pair<Double, Double>>, position: Pair<Doubl
     }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         if (ribbon == null) {
-            Text(if (!navigating) "NO ROUTE" else if (!live) "GPS UNAVAILABLE" else "ROUTE GEOMETRY UNAVAILABLE",
+            Text(if (!navigating) "NO ROUTE" else if (!live) "GPS UNAVAILABLE" else "Waiting for route position",
                 color = accent.copy(alpha = 0.7f), fontSize = 10.sp, textAlign = TextAlign.Center, maxLines = 2)
         } else {
             Canvas(Modifier.weight(1f).fillMaxWidth()) {
@@ -175,8 +175,8 @@ internal fun RouteRibbon(route: List<Pair<Double, Double>>, position: Pair<Doubl
                 val ys = ribbon.points.map { it.y } + 0.0
                 val minX = xs.minOrNull() ?: 0.0; val maxX = xs.maxOrNull() ?: 0.0
                 val minY = ys.minOrNull() ?: 0.0; val maxY = ys.maxOrNull() ?: 0.0
-                val scale = minOf(size.width * 0.87 / (maxX - minX).coerceAtLeast(30.0),
-                    size.height * 0.86 / (maxY - minY).coerceAtLeast(30.0))
+                val scale = minOf(size.width * 0.90 / (maxX - minX).coerceAtLeast(30.0),
+                    size.height * 0.90 / (maxY - minY).coerceAtLeast(30.0))
                 fun screen(p: RouteRibbonGeometry.Point) = Offset(
                     (size.width / 2 + (p.x - (minX + maxX) / 2) * scale).toFloat(),
                     (size.height / 2 - (p.y - (minY + maxY) / 2) * scale).toFloat())
@@ -186,7 +186,7 @@ internal fun RouteRibbon(route: List<Pair<Double, Double>>, position: Pair<Doubl
                 drawPath(path, accent, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                 val center = screen(RouteRibbonGeometry.Point(0.0, 0.0))
                 if (travelBearing != null) {
-                    val r = 11.dp.toPx()
+                    val r = 13.dp.toPx()
                     val arrow = Path().apply {
                         moveTo(center.x, center.y - r); lineTo(center.x - r * 0.7f, center.y + r)
                         lineTo(center.x, center.y + r * 0.4f); lineTo(center.x + r * 0.7f, center.y + r); close()
@@ -198,9 +198,45 @@ internal fun RouteRibbon(route: List<Pair<Double, Double>>, position: Pair<Doubl
                     drawCircle(accent, 4.dp.toPx(), center)
                 }
             }
-            Text(if (ribbon.headingUp) facing.label else "HEADING UNAVAILABLE", color = accent, fontSize = 10.sp, maxLines = 1)
+            if (ribbon.headingUp) Text(facing.label, color = accent.copy(alpha = 0.72f), fontSize = 10.sp, maxLines = 1)
             Text("© OpenStreetMap contributors", color = accent.copy(alpha = 0.65f), fontSize = 8.sp, maxLines = 1,
                 overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+// Minute-frequency contextual strip; missing data is omitted instead of fabricated.
+@Composable
+internal fun ProjectionContextStrip(accent: Color, telemetry: VehicleTelemetry,
+    location: Pair<Double, Double>?, source: String, showCompass: Boolean,
+    metric: Boolean, showCoordinates: Boolean) {
+    val now by produceState(initialValue = System.currentTimeMillis()) {
+        while (true) {
+            value = System.currentTimeMillis()
+            delay(60_000L - value % 60_000L)
+        }
+    }
+    val live = telemetry.isLiveGpsActive && !telemetry.isLocationFallback
+    val facing = currentMapFacing()
+    val temperature = telemetry.weatherTempC?.takeIf {
+        telemetry.isLiveWeather && now - telemetry.weatherObservedAtMs in 0L..1_800_000L
+    }?.let { if (metric) "$it°C weather" else "${(it * 1.8f + 32f).roundToInt()}°F weather" }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val wide = maxWidth >= 520.dp
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(SimpleDateFormat(if (wide) "HH:mm · dd MMM" else "HH:mm", Locale.getDefault()).format(Date(now)),
+                color = accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(source, color = accent.copy(alpha = 0.78f), fontSize = 12.sp,
+                modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (wide && temperature != null) Text(temperature, color = accent, fontSize = 12.sp, maxLines = 1)
+            if (wide && live && showCoordinates) location?.takeIf {
+                it.first.isFinite() && it.second.isFinite() && it.first in -90.0..90.0 && it.second in -180.0..180.0
+            }?.let { Text(String.format(Locale.US, "%.3f, %.3f", it.first, it.second),
+                color = accent.copy(alpha = 0.75f), fontSize = 11.sp, maxLines = 1) }
+            if (showCompass && facing.degrees != null) Text(
+                com.example.core.cockpit.MapFacingPolicy.display(facing),
+                color = accent, fontSize = 12.sp, maxLines = 1)
         }
     }
 }
