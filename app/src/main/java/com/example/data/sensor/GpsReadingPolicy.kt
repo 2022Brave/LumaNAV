@@ -35,7 +35,7 @@ object GpsReadingPolicy {
         hasSpeed && speedKmh.isFinite() && speedKmh >= 0f &&
             accuracy != null && accuracy.isFinite() &&
             (accuracy in 0f..20f ||
-                (accuracy in 20f..100f && speedKmh > 0f &&
+                (accuracy in 20f..100f && speedKmh >= 1f &&
                     speedAccuracy != null && speedAccuracy.isFinite() && speedAccuracy in 0f..1.5f &&
                     speedKmh > speedAccuracy * 3.6f * 2f)) &&
             (speedAccuracy == null || (speedAccuracy.isFinite() && speedAccuracy in 0f..2.5f)) &&

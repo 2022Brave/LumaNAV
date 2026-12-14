@@ -9,6 +9,7 @@ class GpsReadingPolicyTest {
     @Test fun accuratePositiveSpeedCanSurviveWeakPositionWithoutAuthorizingParkedState() {
         assertTrue(GpsReadingPolicy.isReliableSpeed(true, 45f, 77f, 0.8f))
         assertFalse(GpsReadingPolicy.isReliableSpeed(true, 0f, 77f, 0.8f))
+        assertFalse(GpsReadingPolicy.isReliableSpeed(true, 0.2f, 77f, 0f))
         assertFalse(GpsReadingPolicy.isReliableSpeed(true, 45f, 77f, null))
         assertFalse(GpsReadingPolicy.isReliableSpeed(true, 5f, 77f, 1.4f))
         assertFalse(GpsReadingPolicy.isReliableSpeed(true, 45f, 150f, 0.8f))
