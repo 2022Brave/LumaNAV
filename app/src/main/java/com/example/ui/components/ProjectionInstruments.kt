@@ -101,8 +101,14 @@ internal fun ProjectionGuidance(telemetry: VehicleTelemetry, navigating: Boolean
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
             if (presentation.showManeuver) {
-                Icon(maneuverIcon(instruction, true), "Next maneuver", tint = accent,
-                    modifier = Modifier.size(arrowSize.coerceAtLeast(16.dp)))
+                Box(Modifier.size(arrowSize.coerceAtLeast(16.dp)), contentAlignment = Alignment.Center) {
+                    Icon(maneuverIcon(instruction, true), "Next maneuver", tint = accent,
+                        modifier = Modifier.fillMaxSize())
+                    com.example.data.maps.ManeuverDirectionPolicy.roundaboutExit(instruction)?.let { exit ->
+                        Text(exit.toString(), color = accent, fontWeight = FontWeight.Bold,
+                            fontSize = (arrowSize.value * 0.23f).coerceIn(10f, 26f).sp)
+                    }
+                }
                 val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
                 val label = presentation.distance ?: ""
                 val font = minOf(if (large) 56f else 48f, availableHeight.value * 0.28f,
@@ -162,8 +168,11 @@ internal fun RouteRibbon(route: List<Pair<Double, Double>>, position: Pair<Doubl
     val travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing && live }
     val facing = LocalMapFacing.current ?: rememberMapFacing(travelBearing, position, enabled = navigating)
     val bearing = facing.degrees
-    val ribbon = remember(prepared, position, telemetry.journeyProgress, live, telemetry.gpsAccuracyMeters, bearing) {
-        RouteRibbonGeometry.excerpt(prepared, position, telemetry.journeyProgress, live, telemetry.gpsAccuracyMeters, bearing)
+    val horizon = com.example.core.cockpit.NavigationFramingPolicy.ribbonHorizon(
+        telemetry.speedKmh.takeIf { telemetry.reliableSpeed && live },
+        com.example.core.cockpit.NavigationFramingPolicy.distanceMeters(telemetry.nextTurnDistanceLabel))
+    val ribbon = remember(prepared, position, telemetry.journeyProgress, live, telemetry.gpsAccuracyMeters, bearing, horizon) {
+        RouteRibbonGeometry.excerpt(prepared, position, telemetry.journeyProgress, live, telemetry.gpsAccuracyMeters, bearing, horizon)
     }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         if (ribbon == null) {

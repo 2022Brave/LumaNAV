@@ -22,6 +22,13 @@ class RouteRibbonGeometryTest {
         assertTrue(east.headingUp)
         assertTrue(east.points.last().x < -890)
     }
+    @Test fun adaptivePreviewKeepsRealGeometryAndClampsHorizon() {
+        val p = RouteRibbonGeometry.prepare(route)!!
+        val near = RouteRibbonGeometry.excerpt(p, route.first(), 0f, true, 5f, null, 200.0)!!
+        assertTrue(near.points.last().y in 199.0..201.0)
+        val far = RouteRibbonGeometry.excerpt(p, route.first(), 0f, true, 5f, null, 5000.0)!!
+        assertTrue(far.points.last().y > 1600.0)
+    }
     @Test fun sharedProgressStartsAtCurrentRouteSegmentNotOriginalStart() {
         val p = RouteRibbonGeometry.prepare(route)!!
         val fraction = (p.meters[1] / p.meters.last()).toFloat()
