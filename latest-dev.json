@@ -1,9 +1,9 @@
 {
-  "versionCode": 179721729,
-  "versionName": "2.2.0",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49202365371/LumaNAV-dev-2.2.0.apk",
-  "notes": "# What's New in This Update\n\n- Fix projection layout scope and introduce v2.2.0 development version names\n\n- Redesign HUD projection and Map AOD with dedicated instrument zones and live route ribbon\n\n- Add orientation-specific HUD instrument profiles and focused guidance\n\n- Add parked HUD projection calibration with bounded geometry and grid\n\n- Persist HUD projection settings and clarify trusted overspeed warnings\n\n- Reject ambiguous external turn distances and uncertain crawl speed\n\n- Stabilize live GPS, road contrast, directional markers and responsive cockpit\n\n- Add adaptive media artwork, bounded glass optics, HUD placement and responsive widgets\n\n- Apply cockpit layout presets and persistent HUD customization with safe flat activation\n\n- Use precise GPS distances for route selection and arrival thresholds",
-  "commit": "22a0951f476c8a6163a4693c2d41fa79d4e51369",
+  "versionCode": 179721977,
+  "versionName": "2.2.1",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49207158138/LumaNAV-dev-2.2.1.apk",
+  "notes": "# What's New in This Update\n\n- Fix heading-up maps and media skips; enlarge HUD instruments and refine sliders (2.2.1)\n\n- Fix projection layout scope and introduce v2.2.0 development version names\n\n- Redesign HUD projection and Map AOD with dedicated instrument zones and live route ribbon\n\n- Add orientation-specific HUD instrument profiles and focused guidance\n\n- Add parked HUD projection calibration with bounded geometry and grid\n\n- Persist HUD projection settings and clarify trusted overspeed warnings\n\n- Reject ambiguous external turn distances and uncertain crawl speed\n\n- Stabilize live GPS, road contrast, directional markers and responsive cockpit\n\n- Add adaptive media artwork, bounded glass optics, HUD placement and responsive widgets\n\n- Apply cockpit layout presets and persistent HUD customization with safe flat activation",
+  "commit": "959f8aca7ee4cdc23a7a2f1dd65d0c4ace26e9ff",
   "channel": "development",
-  "buildNumber": "617"
+  "buildNumber": "619"
 }
