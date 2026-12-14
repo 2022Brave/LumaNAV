@@ -41,7 +41,9 @@ internal fun DriveMediaIsland(state: MediaPlayerState, accent: Color, expanded: 
     val reduced = LocalAuvionyxMotion.current.reducedMotion
     Surface(modifier, shape = RoundedCornerShape(24.dp), color = Color(0xED101418),
         border = androidx.compose.foundation.BorderStroke(0.8.dp, GlassWhite.copy(alpha = 0.20f))) {
-        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 5.dp, vertical = 3.dp)) {
+        // Avoid recompiling AGSL every time the morphing island changes size.
+        BoxWithConstraints(Modifier.fillMaxSize().opticalGlass(24.dp, accent, allowOptical = false)
+            .padding(horizontal = 5.dp, vertical = 3.dp)) {
             val wide = maxWidth >= 400.dp
             val showArt = maxWidth >= 320.dp
             val showExpand = canExpand && wide

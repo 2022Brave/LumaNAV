@@ -8,6 +8,6 @@ internal fun chooseGlassQuality(
     requestedDisplayHz: Float = mapFps.toFloat()
 ): GlassQuality = when {
     batterySaver || thermalStatus >= 3 || mapFps <= 30 -> GlassQuality.FLAT
-    sdk >= 33 && hardwareAccelerated && thermalStatus < 2 && !reduceMotion && mapFps >= 60 && requestedDisplayHz > 60f -> GlassQuality.OPTICAL
+    sdk >= 33 && hardwareAccelerated && thermalStatus in 0..1 && !reduceMotion && mapFps >= 60 && requestedDisplayHz > 60f -> GlassQuality.OPTICAL
     else -> GlassQuality.LAYERED
 }

@@ -29,7 +29,8 @@ internal fun currentGlassQuality(): GlassQuality {
     val perf = LocalDisplayPerformance.current
     return chooseGlassQuality(Build.VERSION.SDK_INT, view.isHardwareAccelerated,
         perf.batterySaver, perf.thermalStatus, LocalAuvionyxMotion.current.reducedMotion, perf.decision.mapFps,
-        perf.decision.requestedHz.takeIf { it > 0f } ?: perf.activeHz)
+        minOf(perf.decision.requestedHz.takeIf { it > 0f } ?: perf.activeHz,
+            perf.activeHz.takeIf { it.isFinite() && it > 0f } ?: perf.decision.requestedHz))
 }
 
 // Original native implementation inspired by Liquid Glass UI's documented
@@ -69,8 +70,10 @@ half4 main(float2 p) {
     float crest = exp(-abs(d + 1.5) / max(1.0, bevel * 0.13));
     float sheen = pow(clamp(1.0 - p.y / max(bounds.y, 1.0), 0.0, 1.0), 4.0);
     float innerCrest = exp(-abs(d + bevel * 0.42) / max(1.0, bevel * 0.16));
+    float returnRim = exp(-abs(d + bevel * 0.74) / max(1.0, bevel * 0.11));
     float a = clamp(0.025 + 0.035 * sheen + edge * (0.075 + lit * 0.18) +
-        crest * (0.07 + lit * 0.25 + opposite * 0.05) + innerCrest * lit * 0.06, 0.0, 0.55);
+        crest * (0.07 + lit * 0.25 + opposite * 0.05) + innerCrest * lit * 0.10 +
+        returnRim * opposite * 0.065, 0.0, 0.55);
     float3 rgb = mix(float3(0.72, 0.76, 0.79), tint, 0.12);
     rgb = mix(rgb, float3(0.98, 1.0, 1.0), clamp(lit * edge + crest * 0.45, 0.0, 1.0));
     return half4(half3(rgb * a), half(a));
@@ -130,7 +133,8 @@ private object OpticalShaders {
 
 @Composable
 internal fun Modifier.opticalGlass(
-    radius: Dp, accent: Color, enabled: Boolean = true, artwork: Bitmap? = null
+    radius: Dp, accent: Color, enabled: Boolean = true, artwork: Bitmap? = null,
+    allowOptical: Boolean = true
 ): Modifier {
     if (!enabled) return this
     val quality = currentGlassQuality()
@@ -142,7 +146,7 @@ internal fun Modifier.opticalGlass(
             return@drawWithCache onDrawBehind { }
         }
         val corner = radius.toPx().coerceAtMost(size.minDimension / 2f).coerceAtLeast(0f)
-        val optical = quality == GlassQuality.OPTICAL && Build.VERSION.SDK_INT >= 33 &&
+        val optical = allowOptical && quality == GlassQuality.OPTICAL && Build.VERSION.SDK_INT >= 33 &&
             opticalLensAllowed(size.width, size.height)
         val lens = if (optical && Build.VERSION.SDK_INT >= 33)
             OpticalShaders.lens(size.width, size.height, corner, accent) else null

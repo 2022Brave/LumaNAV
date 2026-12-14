@@ -19,6 +19,12 @@ class MapCameraUpdatePolicyTest {
         assertFalse(policy.shouldUpdate(27.0, 78.0, 0.0, false, false, profile))
         assertTrue(policy.shouldUpdate(27.0, 78.0, 0.0, false, false, profile.copy(zoom = 17.0)))
     }
+    @Test fun measuredCrawlCanAdvanceWithoutStationaryJitter() {
+        val policy = MapCameraUpdatePolicy()
+        assertTrue(policy.shouldUpdate(27.0, 78.0, 0.0, false, false))
+        assertFalse(policy.shouldUpdate(27.000015, 78.0, 0.0, false, false))
+        assertTrue(policy.shouldUpdate(27.000015, 78.0, 0.0, false, false, moving = true))
+    }
     @Test fun ambientThresholdAndReset() {
         val policy = MapCameraUpdatePolicy()
         assertTrue(policy.shouldUpdate(27.0, 78.0, 0.0, false, true))

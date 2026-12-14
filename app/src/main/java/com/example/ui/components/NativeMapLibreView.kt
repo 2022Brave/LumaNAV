@@ -35,6 +35,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.data.maps.MapOfflineRecoveryPolicy
@@ -133,10 +135,12 @@ fun NativeMapLibreView(
     }
     val performanceState = LocalDisplayPerformance.current
     val performance = performanceState.decision
-    val mapFps = if (ambientMode || experimentalPreview) minOf(30, performance.mapFps) else performance.mapFps
+    val displayBudget = performanceState.activeHz.takeIf { it.isFinite() && it > 0f }?.toInt()?.coerceAtLeast(1)
+    val mapBudget = minOf(performance.mapFps, displayBudget ?: performance.mapFps)
+    val mapFps = if (ambientMode || experimentalPreview) minOf(30, mapBudget) else mapBudget
     val reducedMotion = (LocalCameraMotionReduced.current ?: com.example.ui.theme.LocalAuvionyxMotion.current.reducedMotion) ||
         !android.animation.ValueAnimator.areAnimatorsEnabled() || performanceState.thermalStatus >= 3
-    val moving = navigating && livePosition && travelBearing != null && (trustedSpeedKmh ?: 0) >= 5
+    val moving = livePosition && travelBearing != null && (trustedSpeedKmh ?: 0) >= 5
     val lifecycleOwner = LocalLifecycleOwner.current
     val mapView = remember(context, lifecycleOwner) {
         MapLibre.getInstance(context.applicationContext)
@@ -173,7 +177,25 @@ fun NativeMapLibreView(
     val currentTiltEnabled by rememberUpdatedState(show3DBuildings)
     val currentRecovery by rememberUpdatedState(recovery)
     val previewStatus by rememberUpdatedState(onPreviewStatus)
-    val diagnosticKind = if (experimentalPreview) MapDiagnosticKind.PREVIEW else if (ambientMode) MapDiagnosticKind.AOD else MapDiagnosticKind.NORMAL
+    val diagnosticKind = if (experimentalPreview) MapDiagnosticKind.PREVIEW else if (ambientMode) MapDiagnosticKind.AOD
+        else if (projectionMode) MapDiagnosticKind.HUD else MapDiagnosticKind.NORMAL
+    val frameCadence = remember(mapView) { MapFrameCadence() }
+    @Suppress("DEPRECATION")
+    val frameListener = remember(mapView, diagnosticKind) {
+        MapView.OnDidFinishRenderingFrameListener { _, _, _ ->
+            frameCadence.record(android.os.SystemClock.elapsedRealtimeNanos())?.let {
+                MapRenderDiagnostics.recordCadence(diagnosticKind, it)
+            }
+        }
+    }
+    DisposableEffect(mapView, frameListener) {
+        val registered = runCatching { mapView.addOnDidFinishRenderingFrameListener(frameListener) }.isSuccess
+        onDispose {
+            frameCadence.stop()?.let { MapRenderDiagnostics.recordCadence(diagnosticKind, it) }
+            if (registered && !mapLifecycle.isDestroyed)
+                runCatching { mapView.removeOnDidFinishRenderingFrameListener(frameListener) }
+        }
+    }
     LaunchedEffect(mapView, lifecycleOwner, experimentalPreview, experimentalRefraction) {
         if (experimentalPreview && experimentalRefraction && android.os.Build.VERSION.SDK_INT >= 33) {
             lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -223,7 +245,10 @@ fun NativeMapLibreView(
                 cameraPacing.reset()
                 resumeEpoch++
             }
-            override fun onPause(owner: LifecycleOwner) = mapLifecycle.pause()
+            override fun onPause(owner: LifecycleOwner) {
+                frameCadence.stop()?.let { MapRenderDiagnostics.recordCadence(diagnosticKind, it) }
+                mapLifecycle.pause()
+            }
             override fun onStop(owner: LifecycleOwner) = mapLifecycle.stop()
             override fun onDestroy(owner: LifecycleOwner) {
                 styleRequests.invalidate()
@@ -268,12 +293,10 @@ fun NativeMapLibreView(
     LaunchedEffect(mapLibreMap, attributionBottomMarginDp) {
         val map = mapLibreMap ?: return@LaunchedEffect
         if (mapLifecycle.isDestroyed) return@LaunchedEffect
-        if (attributionBottomMarginDp > 0) {
-            val bottom = (attributionBottomMarginDp * context.resources.displayMetrics.density).toInt()
-            map.uiSettings.setLogoMargins(12, 0, 0, bottom)
-            map.uiSettings.setAttributionGravity(android.view.Gravity.BOTTOM or android.view.Gravity.END)
-            map.uiSettings.setAttributionMargins(0, 0, 12, bottom)
-        }
+        val bottom = (attributionBottomMarginDp.coerceAtLeast(0) * context.resources.displayMetrics.density).toInt()
+        map.uiSettings.setLogoMargins(12, 0, 0, bottom)
+        map.uiSettings.setAttributionGravity(android.view.Gravity.BOTTOM or android.view.Gravity.END)
+        map.uiSettings.setAttributionMargins(0, 0, 12, bottom)
     }
 
     // Exactly one style request path, including the initial load and retry.
@@ -283,6 +306,7 @@ fun NativeMapLibreView(
             val request = styleRequests.begin()
             MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.STYLE_REQUEST)
             cameraPolicy.reset()
+            cameraPacing.reset()
             styleLoaded = false
             styleError = null
             loadedStyle = null
@@ -395,14 +419,16 @@ fun NativeMapLibreView(
         if (mapLifecycle.isDestroyed) return@LaunchedEffect
         val routeSource = style.getSourceAs<GeoJsonSource>(ROUTE_SOURCE_ID)
 
-        val routeCoordinates = routePoints.map { (lat, lon) -> Point.fromLngLat(lon, lat) }
-        val routeFeature = if (routeCoordinates.size >= 2) {
-            Feature.fromGeometry(LineString.fromLngLats(routeCoordinates))
-        } else null
-        routeSource?.setGeoJson(
-            if (routeFeature != null) FeatureCollection.fromFeatures(arrayOf(routeFeature))
+        // Build large geometry off main; apply only to the current native style on main.
+        val features = withContext(Dispatchers.Default) {
+            val valid = routePoints.size >= 2 && routePoints.all { (lat, lon) ->
+                lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0
+            }
+            if (valid) FeatureCollection.fromFeatures(arrayOf(
+                Feature.fromGeometry(LineString.fromLngLats(routePoints.map { (lat, lon) -> Point.fromLngLat(lon, lat) }))))
             else emptyFeatureCollection()
-        )
+        }
+        if (!mapLifecycle.isDestroyed && loadedStyle === style) routeSource?.setGeoJson(features)
 
     }
 
@@ -412,7 +438,9 @@ fun NativeMapLibreView(
         val positionSource = style.getSourceAs<GeoJsonSource>(POSITION_SOURCE_ID)
         val arrow = style.getLayerAs<SymbolLayer>("lumanav-bearing-layer")
         val showArrow = livePosition && travelBearing != null && arrow != null
-        positionSource?.setGeoJson(currentLocation?.let { (latitude, longitude) ->
+        positionSource?.setGeoJson(currentLocation?.takeIf { (latitude, longitude) ->
+            latitude.isFinite() && longitude.isFinite() && latitude in -90.0..90.0 && longitude in -180.0..180.0
+        }?.let { (latitude, longitude) ->
             val feature = Feature.fromGeometry(Point.fromLngLat(longitude, latitude))
             feature.addNumberProperty("bearing", travelBearing ?: 0)
             FeatureCollection.fromFeatures(arrayOf(feature))
@@ -429,7 +457,7 @@ fun NativeMapLibreView(
         if (currentLocation != null) {
             val (latitude, longitude) = currentLocation
             val shouldMove = cameraPolicy.shouldUpdate(latitude, longitude, cameraHeading.toDouble(),
-                framing.tilt > 0.0, ambientMode, framing)
+                framing.tilt > 0.0, ambientMode, framing, moving)
             if (shouldMove) {
                 val camera = followCamera(latitude, longitude)
                 val duration = cameraPacing.duration(android.os.SystemClock.elapsedRealtime(), moving)
@@ -439,6 +467,7 @@ fun NativeMapLibreView(
                 } else if (moving) {
                     // Native linear easing tracks measured fixes over most of the fix interval.
                     // Do not extrapolate a future GPS point or run a Compose animation loop.
+                    frameCadence.open(android.os.SystemClock.elapsedRealtimeNanos(), duration)
                     map.easeCamera(update, duration, false)
                 } else if (ambientMode) {
                     map.moveCamera(update)
