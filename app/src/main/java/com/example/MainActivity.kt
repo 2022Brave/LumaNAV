@@ -710,25 +710,21 @@ private fun SmartphoneBottomNavBar(
     )
     val reduced = LocalAuvionyxMotion.current.reducedMotion
     val selectedIndex = navItems.indexOfFirst { it.first == activeModule }.coerceAtLeast(0)
-    val lensIndex by animateFloatAsState(
-        targetValue = selectedIndex.toFloat(),
-        animationSpec = if (reduced) tween(0) else LumaMotion.LaminarSpring,
-        label = "liquidDockLens"
-    )
+    val lens = com.example.ui.components.rememberRubberLens(selectedIndex, navItems.size, reduced)
     Surface(
         modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 5.dp, vertical = 3.dp),
-        color = Color(0x99101519),
+        color = Color(0xD9101417),
         shape = RoundedCornerShape(28.dp),
-        border = BorderStroke(0.7.dp, GlassWhite.copy(alpha = 0.20f))
+        border = BorderStroke(0.7.dp, GlassWhite.copy(alpha = 0.24f))
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
             .opticalGlass(28.dp, GlassWhite).padding(horizontal = 4.dp, vertical = 3.dp)) {
             val compact = maxWidth < 340.dp
             val gap = if (compact) 1.dp else 3.dp
             val cell = ((maxWidth - gap * 5) / 6).coerceAtLeast(0.dp)
-            Box(Modifier.offset(x = (cell + gap) * lensIndex.coerceIn(0f, 5f))
-                .width(cell).height(48.dp).clip(RoundedCornerShape(18.dp))
-                .background(GlassWhite.copy(alpha = 0.08f)).opticalGlass(18.dp, GlassWhite))
+            com.example.ui.components.RubberLens(
+                bounds = lens, pitch = cell + gap, cell = cell, crossSize = 48.dp,
+                vertical = false, accent = navAccent)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(gap),

@@ -72,6 +72,13 @@ object LumaMotion {
     fun duration(reducedMotion: Boolean, normalDurationMs: Int): Int =
         if (reducedMotion) ReducedDurationMs else normalDurationMs
 
+    // Independent springs for decorative UI; critical navigation stays on NavSafetyFloatSpec.
+    val DockLeadSpring = spring<Float>(dampingRatio = 0.90f, stiffness = 620f)
+    val DockTrailSpring = spring<Float>(dampingRatio = 0.76f, stiffness = 190f)
+    val IslandSpring = spring<Dp>(dampingRatio = 0.94f, stiffness = 260f)
+    val JellyWidthSpring = spring<Dp>(dampingRatio = 0.78f, stiffness = 520f)
+    val JellyHeightSpring = spring<Dp>(dampingRatio = 0.86f, stiffness = 620f)
+
     val LaminarSpring = spring<Float>(
         dampingRatio = Spring.DampingRatioNoBouncy,
         stiffness = Spring.StiffnessLow

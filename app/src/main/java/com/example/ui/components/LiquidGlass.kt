@@ -720,8 +720,7 @@ fun GlassNavigationRail(
     )
     val reduced = LocalAuvionyxMotion.current.reducedMotion
     val selection = railItems.indexOfFirst { it.first == activeModule }.coerceAtLeast(0)
-    val lensIndex by animateFloatAsState(selection.toFloat(),
-        animationSpec = if (reduced) tween(0) else LumaMotion.LaminarSpring, label = "railGlassLens")
+    val lens = rememberRubberLens(selection, railItems.size, reduced)
     LiquidGlassCockpitCard(
         modifier = modifier.fillMaxHeight().padding(vertical = 6.dp),
         cornerRadius = 26.dp,
@@ -730,9 +729,8 @@ fun GlassNavigationRail(
         contentPadding = PaddingValues(vertical = 5.dp, horizontal = 4.dp)
     ) {
         Box(Modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
-            Box(Modifier.offset(y = 50.dp * lensIndex.coerceIn(0f, 5f))
-                .fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp))
-                .background(GlassWhite.copy(alpha = 0.08f)).opticalGlass(16.dp, GlassWhite))
+            RubberLens(bounds = lens, pitch = 50.dp, cell = 48.dp, crossSize = 48.dp,
+                vertical = true, accent = railAccent)
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(2.dp),

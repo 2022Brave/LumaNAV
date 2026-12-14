@@ -115,7 +115,7 @@ fun SettingsScreen(
     var performanceExpanded by remember { mutableStateOf(false) }
     val performance = LocalDisplayPerformance.current
     val cockpit = LocalCockpitAdaptation.current
-    var appearanceExpanded by remember { mutableStateOf(true) }
+    var appearanceExpanded by remember { mutableStateOf(false) }
     var dashboardExpanded by remember { mutableStateOf(false) }
     var mapsMediaExpanded by remember { mutableStateOf(false) }
     var launcherSyncExpanded by remember { mutableStateOf(false) }
@@ -127,8 +127,8 @@ fun SettingsScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize().statusBarsPadding(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        contentPadding = PaddingValues(bottom = 16.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
     ) {
         item {
             Row(
@@ -139,7 +139,7 @@ fun SettingsScreen(
                 Column {
                     Text("Settings", style = MaterialTheme.typography.headlineMedium, color = GlassWhite)
                     Text(
-                        "Appearance, driving, permissions and updates",
+                        "Configure your cockpit",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
@@ -561,8 +561,8 @@ private fun SettingsToggleRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = GlassWhite)
-            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+            Text(title, style = MaterialTheme.typography.titleSmall, color = GlassWhite)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
         }
         LiquidGlassToggle(
             checked = checked,

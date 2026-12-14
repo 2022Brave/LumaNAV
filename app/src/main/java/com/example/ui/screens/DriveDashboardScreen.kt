@@ -142,12 +142,12 @@ private fun CockpitNativeMapPanel(
                 if (isNavigating) {
                     Icon(maneuverIcon(nextTurnRoad, true), "Next manoeuvre", tint = ElectricCyan, modifier = Modifier.size(36.dp))
                     Column(Modifier.weight(1f, fill = false)) {
-                        Text(nextTurnDistance.takeUnless { it == "--" || it.isBlank() } ?: "GUIDANCE",
+                        Text(nextTurnDistance.takeUnless { it == "--" || it.isBlank() } ?: "—",
                             color = ElectricCyan, style = MaterialTheme.typography.titleLarge, maxLines = 1)
                         Text(com.example.data.maps.GuidanceText.withoutLeadingDistance(nextTurnRoad),
                             color = GlassWhite, style = MaterialTheme.typography.bodyMedium,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (routePoints.size < 2) Text("GUIDANCE ONLY", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                        if (routePoints.size < 2) Text("EXTERNAL GUIDANCE · NO ROUTE SHAPE", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
                     }
                 } else Text(if (liveGps) "GPS LIVE · NO ACTIVE ROUTE" else "WAITING FOR GPS",
                     color = GlassWhite, style = MaterialTheme.typography.titleSmall, maxLines = 2)
@@ -318,14 +318,14 @@ private fun LandscapeCockpitSurface(
         val short = maxHeight < 310.dp
         val instrumentWeight = com.example.core.cockpit.CockpitSizing.instrumentWeight(settings.dashboardRatio, cockpitWidth.value)
         val drivingRestricted = com.example.core.cockpit.LocalCockpitAdaptation.current.drivingRestricted
-        val expanded = mediaExpanded && !short && !drivingRestricted
+        val expanded = mediaExpanded && !short && cockpitWidth >= 540.dp && !drivingRestricted
         val mediaHeight by animateDpAsState(
-            targetValue = if (expanded) 78.dp else 60.dp,
-            animationSpec = tween(if (reducedMotion) 0 else LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing),
+            targetValue = if (expanded) 96.dp else 58.dp,
+            animationSpec = if (reducedMotion || drivingRestricted) tween(0) else LumaMotion.IslandSpring,
             label = "precisionMediaHeight"
         )
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 LandscapeTelemetryPager(
                     telemetry = telemetry,
                     currentLocation = mapsPulse.currentLatLon,
@@ -352,8 +352,9 @@ private fun LandscapeCockpitSurface(
                         modifier = Modifier.fillMaxWidth().weight(1f)
                     )
                     if (mapsPulse.isNavigating && !short && cockpitWidth >= 540.dp) {
-                        Surface(color = Color(0xFF11161B), shape = RoundedCornerShape(14.dp)) {
-                            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
+                        Surface(color = Color(0xFF0B1013), shape = RoundedCornerShape(50),
+                            border = BorderStroke(0.7.dp, GlassWhite.copy(alpha = 0.12f))) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween) {
                                 CockpitMetric("REMAINING", if (resolved.remainingKm > 0f)
                                     if (settings.useMetricUnits) "%.1f km".format(resolved.remainingKm)
@@ -364,59 +365,14 @@ private fun LandscapeCockpitSurface(
                     }
                 }
             }
-            if (mediaState.hasCockpitMedia) Surface(color = Color(0xFF11161B), shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth().height(mediaHeight).testTag("precision_media_strip")) {
-                val track = mediaState.currentTrack
-                Column(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
-                    .opticalGlass(18.dp, accent, artwork = mediaState.externalArtwork)
-                    .padding(horizontal = 6.dp, vertical = 4.dp)) {
-                    Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        if (cockpitWidth >= 360.dp) Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).clickable { onSelectModule(AuvionyxModule.MUSIC) }) {
-                            com.example.ui.components.MediaArtworkTile(
-                                mediaState.externalArtwork, track, mediaState.isExternalSessionActive,
-                                accent, 10.dp, Modifier.fillMaxSize())
-                        }
-                        Column(Modifier.weight(1f).clickable { onSelectModule(AuvionyxModule.MUSIC) }) {
-                            Text(track.title, style = MaterialTheme.typography.titleSmall, color = GlassWhite,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(listOfNotNull(mediaState.externalAppLabel, track.artist.takeIf { it.isNotBlank() }).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = TextSecondary,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        IconButton(onClick = onPrevTrack, modifier = Modifier.size(48.dp).testTag("precision_media_prev")) {
-                            Icon(Icons.Outlined.SkipPrevious, "Previous track", tint = GlassWhite)
-                        }
-                        Surface(onClick = onPlayPause, color = GlassWhite, shape = CircleShape,
-                            modifier = Modifier.size(48.dp).testTag("precision_media_play_pause")) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(if (mediaState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                    if (mediaState.isPlaying) "Pause" else "Play", tint = Color.Black)
-                            }
-                        }
-                        IconButton(onClick = onNextTrack, modifier = Modifier.size(48.dp).testTag("precision_media_next")) {
-                            Icon(Icons.Outlined.SkipNext, "Next track", tint = GlassWhite)
-                        }
-                        if (!short && cockpitWidth >= 540.dp && !drivingRestricted) {
-                            IconButton(onClick = { mediaExpanded = !mediaExpanded }, modifier = Modifier.size(48.dp)) {
-                                Text(if (expanded) "⌄" else "⌃", color = accent, style = MaterialTheme.typography.titleLarge)
-                            }
-                        }
-                    }
-                    if (expanded && track.id != "idle_none") {
-                        val fraction = (mediaState.effectivePositionSec.toFloat() / track.durationSec.coerceAtLeast(1)).coerceIn(0f, 1f)
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(com.example.ui.components.formatDuration(mediaState.effectivePositionSec),
-                                color = TextSecondary, style = MaterialTheme.typography.labelSmall)
-                            Box(Modifier.weight(1f).padding(horizontal = 8.dp).height(3.dp)
-                                .clip(CircleShape).background(GlassWhite.copy(alpha = 0.12f))) {
-                                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(accent))
-                            }
-                            Text(com.example.ui.components.formatDuration(track.durationSec),
-                                color = TextSecondary, style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                }
-            }
+            if (mediaState.hasCockpitMedia) com.example.ui.components.DriveMediaIsland(
+                state = mediaState, accent = accent, expanded = expanded,
+                canExpand = !short && cockpitWidth >= 540.dp && !drivingRestricted,
+                onExpand = { mediaExpanded = !mediaExpanded },
+                onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) },
+                onPrevious = onPrevTrack, onPlayPause = onPlayPause, onNext = onNextTrack,
+                modifier = Modifier.fillMaxWidth().height(mediaHeight).testTag("precision_media_strip")
+            )
         }
     }
 }
@@ -457,26 +413,18 @@ private fun SmartphonePortraitDriveDashboard(
     val accent = ElectricCyan
     val track = mediaState.currentTrack
     val resolved = resolveCockpitDisplay(settings = settings, telemetry = telemetry, mapsPulse = mapsPulse)
-    var mapFraction by remember { mutableStateOf(0.85f) }
-    val density = LocalDensity.current
+    var mediaExpanded by remember { mutableStateOf(false) }
+    val drivingRestricted = com.example.core.cockpit.LocalCockpitAdaptation.current.drivingRestricted
+    val reducedMotion = LocalAuvionyxMotion.current.reducedMotion
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val portraitWidth = maxWidth
-        val totalHeightPx = with(density) { maxHeight.toPx() }
-        val collapsed = mapFraction >= 0.75f
-        val expanded = mapFraction <= 0.45f
-        val sheetHeight = when {
-            collapsed -> 88.dp
-            expanded -> (maxHeight * 0.42f).coerceAtMost(300.dp)
-            else -> (maxHeight * 0.29f).coerceIn(150.dp, 220.dp)
-        }
+        val canExpand = !drivingRestricted && maxHeight >= 420.dp && portraitWidth >= 320.dp
+        val expanded = mediaExpanded && canExpand
         val animatedSheetHeight by animateDpAsState(
-            targetValue = sheetHeight,
-            animationSpec = tween(
-                durationMillis = if (LocalAuvionyxMotion.current.reducedMotion) 0 else 360,
-                easing = LivingFlow.LaminarEasing
-            ),
-            label = "portraitDriveMediaSheetHeight"
+            targetValue = if (expanded) 108.dp else 64.dp,
+            animationSpec = if (reducedMotion || drivingRestricted) tween(0) else LumaMotion.IslandSpring,
+            label = "portraitDriveMediaIsland"
         )
 
         NativeMapLibreView(
@@ -502,7 +450,7 @@ private fun SmartphonePortraitDriveDashboard(
                     telemetry.speedKmh > settings.overspeedThresholdKmh) Color(0xFFFF2A4B) else accent,
                 onOpenHud = { onSelectModule(AuvionyxModule.HUD) },
                 analog = settings.hudConfig.driveAnalogSpeedometer,
-                modifier = Modifier.size((portraitWidth * 0.40f).coerceIn(96.dp, 144.dp)).testTag("portrait_precision_speed")
+                modifier = Modifier.size((portraitWidth * 0.40f).coerceIn(96.dp, 164.dp)).testTag("portrait_precision_speed")
             )
             Surface(onClick = { onSelectModule(AuvionyxModule.MAPS) },
                 modifier = Modifier.weight(1f), color = Color(0xE611161B), shape = RoundedCornerShape(18.dp)) {
@@ -522,77 +470,15 @@ private fun SmartphonePortraitDriveDashboard(
             }
         }
 
-        if (mediaState.hasCockpitMedia) Box(
+        if (mediaState.hasCockpitMedia) com.example.ui.components.DriveMediaIsland(
+            state = mediaState, accent = accent, expanded = expanded, canExpand = canExpand,
+            onExpand = { mediaExpanded = !mediaExpanded },
+            onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) },
+            onPrevious = onPrevTrack, onPlayPause = onPlayPause, onNext = onNextTrack,
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .padding(horizontal = 10.dp).padding(bottom = 80.dp).height(animatedSheetHeight)
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xE611161B))
-                .opticalGlass(24.dp, accent, artwork = mediaState.externalArtwork)
-                .border(0.7.dp, GlassWhite.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
-                .pointerInput(totalHeightPx) {
-                    detectVerticalDragGestures(
-                        onVerticalDrag = { change, dragAmount ->
-                            change.consume()
-                            if (totalHeightPx > 0f) mapFraction = (mapFraction + dragAmount / totalHeightPx).coerceIn(0.25f, 0.88f)
-                        },
-                        onDragEnd = {
-                            mapFraction = when {
-                                mapFraction >= 0.73f -> 0.85f
-                                mapFraction <= 0.45f -> 0.30f
-                                else -> 0.60f
-                            }
-                        }
-                    )
-                }
-        ) {
-            Box(Modifier.align(Alignment.TopCenter).size(width = 76.dp, height = 22.dp)
-                .clickable { mapFraction = if (collapsed) 0.60f else 0.85f },
-                contentAlignment = Alignment.Center) {
-                Box(Modifier.size(width = 34.dp, height = 4.dp).clip(CircleShape)
-                    .background(GlassWhite.copy(alpha = 0.65f)))
-            }
-
-            if (collapsed) {
-                Row(Modifier.fillMaxSize().padding(start = 12.dp, end = 8.dp, top = 18.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (portraitWidth < 340.dp) 3.dp else 7.dp)) {
-                    if (portraitWidth >= 360.dp) com.example.ui.components.MediaArtworkTile(
-                        mediaState.externalArtwork, track, mediaState.isExternalSessionActive,
-                        accent, 9.dp, Modifier.size(40.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                        Text(track.title, color = GlassWhite, style = MaterialTheme.typography.labelLarge, maxLines = 1,
-                            softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
-                        Text(listOfNotNull(mediaState.externalAppLabel, track.artist.takeIf { it.isNotBlank() }).joinToString(" · "), color = TextSecondary, style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                    }
-                    Surface(onClick = onPrevTrack, modifier = Modifier.size(48.dp), color = Color.White.copy(alpha = 0.08f), shape = CircleShape) {
-                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.SkipPrevious, "Previous track", tint = GlassWhite) }
-                    }
-                    Surface(onClick = onPlayPause, modifier = Modifier.size(48.dp), color = Color.White, shape = CircleShape) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(if (mediaState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                if (mediaState.isPlaying) "Pause" else "Play", tint = Color(0xFF071016), modifier = Modifier.size(21.dp))
-                        }
-                    }
-                    Surface(onClick = onNextTrack, modifier = Modifier.size(48.dp), color = Color.White.copy(alpha = 0.08f), shape = CircleShape) {
-                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.SkipNext, "Next track", tint = GlassWhite) }
-                    }
-                }
-            } else {
-                CockpitMediaPlayerCard(
-                    track = track, source = mediaState.activeSessionSource, isPlaying = mediaState.isPlaying,
-                    isShuffle = mediaState.isShuffle, isRepeat = mediaState.isRepeat,
-                    isFavorite = track.id in mediaState.favoriteIds, positionSec = mediaState.effectivePositionSec,
-                    compactMode = false, externalArtwork = mediaState.externalArtwork,
-                    onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) }, onPlayPause = onPlayPause,
-                    onNextTrack = onNextTrack, onPrevTrack = onPrevTrack, onToggleShuffle = onToggleShuffle,
-                    onToggleRepeat = onToggleRepeat, onToggleFavorite = { onToggleFavorite(track.id) }, onSeek = onSeek,
-                    artworkSize = if (expanded) 104.dp else 66.dp, showRepeat = true,
-                    mediaFirstMode = expanded,
-                    playerLabel = mediaState.externalAppLabel,
-                    modifier = Modifier.fillMaxSize().then(if (expanded) Modifier else Modifier.padding(top = 17.dp))
-                )
-            }
-        }
+                .navigationBarsPadding().padding(horizontal = 8.dp).padding(bottom = 64.dp)
+                .height(animatedSheetHeight)
+        )
     }
 }
 
