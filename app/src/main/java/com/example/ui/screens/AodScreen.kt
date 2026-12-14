@@ -128,8 +128,8 @@ fun AodScreen(
         else -> 6 to -4
     }
 
-    val live = telemetry.isLiveGpsActive && !telemetry.isLocationFallback
-    val speedVal = if (!live || !telemetry.reliableSpeed) -1 else if (useMetricUnits) telemetry.speedKmh else (telemetry.speedKmh * 0.621371f).toInt()
+    val live = telemetry.hasTrustedMapPosition
+    val speedVal = if (!telemetry.isLiveGpsActive || telemetry.isLocationFallback || !telemetry.reliableSpeed) -1 else if (useMetricUnits) telemetry.speedKmh else (telemetry.speedKmh * 0.621371f).toInt()
     val unit = if (useMetricUnits) "KM/H" else "MPH"
     val accent = ElectricCyan.copy(alpha = 0.78f)
     val warning = HudProjectionPolicy.isOverspeed(telemetry, overspeedThresholdKmh)

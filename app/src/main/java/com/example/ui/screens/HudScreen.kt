@@ -285,7 +285,7 @@ fun HudScreen(
             val ribbon: @Composable (Modifier) -> Unit = { slot ->
                 // Genuine street graph instead of an isolated route line. Texture-backed native
                 // map remains inside the same mirror/scale/tilt transform as the other instruments.
-                val live = telemetry.isLiveGpsActive && !telemetry.isLocationFallback
+                val live = telemetry.hasTrustedMapPosition
                 Box(slot, contentAlignment = Alignment.Center) {
                     if (currentLocation != null) NativeMapLibreView(
                         currentLocation = currentLocation,

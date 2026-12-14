@@ -670,7 +670,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                         )
                         val latLon = reading.latitude to reading.longitude
                         _telemetry.update { current ->
-                            val hasTravelBearing = isFreshLiveFix && reading.reliableSpeed && reading.hasBearing && reading.speedKmh >= 5
+                            val hasTravelBearing = isTrustedNavigationFix(isFreshLiveFix, fixAgeMillis, reading.accuracyMeters) &&
+                                reading.reliableSpeed && reading.hasBearing && reading.speedKmh >= 5
                             val stableHeading = if (hasTravelBearing && !current.hasLiveTravelBearing) reading.bearingDeg.mod(360)
                             else if (hasTravelBearing) {
                                 GpsReadingPolicy.stabilizedHeading(

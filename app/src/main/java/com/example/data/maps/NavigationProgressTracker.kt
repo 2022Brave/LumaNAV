@@ -49,7 +49,8 @@ class NavigationProgressTracker(
 
     fun update(match: RouteMatch, accuracy: Float?, distanceToEndpoint: Double, now: Long): NavigationProgress? {
         if (!isTrustedNavigationFix(true, 0L, accuracy) || !routeMeters.isFinite() || routeMeters <= 0.0 ||
-            !match.progressFraction.isFinite() || !match.distanceToRouteMeters.isFinite() ||
+            !match.progressFraction.isFinite() || match.progressFraction !in 0.0..1.0 ||
+            !match.distanceToRouteMeters.isFinite() || match.distanceToRouteMeters < 0.0 ||
             match.distanceToRouteMeters > maxOf(30.0, accuracy!! * 1.5)) {
             invalidateFix()
             return null
@@ -67,7 +68,7 @@ class NavigationProgressTracker(
         along = maxOf(along, projected)
         while (stepIndex < steps.size && along > steps[stepIndex].distanceFromStartMeters + 15.0) stepIndex++
         val remaining = (routeMeters - along).coerceAtLeast(0.0)
-        val nearEnd = remaining <= 35.0 && routeMeters - projected <= 35.0 && distanceToEndpoint.isFinite() && distanceToEndpoint <= 35.0 && accuracy <= 20f
+        val nearEnd = remaining <= 35.0 && routeMeters - projected <= 35.0 && distanceToEndpoint.isFinite() && distanceToEndpoint in 0.0..35.0 && accuracy <= 20f
         if (nearEnd) {
             if (nearEndSince == null) nearEndSince = now
             arrivalFixes++

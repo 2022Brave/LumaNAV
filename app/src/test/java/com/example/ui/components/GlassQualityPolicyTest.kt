@@ -12,6 +12,9 @@ class GlassQualityPolicyTest {
         assertEquals(GlassQuality.LAYERED, chooseGlassQuality(36, true, false, 0, false, 60, 60f))
         assertEquals(GlassQuality.FLAT, chooseGlassQuality(36, true, false, 0, false, 30, 120f))
     }
+    @Test fun unknownThermalStateCannotEnableOpticalShader() {
+        assertEquals(GlassQuality.LAYERED, chooseGlassQuality(36, true, false, -1, false, 120))
+    }
     @Test fun legacyAndSoftwareFallback() {
         assertEquals(GlassQuality.LAYERED, chooseGlassQuality(30, true, false, 0, false, 120))
         assertEquals(GlassQuality.LAYERED, chooseGlassQuality(36, false, false, 0, false, 120))

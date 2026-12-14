@@ -194,7 +194,10 @@ data class VehicleTelemetry(
     val nextTurnLanes: List<com.example.data.maps.NavigationLane> = emptyList(),
     val hasLiveTravelBearing: Boolean = false,
     val weatherObservedAtMs: Long = 0L
-)
+) {
+    val hasTrustedMapPosition: Boolean get() = isLiveGpsActive && !isLocationFallback &&
+        gpsAccuracyMeters?.let { it.isFinite() && it in 0f..35f } == true
+}
 
 object AuvionyxSampleData {
     // Official brand cyan/ice/deep blue palette used across all default media tracks (no purple/magenta)

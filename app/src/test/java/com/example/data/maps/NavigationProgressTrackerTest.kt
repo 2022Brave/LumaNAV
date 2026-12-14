@@ -43,6 +43,14 @@ class NavigationProgressTrackerTest {
         val tracker = NavigationProgressTracker(1000.0, 10, listOf(RouteManeuver(100.0,"A","Turn left")))
         assertNull(tracker.update(match(.13), 8f, 870.0, 1000L)!!.maneuver)
     }
+    @Test fun invalidGeometryAndEndpointCannotAdvanceOrArrive() {
+        val tracker = NavigationProgressTracker(100.0, 1, emptyList())
+        assertNull(tracker.update(match(1.2), 8f, 5.0, 1000L))
+        assertNull(tracker.update(match(.99, -1.0), 8f, 5.0, 2000L))
+        assertFalse(tracker.update(match(.99), 8f, -1.0, 3000L)!!.arrived)
+        assertFalse(tracker.update(match(.99), 8f, -1.0, 5000L)!!.arrived)
+        assertFalse(tracker.update(match(.99), 8f, -1.0, 7000L)!!.arrived)
+    }
     @Test fun poorFixAndOffRouteCannotAdvance() {
         val tracker = NavigationProgressTracker(1000.0, 10, emptyList())
         assertNull(tracker.update(match(.1), null, 900.0, 1000L))

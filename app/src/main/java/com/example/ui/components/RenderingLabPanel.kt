@@ -120,7 +120,7 @@ internal fun RenderingLabPanel(parked: Boolean, accent: Color) {
             Text(if (expanded) "Hide rendering lab" else "Rendering lab & diagnostics", color = accent)
         }
         if (expanded) {
-            Text("Parked testing only. Frame metrics describe this window, not MapLibre FPS or GPU utilization.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            Text("Parked testing only. Window frame metrics and prior map motion-callback cadence are separate. Neither measures GPU utilization or guarantees displayed FPS.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = {
                 report = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}\n" +
                     "Display: ${perf.activeWidth} × ${perf.activeHeight} @ ${perf.activeHz} Hz · map cap ${perf.decision.mapFps} FPS\n" +

@@ -338,7 +338,7 @@ private fun LandscapeCockpitSurface(
             .coerceIn(92.dp, if (highway) 190.dp else 280.dp)
         val instrumentHeight = (maxHeight - mediaInset - 62.dp).coerceIn(48.dp, if (highway) 180.dp else 245.dp)
         val guidanceWidth = minOf(cockpitWidth * 0.46f, (cockpitWidth - instrumentWidth - 82.dp).coerceAtLeast(80.dp), 400.dp)
-        val live = telemetry.isLiveGpsActive && !telemetry.isLocationFallback
+        val live = telemetry.hasTrustedMapPosition
 
         // A single MapLibre surface fills the cockpit, including the area behind the speed pod.
         // Attribution stays above the floating media bar; no map bitmap capture or live blur.
@@ -516,7 +516,7 @@ private fun SmartphonePortraitDriveDashboard(
             headingDegrees = telemetry.headingDegrees,
             accent = ElectricCyan,
             travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing },
-            livePosition = telemetry.isLiveGpsActive && !telemetry.isLocationFallback,
+            livePosition = telemetry.hasTrustedMapPosition,
             navigating = mapsPulse.isNavigating,
             trustedSpeedKmh = telemetry.speedKmh.takeIf { telemetry.reliableSpeed },
             nextTurnDistance = telemetry.nextTurnDistanceLabel,
