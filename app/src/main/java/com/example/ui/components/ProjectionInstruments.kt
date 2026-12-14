@@ -44,6 +44,8 @@ internal fun ProjectionSpeed(speed: Int, unit: String, accent: Color, warning: S
         val textSize = minOf(fit, fit * 0.95f * scale.coerceIn(0.85f, 1.2f)) / fontScale
         val numberSize = textSize.coerceAtLeast(12f).sp
         val arcDiameter = minOf(maxWidth, maxHeight)
+        // Capture the constraints in the Box scope before entering ColumnScope.
+        val showSpeedStatus = maxHeight >= 100.dp
         if (arcMaximum != null && arcDiameter >= 64.dp) Canvas(Modifier.size(arcDiameter)) {
             val stroke = (arcDiameter.value * 0.028f).coerceIn(4f, 9f).dp.toPx()
             val inset = stroke * 1.7f
@@ -79,7 +81,7 @@ internal fun ProjectionSpeed(speed: Int, unit: String, accent: Color, warning: S
                 style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum", shadow = if (glow > 0f)
                     Shadow(accent.copy(alpha = 0.5f * glow), Offset.Zero, 9f * glow) else null))
             Text(unit, color = accent, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-            if (warning.isBlank() && speed < 0 && status != null && maxHeight >= 100.dp)
+            if (warning.isBlank() && speed < 0 && status != null && showSpeedStatus)
                 Text(status, color = accent.copy(alpha = 0.82f), fontSize = 10.sp, maxLines = 1)
             if (warning.isNotBlank()) Text(warning, color = accent, fontSize = 10.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
