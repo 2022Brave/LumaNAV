@@ -41,6 +41,13 @@ class DisplayPerformancePolicyTest {
         }
     }
 
+    @Test fun criticalHeatFurtherLimitsMapWithoutDisablingGuidance() {
+        val result = decide(PerformanceProfile.MAXIMUM, thermal = 4)
+        assertEquals(20, result.mapFps)
+        assertTrue(result.reduceMotion)
+        assertEquals(0, result.requestedModeId)
+    }
+
     @Test fun batterySaverAndModerateHeatRespectSixtyHz() {
         assertEquals(30, decide(PerformanceProfile.MAXIMUM, saver = true).mapFps)
         assertEquals(30, decide(PerformanceProfile.MAXIMUM, thermal = 2).mapFps)

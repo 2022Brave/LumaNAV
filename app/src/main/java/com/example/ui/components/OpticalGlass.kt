@@ -68,8 +68,9 @@ half4 main(float2 p) {
     float opposite = clamp(dot(n, float2(0.6, 0.8)), 0.0, 1.0);
     float crest = exp(-abs(d + 1.5) / max(1.0, bevel * 0.13));
     float sheen = pow(clamp(1.0 - p.y / max(bounds.y, 1.0), 0.0, 1.0), 4.0);
-    float a = clamp(0.035 + 0.04 * sheen + edge * (0.09 + lit * 0.18) +
-        crest * (0.07 + lit * 0.23 + opposite * 0.05), 0.0, 0.55);
+    float innerCrest = exp(-abs(d + bevel * 0.42) / max(1.0, bevel * 0.16));
+    float a = clamp(0.025 + 0.035 * sheen + edge * (0.075 + lit * 0.18) +
+        crest * (0.07 + lit * 0.25 + opposite * 0.05) + innerCrest * lit * 0.06, 0.0, 0.55);
     float3 rgb = mix(float3(0.72, 0.76, 0.79), tint, 0.12);
     rgb = mix(rgb, float3(0.98, 1.0, 1.0), clamp(lit * edge + crest * 0.45, 0.0, 1.0));
     return half4(half3(rgb * a), half(a));
@@ -141,7 +142,8 @@ internal fun Modifier.opticalGlass(
             return@drawWithCache onDrawBehind { }
         }
         val corner = radius.toPx().coerceAtMost(size.minDimension / 2f).coerceAtLeast(0f)
-        val optical = quality == GlassQuality.OPTICAL && Build.VERSION.SDK_INT >= 33
+        val optical = quality == GlassQuality.OPTICAL && Build.VERSION.SDK_INT >= 33 &&
+            opticalLensAllowed(size.width, size.height)
         val lens = if (optical && Build.VERSION.SDK_INT >= 33)
             OpticalShaders.lens(size.width, size.height, corner, accent) else null
         val art = if (optical && Build.VERSION.SDK_INT >= 33 && artwork != null &&

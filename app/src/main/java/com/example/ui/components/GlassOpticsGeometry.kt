@@ -16,3 +16,7 @@ internal fun artworkOptics(width: Float, height: Float, radius: Float): ArtworkO
 internal fun artworkLensAllowed(width: Float, height: Float): Boolean =
     width.isFinite() && height.isFinite() && minOf(width, height) >= 32f &&
         width.toDouble() * height.toDouble() <= 1_250_000.0
+
+internal fun opticalLensAllowed(width: Float, height: Float): Boolean =
+    width.isFinite() && height.isFinite() && minOf(width, height) >= 16f &&
+        width.toDouble() * height.toDouble() <= 1_250_000.0

@@ -153,9 +153,7 @@ class MediaSessionBridge(private val context: Context) {
         val actions = runCatching { controller.playbackState?.actions ?: 0L }.getOrDefault(0L)
         val combinedToggle = MediaTransportDispatch.usesCombinedToggle(actions, action)
         val fallbackKey = if (combinedToggle) KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE else keyCode
-        val systemKey = if (MediaTransportDispatch.prefersMediaButton(actions, action) &&
-            (action == PlaybackState.ACTION_PLAY || action == PlaybackState.ACTION_PAUSE))
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE else fallbackKey
+        val systemKey = fallbackKey
         return MediaTransportDispatch.sendForAction(actions, action,
             sendNotification = { MediaNotificationActions.send(controller.packageName, controller.sessionToken, action) },
             sendCommand = { runCatching { command(controller.transportControls) }.isSuccess },
@@ -334,7 +332,9 @@ class MediaSessionBridge(private val context: Context) {
         return runCatching {
             val actions = controller.playbackState?.actions ?: 0L
             if (actions and PlaybackState.ACTION_SEEK_TO == 0L) return false
-            controller.transportControls.seekTo(positionMs)
+            val duration = controller.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+            if (duration <= 0L) return false
+            controller.transportControls.seekTo(positionMs.coerceIn(0L, duration))
             true
         }.getOrDefault(false)
     }

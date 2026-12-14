@@ -10,5 +10,7 @@ class CockpitOpticsBudgetTest {
         assertFalse(artworkLensAllowed(1920f,1080f))
         assertFalse(artworkLensAllowed(Float.NaN,300f))
         assertFalse(artworkLensAllowed(1000f,10f))
+        assertTrue(opticalLensAllowed(500f, 300f))
+        assertFalse(opticalLensAllowed(1920f, 1080f))
     }
 }

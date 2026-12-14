@@ -159,7 +159,7 @@ fun NativeMapLibreView(
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 online = hasValidatedInternet(context)
-                delay(2_000L)
+                delay(if (online) 5_000L else 2_000L)
             }
         }
     }
@@ -304,19 +304,7 @@ fun NativeMapLibreView(
                 }
                 // Use a real travel bearing only; the circle is the fallback.
                 runCatching {
-                    val bitmap = android.graphics.Bitmap.createBitmap(36, 36, android.graphics.Bitmap.Config.ARGB_8888)
-                    val canvas = android.graphics.Canvas(bitmap)
-                    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-                    val arrow = android.graphics.Path().apply {
-                        moveTo(18f, 3f); lineTo(30f, 31f); lineTo(18f, 25f); lineTo(6f, 31f); close()
-                    }
-                    paint.color = android.graphics.Color.WHITE
-                    paint.style = android.graphics.Paint.Style.STROKE
-                    paint.strokeWidth = 3f
-                    canvas.drawPath(arrow, paint)
-                    paint.style = android.graphics.Paint.Style.FILL
-                    paint.color = android.graphics.Color.rgb(0, 217, 245)
-                    canvas.drawPath(arrow, paint)
+                    val bitmap = createVehicleMarker(compact = ambientMode || wireframeMode || experimentalPreview)
                     style.addImage("lumanav-bearing-arrow", bitmap)
                     style.addLayer(SymbolLayer("lumanav-bearing-layer", POSITION_SOURCE_ID).withProperties(
                         org.maplibre.android.style.layers.PropertyFactory.iconImage("lumanav-bearing-arrow"),

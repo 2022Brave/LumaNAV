@@ -48,6 +48,15 @@ class ExternalJourneySummaryTest {
         assertNull(guidance.remainingDistanceKm)
     }
 
+    @Test fun collapsedSummaryIsNotMisreadAsNextTurn() {
+        val guidance = LiveGoogleMapsSyncBridge.parseNavigationNotification(
+            "com.google.android.apps.maps", "Turn left onto NH 19", "12 km left · ETA 14:25"
+        )!!
+        assertEquals("--", guidance.nextTurnDistanceLabel)
+        assertEquals(12f, guidance.remainingDistanceKm!!, 0.001f)
+        assertEquals("14:25", guidance.etaTimeLabel)
+    }
+
     @Test fun actualDistanceLeftSummaryRemainsValid() {
         val guidance = LiveGoogleMapsSyncBridge.parseNavigationNotification(
             "com.google.android.apps.maps", "2 km", "Turn right onto NH 19",
