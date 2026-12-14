@@ -1,6 +1,9 @@
 package com.example.core
 
 import android.content.Context
+import android.app.DownloadManager
+import android.os.Environment
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -28,7 +31,9 @@ data class AppUpdateState(
     val releaseNotes: String = "",
     val apkUrl: String? = null,
     val statusMessage: String = "Not checked yet",
-    val updateAvailable: Boolean = false
+    val updateAvailable: Boolean = false,
+    val downloadReady: Boolean = false,
+    val latestCode: Int = -1
 )
 
 object UpdateManager {
@@ -42,6 +47,8 @@ object UpdateManager {
     fun check(context: Context, force: Boolean = false) {
         if (mutableState.value.checking) return
         scope.launch {
+            refreshDownload(context)
+            if (mutableState.value.downloading || mutableState.value.downloadReady) return@launch
             mutableState.value = mutableState.value.copy(
                 checking = true,
                 statusMessage = "Checking LumaNAV development updates…"
@@ -70,6 +77,7 @@ object UpdateManager {
                 AppUpdateState(
                     currentVersion = BuildConfig.VERSION_NAME,
                     latestVersion = tag,
+                    latestCode = latestCode ?: -1,
                     releaseNotes = release.optString("body").ifBlank { "No release notes provided." },
                     apkUrl = apkUrl,
                     updateAvailable = latestIsNewer && apkUrl != null,
@@ -203,75 +211,169 @@ object UpdateManager {
             .getOrDefault(body.take(180))
     }
 
-    fun downloadAndInstall(context: Context) {
-        val url = mutableState.value.apkUrl ?: return
-        if (mutableState.value.downloading) return
-        scope.launch {
-            mutableState.value = mutableState.value.copy(downloading = true, downloadProgress = 0)
-            val result = runCatching {
-                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 15_000
-                    readTimeout = 30_000
-                    setRequestProperty("User-Agent", "LumaNAV-Android")
+    private fun preferences(context: Context) = context.getSharedPreferences("lumanav_ota_download", Context.MODE_PRIVATE)
+    private fun manager(context: Context) = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+
+    private fun downloadFile(context: Context, name: String): File? {
+        if (!name.matches(Regex("lumanav-[0-9]+[.]apk"))) return null
+        val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: return null
+        return File(File(dir, "lumanav-updates"), name)
+    }
+
+    /** Called from the resumed activity only. Android owns the transfer even with the screen off. */
+    suspend fun refreshDownload(context: Context) = withContext(Dispatchers.IO) { refreshStoredDownload(context.applicationContext) }
+
+    @Synchronized
+    private fun refreshStoredDownload(context: Context) {
+        val prefs = preferences(context)
+        val id = prefs.getLong("id", -1L)
+        if (id < 0L) return
+        val code = prefs.getInt("code", -1)
+        val version = prefs.getString("version", null)
+        if ((code > 0 && code <= BuildConfig.VERSION_CODE) || version == BuildConfig.VERSION_NAME) {
+            runCatching { manager(context).remove(id) }
+            prefs.edit().clear().apply()
+            mutableState.value = AppUpdateState()
+            return
+        }
+        val file = downloadFile(context, prefs.getString("file", "").orEmpty())
+        val snapshot = mutableState.value.copy(
+            latestVersion = version, latestCode = code,
+            releaseNotes = prefs.getString("notes", "").orEmpty(),
+            apkUrl = prefs.getString("url", null), updateAvailable = true, checking = false
+        )
+        runCatching {
+            manager(context).query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+                if (cursor == null || !cursor.moveToFirst()) {
+                    prefs.edit().clear().apply()
+                    mutableState.value = snapshot.copy(downloading = false, downloadReady = false,
+                        downloadProgress = 0, statusMessage = "Download no longer available · retry")
+                    return
                 }
-                val apkFile = File(context.cacheDir, "lumanav-update.apk")
-                try {
-                    val total = connection.contentLengthLong
-                    connection.inputStream.use { input ->
-                        apkFile.outputStream().use { output ->
-                            val buffer = ByteArray(16 * 1024)
-                            var copied = 0L
-                            while (true) {
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                output.write(buffer, 0, count)
-                                copied += count
-                                val progress = if (total > 0) ((copied * 100) / total).toInt() else 0
-                                mutableState.value = mutableState.value.copy(downloadProgress = progress.coerceIn(0, 100))
-                            }
+                val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                val bytes = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                val percent = if (total > 0L) (bytes.toDouble() / total * 100).toInt().coerceIn(0, 100) else 0
+                when (status) {
+                    DownloadManager.STATUS_SUCCESSFUL -> {
+                        if (file?.isFile == true && file.length() > 0L) {
+                            mutableState.value = snapshot.copy(downloading = false, downloadReady = true,
+                                downloadProgress = 100, statusMessage = "Ready to install")
+                        } else {
+                            prefs.edit().clear().apply()
+                            mutableState.value = snapshot.copy(downloading = false, downloadReady = false,
+                                downloadProgress = 0, statusMessage = "Downloaded file missing · retry")
                         }
                     }
-                } finally {
-                    connection.disconnect()
-                }
-                withContext(Dispatchers.Main) {
-                    val packageManager = context.packageManager
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                        !packageManager.canRequestPackageInstalls()
-                    ) {
-                        mutableState.value = mutableState.value.copy(
-                            downloading = false,
-                            statusMessage = "Enable Install unknown apps for LumaNAV, then tap Install Update again."
-                        )
-                        val permissionIntent = Intent(
-                            android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                            Uri.parse("package:${context.packageName}")
-                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        context.startActivity(permissionIntent)
-                    } else {
-                        val uri = FileProvider.getUriForFile(
-                            context,
-                            "${context.packageName}.fileprovider",
-                            apkFile
-                        )
-                        val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                            setDataAndType(uri, APK_MIME)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        context.startActivity(installIntent)
-                        mutableState.value = mutableState.value.copy(
-                            downloading = false,
-                            downloadProgress = 100,
-                            statusMessage = "APK downloaded. Android installer opened."
-                        )
+                    DownloadManager.STATUS_FAILED -> {
+                        val reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+                        runCatching { manager(context).remove(id) }
+                        prefs.edit().clear().apply()
+                        mutableState.value = snapshot.copy(downloading = false, downloadReady = false,
+                            downloadProgress = 0, statusMessage = "Download failed ($reason) · retry")
                     }
+                    else -> mutableState.value = snapshot.copy(downloading = true, downloadReady = false,
+                        downloadProgress = percent, statusMessage = if (status == DownloadManager.STATUS_PAUSED)
+                            "Waiting for network or system download conditions" else "Downloading in background")
                 }
             }
-            if (result.isFailure) {
-                mutableState.value = mutableState.value.copy(
-                    downloading = false,
-                    statusMessage = "Download failed: ${result.exceptionOrNull()?.message ?: "unknown error"}"
-                )
+        }.onFailure {
+            android.util.Log.w("LumaNAV-Updater", "Download status query failed", it)
+        }
+    }
+
+    @Synchronized
+    fun downloadAndInstall(context: Context) {
+        val app = context.applicationContext
+        val snapshot = mutableState.value
+        if (snapshot.checking || snapshot.downloading) return
+        if (snapshot.downloadReady) {
+            scope.launch { installDownloaded(app) }
+            return
+        }
+        val url = snapshot.apkUrl ?: return
+        val version = snapshot.latestVersion ?: return
+        if (!snapshot.updateAvailable) return
+        mutableState.value = snapshot.copy(downloading = true, downloadProgress = 0,
+            downloadReady = false, statusMessage = "Queuing background download")
+        scope.launch {
+            runCatching {
+                val uri = Uri.parse(url)
+                require(uri.scheme == "https" && uri.host == "github.com" &&
+                    uri.path.orEmpty().startsWith("/2022Brave/LumaNAV/releases/download/")) {
+                    "Unexpected update source"
+                }
+                val prefs = preferences(app)
+                val existing = prefs.getLong("id", -1L)
+                if (existing >= 0L) {
+                    refreshStoredDownload(app)
+                    return@launch
+                }
+                val filename = "lumanav-${System.currentTimeMillis()}.apk"
+                val file = downloadFile(app, filename) ?: error("Update storage unavailable")
+                check(file.parentFile?.let { it.isDirectory || it.mkdirs() } == true)
+                val request = DownloadManager.Request(uri)
+                    .setTitle("LumaNAV $version")
+                    .setDescription("Software update")
+                    .setMimeType(APK_MIME)
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalFilesDir(app, Environment.DIRECTORY_DOWNLOADS, "lumanav-updates/$filename")
+                val id = manager(app).enqueue(request)
+                if (!prefs.edit().putLong("id", id).putString("version", version)
+                        .putInt("code", snapshot.latestCode).putString("url", url)
+                        .putString("notes", snapshot.releaseNotes).putString("file", filename).commit()) {
+                    manager(app).remove(id)
+                    error("Could not save download information")
+                }
+                refreshStoredDownload(app)
+            }.onFailure { error ->
+                mutableState.value = snapshot.copy(downloading = false, downloadReady = false,
+                    statusMessage = "Download failed: ${error.message ?: "unknown error"}")
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private suspend fun installDownloaded(context: Context) {
+        val prefs = preferences(context)
+        val file = downloadFile(context, prefs.getString("file", "").orEmpty())
+        val pm = context.packageManager
+        val result = runCatching {
+            require(file?.isFile == true) { "Downloaded file missing" }
+            val apk = requireNotNull(file)
+            val archive = pm.getPackageArchiveInfo(apk.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
+                ?: error("Invalid APK")
+            val installed = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            require(archive.packageName == context.packageName && archive.longVersionCode > installed.longVersionCode &&
+                (prefs.getInt("code", -1) <= 0 || archive.longVersionCode == prefs.getInt("code", -1).toLong())) {
+                "Unexpected APK package or version"
+            }
+            val installedSigners = installed.signingInfo?.apkContentsSigners?.toSet().orEmpty()
+            val archiveSigners = archive.signingInfo?.apkContentsSigners?.toSet().orEmpty()
+            require(installedSigners.isNotEmpty() && installedSigners == archiveSigners) { "Signing certificate mismatch" }
+            apk
+        }
+        if (result.isFailure) {
+            val id = prefs.getLong("id", -1L)
+            if (id >= 0L) runCatching { manager(context).remove(id) }
+            prefs.edit().clear().apply()
+            mutableState.value = mutableState.value.copy(downloadReady = false, downloading = false,
+                downloadProgress = 0, statusMessage = "Update verification failed · retry")
+            return
+        }
+        withContext(Dispatchers.Main) {
+            runCatching {
+                if (!pm.canRequestPackageInstalls()) {
+                    mutableState.value = mutableState.value.copy(statusMessage = "Allow installation, then tap Install update again")
+                    context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } else {
+                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", result.getOrThrow())
+                    context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, APK_MIME)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }.onFailure {
+                mutableState.value = mutableState.value.copy(statusMessage = "Could not open installer · retry")
             }
         }
     }

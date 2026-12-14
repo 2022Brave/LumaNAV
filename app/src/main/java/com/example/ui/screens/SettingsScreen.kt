@@ -624,84 +624,17 @@ private fun PermissionRow(
 private fun SoftwareUpdatesCard() {
     val context = LocalContext.current
     val update by UpdateManager.state.collectAsState()
-    var notesExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (update.latestVersion == null && !update.checking) {
-            UpdateManager.check(context.applicationContext)
-        }
+        UpdateManager.refreshDownload(context.applicationContext)
+        if (UpdateManager.state.value.latestVersion == null) UpdateManager.check(context.applicationContext)
     }
-    GlassCard(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(10.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Software Updates", color = GlassWhite, style = MaterialTheme.typography.titleLarge)
-            Text(update.statusMessage, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-            Text("Installed version · ${update.currentVersion}", color = GlassWhite, style = MaterialTheme.typography.bodyMedium)
-            update.latestVersion?.let {
-                Text("Latest release · $it", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
-            }
-            if (update.releaseNotes.isNotBlank()) {
-                Text(if (notesExpanded) "Hide release notes" else "View release notes", color = GlassWhite,
-                    style = MaterialTheme.typography.labelLarge, modifier = Modifier.fillMaxWidth().clickable { notesExpanded = !notesExpanded }.padding(vertical = 10.dp))
-            }
-            if (notesExpanded && update.releaseNotes.isNotBlank()) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = Color(0x66101822),
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, LocalAuvionyxPalette.current.accentPrimary.copy(alpha = 0.28f))
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text("What's New in This Update", color = GlassWhite, style = MaterialTheme.typography.titleMedium)
-                        Column(
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 190.dp).verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            update.releaseNotes.lineSequence().map { it.trim() }
-                                .filter { it.isNotBlank() && it.removePrefix("#").trim() != "What's New in This Update" }
-                                .forEach { line ->
-                                    val cleanLine = line.removePrefix("#").trim()
-                                    val isBullet = cleanLine.startsWith("- ") || cleanLine.startsWith("* ") || cleanLine.startsWith("• ")
-                                    Text(
-                                        text = if (isBullet) "•  " + cleanLine.drop(2).trim() else cleanLine,
-                                        color = if (isBullet) GlassWhite else TextSecondary,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                        }
-                    }
-                }
-            }
-            if (update.downloading) {
-                LinearProgressIndicator(
-                    progress = { update.downloadProgress / 100f },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text("${update.downloadProgress}% downloaded", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
-            }
-            Button(
-                onClick = {
-                    if (update.updateAvailable) UpdateManager.downloadAndInstall(context.applicationContext)
-                    else UpdateManager.check(context.applicationContext, force = true)
-                },
-                enabled = !update.checking && !update.downloading,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    when {
-                        update.downloading -> "Downloading…"
-                        update.updateAvailable -> "Download & Install"
-                        update.checking -> "Checking…"
-                        else -> "Check for Updates"
-                    }
-                )
-            }
+    com.example.ui.components.UpdateReleasePanel(
+        state = update,
+        onAction = {
+            if (update.updateAvailable) UpdateManager.downloadAndInstall(context.applicationContext)
+            else UpdateManager.check(context.applicationContext, force = true)
         }
-    }
+    )
 }
 
 

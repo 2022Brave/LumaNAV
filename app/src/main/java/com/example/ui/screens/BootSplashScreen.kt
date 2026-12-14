@@ -1,190 +1,49 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.rememberInfiniteTransition
-import com.example.ui.components.LumaNavLogo
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.R
-import com.example.ui.theme.DeepBlue
-import com.example.ui.theme.ElectricCyan
-import com.example.ui.theme.IceBlue
+import androidx.compose.ui.unit.sp
+import com.example.ui.components.LumaNavLogo
+import com.example.ui.components.LumaMotion
 import com.example.ui.theme.LocalAuvionyxMotion
-import com.example.ui.theme.ObsidianBlack
-import com.example.ui.theme.TextMuted
+import com.example.ui.theme.SpaceGroteskFontFamily
 import kotlinx.coroutines.delay
-import kotlin.math.PI
-import kotlin.math.sin
 
 @Composable
-fun BootSplashScreen(
-    onBootComplete: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val reducedMotion = LocalAuvionyxMotion.current.reducedMotion
-    val wakeProgress = remember { Animatable(0f) }
-    val lockupAlpha = remember { Animatable(0f) }
-    val ambient = rememberInfiniteTransition(label = "lumanav_splash_ambient")
-    val animatedLogoPulse by ambient.animateFloat(
-        initialValue = 0.985f,
-        targetValue = 1.018f,
-        animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "logoPulse"
-    )
-    val animatedGlowPulse by ambient.animateFloat(
-        initialValue = 0.24f,
-        targetValue = 0.62f,
-        animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "glowPulse"
-    )
-    val logoPulse = if (reducedMotion) 1f else animatedLogoPulse
-    val glowPulse = if (reducedMotion) 0.28f else animatedGlowPulse
-
-    LaunchedEffect(reducedMotion) {
-        if (reducedMotion) {
-            wakeProgress.snapTo(1f)
-            lockupAlpha.animateTo(1f, tween(300))
-            delay(250L)
-            onBootComplete()
-        } else {
-            wakeProgress.animateTo(1f, tween(650, easing = FastOutSlowInEasing))
-            lockupAlpha.animateTo(1f, tween(500, easing = FastOutSlowInEasing))
-            delay(350L)
-            lockupAlpha.animateTo(0f, tween(300, easing = FastOutSlowInEasing))
-            onBootComplete()
+fun BootSplashScreen(onBootComplete: () -> Unit, modifier: Modifier = Modifier) {
+    val reduced = LocalAuvionyxMotion.current.reducedMotion
+    val reveal = remember { Animatable(if (reduced) 1f else 0f) }
+    val finish by rememberUpdatedState(onBootComplete)
+    LaunchedEffect(reduced) {
+        if (!reduced) {
+            reveal.animateTo(1f, tween(420, easing = LumaMotion.LaminarEasing))
+            delay(110L)
         }
+        finish()
     }
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(ObsidianBlack)
-            .padding(24.dp)
-    ) {
-        // Wake / Arc-build cyan light streak behind lockup
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(220.dp)
-                .align(Alignment.Center)
-        ) {
-            val w = size.width
-            val h = size.height
-            val progress = wakeProgress.value
-            val maxSteps = (48 * progress).toInt().coerceAtLeast(2)
-            val path = Path()
-            for (i in 0..maxSteps) {
-                val t = i / 48f
-                val x = w * t
-                val wave = sin(t * PI * 2.2f).toFloat() * (h * 0.24f) * sin(t * PI).toFloat()
-                val y = h * 0.55f - wave
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            }
-            drawPath(
-                path = path,
-                brush = Brush.horizontalGradient(listOf(Color.Transparent, DeepBlue, ElectricCyan, IceBlue)),
-                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
-            )
-            if (progress > 0.1f && progress < 0.98f) {
-                val tipX = w * progress
-                val tipY = h * 0.55f - sin(progress * PI * 2.2f).toFloat() * (h * 0.24f) * sin(progress * PI).toFloat()
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(ElectricCyan, Color.Transparent),
-                        center = Offset(tipX, tipY),
-                        radius = 28.dp.toPx()
-                    ),
-                    radius = 28.dp.toPx(),
-                    center = Offset(tipX, tipY)
-                )
-            }
+    BoxWithConstraints(modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        val markSize = minOf(maxWidth * 0.28f, maxHeight * 0.42f, 132.dp)
+        Column(horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.graphicsLayer {
+                alpha = 0.35f + 0.65f * reveal.value
+                scaleX = 0.96f + 0.04f * reveal.value
+                scaleY = scaleX
+                translationY = (1f - reveal.value) * 8.dp.toPx()
+            }) {
+            LumaNavLogo(contentDescription = "LumaNAV", modifier = Modifier.size(markSize))
+            Spacer(Modifier.height(12.dp))
+            Text("LumaNAV", color = Color(0xFFE9EEF0), fontFamily = SpaceGroteskFontFamily,
+                fontSize = 29.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
         }
-
-        // Cyan halo breathing behind the logo.
-        Canvas(
-            modifier = Modifier
-                .size(340.dp)
-                .align(Alignment.Center)
-        ) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(ElectricCyan.copy(alpha = glowPulse), DeepBlue.copy(alpha = glowPulse * 0.28f), Color.Transparent),
-                    radius = size.minDimension * 0.48f
-                ),
-                radius = size.minDimension * 0.48f
-            )
-        }
-
-        // Animated logo reveal: scale-up, slight tilt correction, then a gentle breathing pulse.
-        Column(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .graphicsLayer {
-                    alpha = lockupAlpha.value
-                    val entrance = 0.72f + 0.28f * lockupAlpha.value
-                    scaleX = entrance * logoPulse
-                    scaleY = entrance * logoPulse
-                    rotationZ = (1f - lockupAlpha.value) * -5.5f
-                },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            // Animate the official uploaded LumaNav logo itself, rather than a substitute mark.
-            LumaNavLogo(
-                contentDescription = "LumaNAV",
-                modifier = Modifier
-                    .size(224.dp)
-                    .graphicsLayer {
-                        alpha = wakeProgress.value.coerceIn(0f, 1f)
-                        scaleX = 0.78f + 0.22f * wakeProgress.value * logoPulse
-                        scaleY = 0.78f + 0.22f * wakeProgress.value * logoPulse
-                        rotationZ = (1f - wakeProgress.value) * -7f
-                    }
-            )
-            Spacer(Modifier.height(18.dp))
-            Text(
-                text = buildString { append("Luma"); append("NAV") },
-                style = MaterialTheme.typography.headlineLarge,
-                color = ElectricCyan
-            )
-            Spacer(Modifier.height(7.dp))
-            Text(
-                text = stringResource(id = R.string.brand_tagline).uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                color = TextMuted
-            )
-        }
-
     }
 }

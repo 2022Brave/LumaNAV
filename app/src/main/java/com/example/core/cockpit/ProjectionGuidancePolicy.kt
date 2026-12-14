@@ -13,6 +13,9 @@ internal object ProjectionGuidancePolicy {
         if (external && instruction.equals("Waiting for instruction", true)) {
             return Presentation(false, null, "WAITING FOR NEXT TURN")
         }
+        if (!external && instruction.equals("Rechecking route position", true)) {
+            return Presentation(false, null, "RECHECKING ROUTE POSITION")
+        }
         val validDistance = distance?.trim()?.takeIf { it.isNotBlank() && it !in setOf("--", "—") }
         val status = if (external) source?.takeIf { it.isNotBlank() } ?: "EXTERNAL GUIDANCE" else "GUIDANCE"
         return Presentation(instruction.isNotBlank(), validDistance, status)
