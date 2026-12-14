@@ -74,7 +74,7 @@ internal fun LandscapeTelemetryPager(
             when (page) {
                 0 -> PrecisionSpeedInstrument(
                     speed = speedDisplay, maxSpeed = maxSpeed, unit = speedUnit,
-                    live = telemetry.isLiveGpsActive && !telemetry.isLocationFallback && telemetry.reliableSpeed, heading = telemetry.headingCardinal,
+                    live = telemetry.isLiveGpsActive && !telemetry.isLocationFallback && telemetry.reliableSpeed, heading = if (telemetry.hasLiveTravelBearing && telemetry.isLiveGpsActive && !telemetry.isLocationFallback) telemetry.headingCardinal else "GPS LIVE",
                     accent = ringAccent, onOpenHud = onOpenHud, analog = analog, modifier = Modifier.fillMaxSize()
                 )
                 1 -> TelemetryPanel("TRIP COMPUTER", if (telemetry.isTripActive) "RECORDING · AUTO TRIP" else "WAITING FOR 15 KM/H") {
@@ -87,7 +87,7 @@ internal fun LandscapeTelemetryPager(
                 }
                 else -> TelemetryPanel("COMPASS & GPS", "LIVE POSITION STATUS") {
                     MetricGrid {
-                    MetricGridRow("HEADING", "${telemetry.headingCardinal} · %03d°".format(telemetry.headingDegrees),
+                    MetricGridRow("TRAVEL HEADING", if (telemetry.hasLiveTravelBearing && telemetry.isLiveGpsActive && !telemetry.isLocationFallback) "${telemetry.headingCardinal} · %03d°".format(telemetry.headingDegrees) else "UNAVAILABLE",
                         "ACCURACY", telemetry.gpsAccuracyMeters?.let { "± %.0f m".format(it) } ?: "ACQUIRING")
                     MetricGridRow("ALTITUDE", telemetry.altitudeMeters?.let { "%.0f m".format(it) } ?: "UNAVAILABLE",
                         "GPS STATUS", if (telemetry.isLiveGpsActive) "LIVE FIX" else "SEARCHING")
@@ -120,13 +120,13 @@ internal fun PrecisionSpeedInstrument(
     Surface(modifier.clickable(onClick = onOpenHud), color = Color.Transparent,
         shape = RoundedCornerShape(18.dp)) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(5.dp), contentAlignment = Alignment.Center) {
-            val diameter = minOf(maxWidth, maxHeight).coerceAtMost(240.dp)
+            val diameter = minOf(maxWidth, maxHeight).coerceAtMost(280.dp)
             val digits = if (live) speed.toString() else "—"
             val fontScale = LocalDensity.current.fontScale
             val numberSize = fitSpeedNumerals(diameter.value, digits.length, fontScale, analog)
             Box(Modifier.size(diameter), contentAlignment = Alignment.Center) {
                 if (analog) Canvas(Modifier.fillMaxSize()) {
-                    val stroke = 3.dp.toPx()
+                    val stroke = 5.dp.toPx()
                     val radius = (size.minDimension / 2f - 12.dp.toPx()).coerceAtLeast(1f)
                     val topLeft = Offset(center.x - radius, center.y - radius)
                     val arcSize = Size(radius * 2, radius * 2)
@@ -159,9 +159,8 @@ internal fun PrecisionSpeedInstrument(
 private fun TelemetryPanel(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         Modifier.fillMaxSize(),
-        color = Color.Black.copy(alpha = 0.36f),
-        shape = RoundedCornerShape(22.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, GlassWhite.copy(alpha = 0.22f))
+        color = Color.Transparent,
+        shape = RoundedCornerShape(22.dp)
     ) {
         Column(
             Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp),
@@ -195,7 +194,7 @@ private fun ColumnScope.MetricGridRow(
 @Composable
 private fun MetricGridCell(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
-        modifier.fillMaxSize().background(Color.White.copy(alpha = 0.035f), RoundedCornerShape(10.dp))
+        modifier.fillMaxSize().background(Color.White.copy(alpha = 0.025f), RoundedCornerShape(10.dp))
             .padding(horizontal = 7.dp, vertical = 3.dp),
         verticalArrangement = Arrangement.Center
     ) {

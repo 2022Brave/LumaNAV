@@ -272,27 +272,7 @@ fun MapsScreen(
                     border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
                     modifier = Modifier.testTag("maps_saved_places_chip")
                 ) {
-                    Text("SAVED · ${mapsPulse.savedPlaces.size}", color = accent, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp))
-                }
-                listOf("HOME", "WORK").forEach { quickPlace ->
-                    Surface(
-                        onClick = {
-                            val saved = mapsPulse.savedPlaces.firstOrNull { place ->
-                                place.name.equals(quickPlace, ignoreCase = true) ||
-                                    place.category.equals(quickPlace, ignoreCase = true)
-                            }
-                            if (saved != null) {
-                                onConfirmDestination(saved.toDestinationCandidate())
-                            } else {
-                                showSavedPlaces = true
-                            }
-                        },
-                        color = Color(0xFF0E1522),
-                        shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.dp, GlassWhite.copy(alpha = 0.12f))
-                    ) {
-                        Text(quickPlace, color = GlassWhite, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp))
-                    }
+                    Text("SAVED PLACES · ${mapsPulse.savedPlaces.size}", color = accent, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp))
                 }
                 Surface(
                     onClick = { onSearchPitStop("fuel station") },
@@ -694,26 +674,6 @@ fun MapsScreen(
                                     horizontalAlignment = Alignment.End,
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Surface(
-                                        onClick = {
-                                            onSaveDestination(place.toDestinationCandidate().copy(name = "Home", category = "Home"))
-                                            showSavedPlaces = false
-                                        },
-                                        color = DeepBlue.copy(alpha = 0.35f),
-                                        shape = RoundedCornerShape(8.dp)
-                                    ) {
-                                        Text("SET HOME", color = accent, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
-                                    }
-                                    Surface(
-                                        onClick = {
-                                            onSaveDestination(place.toDestinationCandidate().copy(name = "Work", category = "Work"))
-                                            showSavedPlaces = false
-                                        },
-                                        color = DeepBlue.copy(alpha = 0.35f),
-                                        shape = RoundedCornerShape(8.dp)
-                                    ) {
-                                        Text("SET WORK", color = accent, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
-                                    }
                                     IconButton(onClick = { onRemoveSavedPlace(place.id) }) {
                                         Icon(Icons.Outlined.DeleteOutline, contentDescription = "Remove saved place", tint = TextSecondary)
                                     }

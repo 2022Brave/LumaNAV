@@ -65,6 +65,9 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -158,8 +161,8 @@ fun MusicScreen(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact = maxHeight < 360.dp || maxWidth < 340.dp
             val sideBySide = isLandscapeWide && maxWidth >= 420.dp
-            val artSize = if (sideBySide) minOf(maxWidth * 0.36f, maxWidth - 260.dp, maxHeight - 20.dp, 320.dp)
-                else minOf(maxWidth * 0.84f, maxHeight * if (compact) 0.25f else 0.43f, 340.dp)
+            val artSize = if (sideBySide) minOf(maxWidth * 0.44f, maxWidth - 220.dp, maxHeight - 16.dp, 420.dp)
+                else minOf(maxWidth * 0.94f, maxHeight * if (compact) 0.27f else 0.49f, 420.dp)
             val art: @Composable () -> Unit = {
                 com.example.ui.components.MediaArtworkTile(
                     artwork, track, mediaState.isExternalSessionActive,
@@ -178,7 +181,7 @@ fun MusicScreen(
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            val largeControls = sideBySide && !compact && maxWidth - artSize >= 260.dp
+            val largeControls = if (sideBySide) maxWidth - artSize >= 260.dp else maxWidth >= 320.dp
             val controls: @Composable () -> Unit = {
                 MusicProgress(mediaState, duration, mediaAccent, onSeek, animatedWave = false)
                 MusicTransport(mediaState, mediaAccent, onToggleShuffle, onPrevTrack, onPlayPause, onNextTrack, onToggleRepeat, large = largeControls)
@@ -214,19 +217,25 @@ private fun MusicProgress(
     onSeek: (Int) -> Unit,
     animatedWave: Boolean = false
 ) {
+    val track = state.currentTrack
+    var draft by remember(track.title, track.artist, duration, state.externalAppLabel) { mutableStateOf<Float?>(null) }
+    val displayed = draft ?: state.effectivePositionSec.toFloat().coerceIn(0f, duration.toFloat())
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        if (animatedWave) {
-            WavyMusicProgressBar(state, duration, accent, onSeek)
-        } else GlassRangeSlider(
-            value = state.effectivePositionSec.toFloat().coerceIn(0f, duration.toFloat()),
-            onValueChange = { onSeek(it.toInt()) },
+        GlassRangeSlider(
+            value = displayed,
+            onValueChange = { draft = it },
+            onValueChangeFinished = {
+                draft?.let { onSeek(it.toInt().coerceIn(0, duration)) }
+                draft = null
+            },
             valueRange = 0f..duration.toFloat(),
             accent = accent,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            enabled = state.hasCockpitMedia && duration > 1
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(formatDuration(state.effectivePositionSec), style = MaterialTheme.typography.labelSmall, color = TextMuted)
-            Text(formatDuration(duration), style = MaterialTheme.typography.labelSmall, color = TextMuted)
+            Text(formatDuration(displayed.toInt()), style = MaterialTheme.typography.labelMedium, color = GlassWhite)
+            Text(formatDuration(duration), style = MaterialTheme.typography.labelMedium, color = TextSecondary)
         }
     }
 }

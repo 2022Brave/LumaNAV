@@ -55,18 +55,13 @@ internal fun GlassSegmentedControl(
     if (labels.isEmpty()) return
     val reduced = LocalAuvionyxMotion.current.reducedMotion
     val accent = LocalAuvionyxPalette.current.accentPrimary
-    val index by animateFloatAsState(
-        selectedIndex.coerceIn(0, labels.lastIndex).toFloat(),
-        if (reduced) tween(0) else LumaMotion.LaminarSpring,
-        label = "segmentedGlassPosition"
-    )
+    val lens = rememberRubberLens(selectedIndex, labels.size, reduced)
     BoxWithConstraints(modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
         .background(Color(0xFF13171B)).padding(3.dp)) {
         val width = maxWidth / labels.size
         if (selectedIndex in labels.indices) {
-            Box(Modifier.offset(x = width * index.coerceIn(0f, labels.lastIndex.toFloat()))
-                .width(width).height(48.dp).clip(RoundedCornerShape(19.dp))
-                .background(GlassWhite.copy(alpha = 0.10f)).opticalGlass(19.dp, GlassWhite))
+            RubberLens(bounds = lens, pitch = width, cell = width, crossSize = 48.dp,
+                vertical = false, accent = accent)
         }
         Row(Modifier.fillMaxWidth().selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
             labels.forEachIndexed { i, label ->

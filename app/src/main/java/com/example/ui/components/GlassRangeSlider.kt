@@ -36,7 +36,8 @@ internal fun GlassRangeSlider(
     accent: Color,
     modifier: Modifier = Modifier,
     steps: Int = 0,
-    onValueChangeFinished: (() -> Unit)? = null
+    onValueChangeFinished: (() -> Unit)? = null,
+    enabled: Boolean = true
 ) {
     val interaction = remember { MutableInteractionSource() }
     val dragging by interaction.collectIsDraggedAsState()
@@ -44,9 +45,9 @@ internal fun GlassRangeSlider(
     val active = dragging || pressed
     val reduced = LocalAuvionyxMotion.current.reducedMotion
     val width by animateDpAsState(if (active) 30.dp else 18.dp,
-        if (reduced) tween(0) else spring(dampingRatio = 0.78f, stiffness = 520f), label = "glassSliderWidth")
+        if (reduced) tween(0) else LumaMotion.JellyWidthSpring, label = "glassSliderWidth")
     val height by animateDpAsState(if (active) 16.dp else 18.dp,
-        if (reduced) tween(0) else spring(dampingRatio = 0.86f, stiffness = 620f), label = "glassSliderHeight")
+        if (reduced) tween(0) else LumaMotion.JellyHeightSpring, label = "glassSliderHeight")
     Slider(
         value = value.coerceIn(valueRange),
         onValueChange = onValueChange,
@@ -54,6 +55,7 @@ internal fun GlassRangeSlider(
         valueRange = valueRange,
         steps = steps,
         interactionSource = interaction,
+        enabled = enabled,
         colors = SliderDefaults.colors(activeTrackColor = accent, inactiveTrackColor = GlassWhite.copy(alpha = 0.18f)),
         modifier = modifier.heightIn(min = 48.dp),
         thumb = {
