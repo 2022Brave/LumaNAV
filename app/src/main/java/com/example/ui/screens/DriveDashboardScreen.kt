@@ -409,6 +409,16 @@ private fun LandscapeCockpitSurface(
                             if (mapsPulse.isExternalGoogleMapsSyncActive && guidance.showManeuver)
                                 Text(guidance.status, color = TextSecondary, style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (guidance.showManeuver && live) {
+                                com.example.data.maps.RoadIdentityPolicy.shield(instruction)?.let { shield ->
+                                    Surface(shape = RoundedCornerShape(5.dp), color = Color(0xFF12252B),
+                                        border = BorderStroke(0.7.dp, accent.copy(alpha = 0.6f))) {
+                                        Text(shield, color = accent, fontWeight = FontWeight.SemiBold,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                    }
+                                }
+                            }
                         }
                     }
                     if (resolved.remainingKm > 0f || resolved.etaLabel != "--:--") {
@@ -429,6 +439,14 @@ private fun LandscapeCockpitSurface(
                     }
                 }
             }
+        }
+        if (live && !short && !mapsPulse.isNavigating &&
+            telemetry.currentLocationLabel.isNotBlank() && telemetry.currentLocationLabel != "Acquiring GPS…") {
+            Text(telemetry.currentLocationLabel, color = GlassWhite,
+                style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = mediaInset + 16.dp)
+                    .clip(RoundedCornerShape(12.dp)).background(Color(0xD9091014))
+                    .padding(horizontal = 10.dp, vertical = 5.dp))
         }
         if (mediaState.hasCockpitMedia) com.example.ui.components.DriveMediaIsland(
             state = mediaState, accent = accent, expanded = expanded,

@@ -516,7 +516,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                     isPlaying = snap.isPlaying,
                     positionSec = snap.positionSec,
                     activeSessionSource = snap.source,
-                    bridgeStatus = status,
+                    bridgeStatus = status.copy(activeControllerPackage = snap.packageName),
                     isExternalSessionActive = true,
                     userStartedLocalPlayback = false,
                     externalTitle = snap.title,

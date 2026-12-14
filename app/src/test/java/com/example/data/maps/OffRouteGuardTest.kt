@@ -36,6 +36,15 @@ class OffRouteGuardTest {
         assertTrue(guard.shouldReroute(200.0, 10f, 6000L))
     }
 
+    @Test fun preciseFixesAndEvidenceCannotMix() {
+        val guard = OffRouteGuard()
+        assertFalse(guard.shouldReroute(60.0, 8f, 1000L))
+        assertFalse(guard.shouldReroute(60.0, 8f, 2000L))
+        assertFalse(guard.shouldReroute(2.0, 8f, 3000L, true))
+        assertFalse(guard.shouldReroute(2.0, 8f, 4000L, true))
+        assertTrue(guard.shouldReroute(2.0, 8f, 5000L, true))
+    }
+
     @Test
     fun enforcesCooldownAndResetsWhenBackOnRoute() {
         val guard = OffRouteGuard()

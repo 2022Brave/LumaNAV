@@ -120,6 +120,11 @@ internal fun ProjectionGuidance(telemetry: VehicleTelemetry, navigating: Boolean
                     fontWeight = if (label.isBlank()) FontWeight.SemiBold else FontWeight.Normal,
                     fontSize = if (compact) 12.sp else if (label.isBlank()) 22.sp else 16.sp,
                     maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                if (!compact && live && availableHeight >= 220.dp) {
+                    com.example.data.maps.RoadIdentityPolicy.shield(instruction)?.let { shield ->
+                        Text(shield, color = accent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
+                    }
+                }
                 if (externalGuidance && !compact) Text(presentation.status, color = accent.copy(alpha = 0.76f),
                     fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (!externalGuidance && !live && !compact) Text("GPS UNAVAILABLE", color = accent, fontSize = 10.sp, maxLines = 1)

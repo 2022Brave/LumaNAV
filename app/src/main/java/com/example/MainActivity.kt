@@ -275,6 +275,7 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
         travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing &&
             telemetry.isLiveGpsActive && !telemetry.isLocationFallback },
         location = mapsPulse.currentLatLon,
+        reduceCameraMotion = settings.reducedMotion,
         enabled = !showBootSplash && activeModule in setOf(AuvionyxModule.DRIVE, AuvionyxModule.MAPS,
             AuvionyxModule.HUD, AuvionyxModule.AOD)
     ) {

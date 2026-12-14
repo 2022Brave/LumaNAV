@@ -187,8 +187,11 @@ fun HudScreen(
     SideEffect {
         activity?.window?.let { window ->
             val attributes = window.attributes
-            attributes.screenBrightness = hudBrightness.coerceIn(0.05f, 1f)
-            window.attributes = attributes
+            val brightness = hudBrightness.coerceIn(0.05f, 1f)
+            if (attributes.screenBrightness != brightness) {
+                attributes.screenBrightness = brightness
+                window.attributes = attributes
+            }
         }
     }
     DisposableEffect(activity) {
@@ -280,7 +283,32 @@ fun HudScreen(
                     showContext, slot, externalGuidance, navigationSourceLabel)
             }
             val ribbon: @Composable (Modifier) -> Unit = { slot ->
-                RouteRibbon(routePoints, currentLocation, telemetry, isNavigating, hudAccent, slot)
+                // Genuine street graph instead of an isolated route line. Texture-backed native
+                // map remains inside the same mirror/scale/tilt transform as the other instruments.
+                val live = telemetry.isLiveGpsActive && !telemetry.isLocationFallback
+                Box(slot, contentAlignment = Alignment.Center) {
+                    if (currentLocation != null) NativeMapLibreView(
+                        currentLocation = currentLocation,
+                        routePoints = routePoints.takeIf { isNavigating && !externalGuidance }.orEmpty(),
+                        headingDegrees = headingDegrees,
+                        accent = hudAccent,
+                        travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing && live },
+                        livePosition = live,
+                        navigating = isNavigating,
+                        trustedSpeedKmh = telemetry.speedKmh.takeIf { telemetry.reliableSpeed && live },
+                        nextTurnDistance = telemetry.nextTurnDistanceLabel,
+                        modifier = Modifier.fillMaxSize(),
+                        attributionBottomMarginDp = 8,
+                        wireframeMode = true,
+                        show3DBuildings = false,
+                        projectionMode = true,
+                        forwardLook = true
+                    ) else Text("Waiting for GPS", color = hudAccent, fontSize = 12.sp)
+                    if (!live && currentLocation != null) Text("GPS unavailable · last position",
+                        color = hudAccent, style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1, modifier = Modifier.align(Alignment.TopCenter)
+                            .background(Color.Black).padding(3.dp))
+                }
             }
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 if (showContext) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

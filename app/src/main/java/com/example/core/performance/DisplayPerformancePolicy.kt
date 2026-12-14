@@ -39,7 +39,7 @@ object DisplayPerformancePolicy {
         }.distinctBy { it.id }
         val lowWorkload = aod || batterySaver || thermalStatus >= 2 || profile == PerformanceProfile.EFFICIENCY
         if (modes.isEmpty()) return PerformanceDecision(
-            mapFps = if (lowWorkload) 30 else 60,
+            mapFps = if (thermalStatus >= 4) 20 else if (lowWorkload) 30 else 60,
             reduceMotion = lowWorkload || systemReducedMotion,
             reason = "Display modes unavailable"
         )
@@ -58,6 +58,7 @@ object DisplayPerformancePolicy {
                 .thenBy { it.width.toLong() * it.height })!!
         }
         val mapBudget = when {
+            thermalStatus >= 4 -> 20
             lowWorkload -> 30
             maximum -> Int.MAX_VALUE
             else -> 60

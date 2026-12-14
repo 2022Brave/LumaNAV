@@ -68,7 +68,7 @@ object LiveGoogleMapsSyncBridge {
                 isNavigationCandidate(sbn.isOngoing, sbn.notification.category) }
             .sortedByDescending { it.postTime }
             .mapNotNull { sbn ->
-                parseNotification(sbn.packageName, sbn.notification)
+                parseNotification(sbn.packageName, sbn.notification)?.copy(updatedAtMs = sbn.postTime)
             }
             .firstOrNull()
 
@@ -128,9 +128,11 @@ object LiveGoogleMapsSyncBridge {
             RegexOption.IGNORE_CASE
         )
         // Summary distances may describe the whole journey, not the next turn.
-        val distanceLabel = GuidanceText.leadingDistance(title)
-            ?: GuidanceText.leadingDistance(text)
-            ?: "--"
+        val distanceLabel = listOf(title, text).firstNotNullOfOrNull { line ->
+            GuidanceText.leadingDistance(line)?.takeIf {
+                !Regex("""\b(remaining|ETA|arrival)\b|\bleft\s*(?:[·,;]|$)""", RegexOption.IGNORE_CASE).containsMatchIn(line)
+            }
+        } ?: "--"
 
         val maneuverRegex = Regex(
             """\b(turn|slight|sharp|keep|bear|merge|exit|continue|head|roundabout|u-turn|make a|arrive|destination)\b""",
@@ -156,10 +158,15 @@ object LiveGoogleMapsSyncBridge {
             ?: title.takeIf { it.isNotBlank() && !distanceRegex.matches(it) }
             ?: instruction
 
-        val timeSource = (listOf(subText, bigText) + extraLines + parts)
-            .filter(String::isNotBlank)
-            .distinct()
-            .joinToString(" · ")
+        val summarySignal = Regex("""\b(remaining|left|ETA|arrival|arriving|min|mins|minutes|hr|hrs|hours)\b""", RegexOption.IGNORE_CASE)
+        val directionalSignal = Regex("""\b(turn|slight|sharp|keep|bear|merge|exit|continue|head|roundabout|u-turn|make a)\b""", RegexOption.IGNORE_CASE)
+        val collapsedSummaries = listOf(title, text).filter { line ->
+            summarySignal.containsMatchIn(line) && !directionalSignal.containsMatchIn(line)
+        }
+        val summaryLines = (listOf(subText, bigText) + extraLines + collapsedSummaries)
+            .filter(String::isNotBlank).distinct()
+            .filterNot { directionalSignal.containsMatchIn(it) }
+        val timeSource = summaryLines.joinToString(" · ")
         val minuteMatches = Regex(
             """(\d+)\s*(?:min|mins|minutes)\b""",
             RegexOption.IGNORE_CASE
@@ -177,7 +184,7 @@ object LiveGoogleMapsSyncBridge {
         }
 
         // Do not mistake the next-turn distance for the whole-trip distance.
-        val remainingSource = (listOf(subText, bigText) + extraLines)
+        val remainingSource = summaryLines
             .filter(String::isNotBlank)
             .filterNot { GuidanceText.withoutLeadingDistance(it).equals(instruction, ignoreCase = true) ||
                 (distanceLabel != "--" && it.trim().equals(distanceLabel, ignoreCase = true)) }
@@ -200,7 +207,7 @@ object LiveGoogleMapsSyncBridge {
             }
         }
 
-        val etaSource = (listOf(subText, bigText) + extraLines)
+        val etaSource = summaryLines
             .firstOrNull {
                 it.contains("ETA", ignoreCase = true) ||
                     Regex("""\b\d{1,2}:\d{2}(?:\s*[APap][Mm])?\b""").containsMatchIn(it)
@@ -209,10 +216,7 @@ object LiveGoogleMapsSyncBridge {
             """\b(\d{1,2}:\d{2}(?:\s*[APap][Mm])?)\b"""
         ).find(etaSource)?.groupValues?.get(1)
 
-        val summary = listOf(subText, bigText)
-            .firstOrNull(String::isNotBlank)
-            ?: extraLines.firstOrNull(String::isNotBlank)
-            ?: ""
+        val summary = summaryLines.firstOrNull(String::isNotBlank).orEmpty()
 
         return GoogleMapsLiveNavigation(
             headline = headline,
