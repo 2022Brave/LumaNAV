@@ -18,7 +18,9 @@ android {
     targetSdk = 36
     val otaVersionCode = providers.environmentVariable("LUMANAV_VERSION_CODE").orNull?.toIntOrNull() ?: 1
     versionCode = otaVersionCode.coerceAtLeast(1)
-    versionName = "1.0.$otaVersionCode"
+    versionName = providers.environmentVariable("LUMANAV_VERSION_NAME").orNull
+      ?.takeIf { it.matches(Regex("[0-9]+[.][0-9]+[.][0-9]+")) }
+      ?: "1.0.$otaVersionCode"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

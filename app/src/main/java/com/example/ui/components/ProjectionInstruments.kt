@@ -74,7 +74,9 @@ internal fun ProjectionSpeed(speed: Int, unit: String, accent: Color, warning: S
 internal fun ProjectionGuidance(telemetry: VehicleTelemetry, navigating: Boolean, accent: Color,
     large: Boolean, context: Boolean, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.testTag("hud_live_map_panel"), contentAlignment = Alignment.Center) {
-        val compact = maxHeight < 116.dp || maxWidth < 110.dp
+        val availableHeight = maxHeight
+        val availableWidth = maxWidth
+        val compact = availableHeight < 116.dp || availableWidth < 110.dp
         val arrowSize = minOf(maxWidth * 0.53f, maxHeight * 0.40f, if (large) 94.dp else 72.dp)
         val distance = telemetry.nextTurnDistanceLabel.takeUnless { it.isBlank() || it == "--" }
         val instruction = telemetry.nextTurnInstruction.ifBlank { telemetry.nextTurnRoad }
@@ -86,15 +88,15 @@ internal fun ProjectionGuidance(telemetry: VehicleTelemetry, navigating: Boolean
                     modifier = Modifier.size(arrowSize.coerceAtLeast(16.dp)))
                 val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
                 val label = distance ?: "GUIDANCE"
-                val font = minOf(if (large) 44f else 36f, maxHeight.value * 0.24f,
-                    maxWidth.value / (label.length.coerceAtLeast(3) * 0.58f)) / fontScale
+                val font = minOf(if (large) 44f else 36f, availableHeight.value * 0.24f,
+                    availableWidth.value / (label.length.coerceAtLeast(3) * 0.58f)) / fontScale
                 Text(label, color = accent, fontFamily = SpaceGroteskFontFamily, fontWeight = FontWeight.SemiBold,
                     fontSize = font.coerceAtLeast(12f).sp, lineHeight = font.coerceAtLeast(12f).sp,
                     maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 Text(instruction, color = accent.copy(alpha = 0.90f), fontSize = if (compact) 10.sp else 14.sp,
                     maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                 if (!live && !compact) Text("GPS UNAVAILABLE", color = accent, fontSize = 10.sp, maxLines = 1)
-                if (context && live && !compact && maxHeight >= 220.dp)
+                if (context && live && !compact && availableHeight >= 220.dp)
                     LaneGuidanceStrip(telemetry.nextTurnLanes, accent)
             } else Text(if (live) "NO ACTIVE ROUTE" else "WAITING FOR GPS", color = accent,
                 style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2)
