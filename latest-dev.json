@@ -1,9 +1,9 @@
 {
-  "versionCode": 179725925,
-  "versionName": "2.7.1",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49311755888/LumaNAV-dev-2.7.1.apk",
-  "notes": "# What's New in This Update\n\n- Fix HUD GPS status Compose constraint scope in v2.7.1\n\n- Prevent weak-position crawl rounding into stationary evidence\n\n- v2.7.1: truthful GPS status, idle HUD/AOD layout, frosted cockpit and adaptive Music glass\n\n- Recover precise GNSS speed and fresh fixes; prioritize current external maneuver fields\n\n- v2.7.0: trusted GPS position, sustained reroute evidence and Android Auto integration checkpoint\n\n- Measure map callback cadence, refine camera pacing and bounded glass rendering\n\n- Restore native HUD street map and pace navigation camera to measured update cadence\n\n- v2.6.0: vehicle marker, highway guidance, reroute evidence, media and Bluetooth reliability\n\n- Fix Compose vector path curve calls in roundabout icon\n\n- v2.5.0: adaptive navigation camera, roundabout guidance and journey cockpit",
-  "commit": "1db8be3d8fe03178d690008666459b64ac0f7025",
+  "versionCode": 179730759,
+  "versionName": "2.8.0",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49460288356/LumaNAV-dev-2.8.0.apk",
+  "notes": "# What's New in This Update\n\n- Fix non-null accessibility description in update panel logo\n\n- v2.8.0: restrained launch, persistent background OTA, immersive music and edge-to-edge projection\n\n- Fix HUD GPS status Compose constraint scope in v2.7.1\n\n- Prevent weak-position crawl rounding into stationary evidence\n\n- v2.7.1: truthful GPS status, idle HUD/AOD layout, frosted cockpit and adaptive Music glass\n\n- Recover precise GNSS speed and fresh fixes; prioritize current external maneuver fields\n\n- v2.7.0: trusted GPS position, sustained reroute evidence and Android Auto integration checkpoint\n\n- Measure map callback cadence, refine camera pacing and bounded glass rendering\n\n- Restore native HUD street map and pace navigation camera to measured update cadence\n\n- v2.6.0: vehicle marker, highway guidance, reroute evidence, media and Bluetooth reliability",
+  "commit": "1908e4f419c3dea678cfe315be892fe4d3fb9d8e",
   "channel": "development",
-  "buildNumber": "637"
+  "buildNumber": "640"
 }
