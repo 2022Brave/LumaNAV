@@ -17,6 +17,14 @@ class OffRouteGuard(
     private var mismatchEvidence: Boolean? = null
     private var firstStrikeAt: Long? = null
 
+    /** A trusted match that cannot advance guidance must contribute evidence
+     * even in the gap between the progress and geometric off-route thresholds.
+     * Call only for fresh, distinct native-navigation observations. */
+    fun shouldRerouteForGuidance(
+        match: RouteMatch, accuracyMeters: Float?, nowMillis: Long, guidanceAccepted: Boolean
+    ): Boolean = shouldReroute(match.distanceToRouteMeters, accuracyMeters, nowMillis,
+        progressMismatch = !guidanceAccepted)
+
     fun shouldReroute(
         distanceToRouteMeters: Double,
         accuracyMeters: Float?,

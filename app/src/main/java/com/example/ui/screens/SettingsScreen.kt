@@ -173,6 +173,37 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text("Display diagnostics", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
+                val previousExit by androidx.compose.runtime.produceState("Checking previous process exit", context) {
+                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        if (android.os.Build.VERSION.SDK_INT < 30) "Process-exit information requires Android 11"
+                        else runCatching {
+                            val manager = context.getSystemService(android.app.ActivityManager::class.java)
+                            val exits = manager?.getHistoricalProcessExitReasons(context.packageName, 0, 8).orEmpty()
+                            val last = exits.firstOrNull { it.reason in setOf(
+                                android.app.ApplicationExitInfo.REASON_CRASH,
+                                android.app.ApplicationExitInfo.REASON_CRASH_NATIVE,
+                                android.app.ApplicationExitInfo.REASON_ANR,
+                                android.app.ApplicationExitInfo.REASON_LOW_MEMORY,
+                                android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE
+                            ) }
+                            if (last == null) "No recent crash or ANR reported by Android"
+                            else {
+                                val reason = when (last.reason) {
+                                    android.app.ApplicationExitInfo.REASON_CRASH -> "Java/Kotlin crash"
+                                    android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "Native crash"
+                                    android.app.ApplicationExitInfo.REASON_ANR -> "App not responding"
+                                    android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "Low memory"
+                                    else -> "Initialization failure"
+                                }
+                                "$reason · status ${last.status} · ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(last.timestamp))}"
+                            }
+                        }.getOrDefault("Process-exit information unavailable")
+                    }
+                }
+                Text("Last abnormal exit: $previousExit", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                if (android.os.Build.VERSION.SDK_INT <= 30)
+                    Text("Legacy compatibility: system display mode, limited map FPS. Open maps explicitly while parked.",
+                        style = MaterialTheme.typography.bodySmall, color = accent)
                 val active = if (performance.activeWidth > 0) {
                     "${performance.activeWidth} × ${performance.activeHeight} · ${performance.activeHz.toInt()} Hz"
                 } else "Awaiting display"

@@ -138,11 +138,15 @@ class MainActivity : ComponentActivity() {
         // Keep all cockpit modules visible while this activity is foregrounded.
         // Android resumes normal display timeout when the activity is backgrounded.
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        com.example.data.maps.MapCacheConfiguration.initialize(applicationContext)
+        // Native map/cache initialization is deferred to the map module. Older
+        // head units must reach the cockpit without starting the GPU renderer.
         UpdateManager.check(applicationContext)
 
         // Configure Firebase App Check with launch intent before rendering UI or ViewModels.
-        configureAppCheck(this, intent)
+        // Optional cloud integration must not block the local cockpit on OEM builds.
+        runCatching { configureAppCheck(this, intent) }.onFailure {
+            android.util.Log.w("LumaNAVStartup", "Optional App Check unavailable", it)
+        }
 
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),

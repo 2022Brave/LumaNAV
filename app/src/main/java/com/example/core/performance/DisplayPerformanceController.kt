@@ -68,8 +68,16 @@ fun rememberDisplayPerformance(
                     val saver = power?.isPowerSaveMode == true
                     val reduceMotion = Build.VERSION.SDK_INT >= 26 && !ValueAnimator.areAnimatorsEnabled()
                     val effectiveThermal = thermalGuard.update(thermal, android.os.SystemClock.elapsedRealtime())
-                    val decision = DisplayPerformancePolicy.decide(profile, current, modes, aod, saver, effectiveThermal, reduceMotion)
-                    owner.window.applyDisplayRequest(decision)
+                    val normal = DisplayPerformancePolicy.decide(profile, current, modes, aod, saver, effectiveThermal, reduceMotion)
+                    // Older OEM/head-unit firmware can reject explicit display
+                    // mode requests. Keep native resolution and conservative FPS.
+                    val decision = if (Build.VERSION.SDK_INT <= 30) normal.copy(
+                        requestedModeId = 0, requestedHz = 0f, mapFps = minOf(normal.mapFps, 30),
+                        reduceMotion = true, reason = "Legacy display compatibility"
+                    ) else normal
+                    runCatching { owner.window.applyDisplayRequest(decision) }.onFailure {
+                        android.util.Log.w("LumaNAVDisplay", "Display mode request rejected", it)
+                    }
                     state = DisplayPerformanceState(
                         activeWidth = current.width, activeHeight = current.height,
                         activeHz = display.refreshRate, highestSupportedHz = modes.maxOfOrNull { it.hz } ?: current.hz,
@@ -79,7 +87,7 @@ fun rememberDisplayPerformance(
                 }
             } finally {
                 // Do not leave a fixed-rate request behind in the background.
-                owner.window.applyDisplayRequest(PerformanceDecision())
+                runCatching { owner.window.applyDisplayRequest(PerformanceDecision()) }
             }
         }
     }
