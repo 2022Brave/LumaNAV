@@ -416,6 +416,9 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     )
 
     private var gpsJob: Job? = null
+    // Track permission precision as well as the job: upgrading from approximate
+    // to precise location must re-register providers, but ordinary resumes must not.
+    private var gpsPermissionMode = 0
     private var voiceJob: Job? = null
     private var routeJob: Job? = null
     private var suggestionJob: Job? = null
@@ -660,14 +663,19 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         if (com.example.car.PhoneNavigationOwner.locationAuthorized()) return
         gpsJob?.cancel()
         gpsJob = null
+        gpsPermissionMode = 0
+        clearRouteOffer()
         lastTrustedFixElapsed = null
+        lastReverseGeocodeLatLon = null
         offRouteGuard.reset()
         navigationProgress?.invalidateFix()
         tripLogger.invalidateFix()
         _telemetry.update { it.copy(isLiveGpsActive = false, isLocationFallback = true,
             reliableSpeed = false, speedFixElapsedMillis = -1L, hasLiveTravelBearing = false,
-            speedKmh = 0, gpsAccuracyMeters = null, nextTurnLanes = emptyList(),
+            speedKmh = 0, gpsAccuracyMeters = null, altitudeMeters = null,
+            speedLimitKmh = null, nextTurnLanes = emptyList(),
             currentLocationLabel = "Open LumaNAV on phone to enable live GPS") }
+        _mapsPulse.update { it.copy(gpsServiceState = ServiceAvailabilityState.API_UNAVAILABLE) }
     }
 
     fun refreshPermissionsAndGps() {
@@ -738,7 +746,19 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             )
         }
 
+        val locationAuthorized = com.example.car.PhoneNavigationOwner.locationAuthorized()
+        val permissionMode = when {
+            app.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED -> 2
+            locGranted -> 1
+            else -> 0
+        }
+        // Permission/media refresh is also called on resume, from Settings, and by
+        // the host owner. Keep an already-authorized subscription and its watchdog.
+        if (locationAuthorized && permissionMode != 0 &&
+            gpsPermissionMode == permissionMode && gpsJob?.isActive == true) return
         gpsJob?.cancel()
+        gpsJob = null
+        gpsPermissionMode = 0
         clearRouteOffer()
         lastTrustedFixElapsed = null
         offRouteGuard.reset()
@@ -747,10 +767,15 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         lastReverseGeocodeLatLon = null
         _telemetry.update { it.copy(isLiveGpsActive = false, isLocationFallback = true, reliableSpeed = false,
             speedFixElapsedMillis = -1L, hasLiveTravelBearing = false, speedKmh = 0, gpsAccuracyMeters = null, altitudeMeters = null, nextTurnLanes = emptyList(),
-            currentLocationLabel = if (locGranted) "GPS pending" else "Location Permission Required") }
+            currentLocationLabel = when {
+                !locGranted -> "Location Permission Required"
+                !locationAuthorized -> "Open LumaNAV on phone to enable live GPS"
+                else -> "GPS pending"
+            }) }
         _mapsPulse.update { it.copy(gpsServiceState = if (locGranted) ServiceAvailabilityState.API_UNAVAILABLE
             else ServiceAvailabilityState.PERMISSION_DENIED) }
-        if (locGranted && com.example.car.PhoneNavigationOwner.locationAuthorized()) {
+        if (locGranted && locationAuthorized) {
+            gpsPermissionMode = permissionMode
             gpsJob = viewModelScope.launch {
                 telemetryProvider.observeGpsLocation().collect { reading ->
                     if (reading != null) {
@@ -921,7 +946,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                     isLocationFallback = true,
                     speedKmh = 0,
                     gpsAccuracyMeters = null,
-                    currentLocationLabel = "Location Permission Required"
+                    currentLocationLabel = if (locGranted) "Open LumaNAV on phone to enable live GPS"
+                        else "Location Permission Required"
                 )
             }
         }
