@@ -58,6 +58,7 @@ class NavigationProgressTracker(
         val projected = match.progressFraction.coerceIn(0.0, 1.0) * routeMeters
         val previous = lastAcceptedAt
         if (previous != null && now <= previous) return null
+        if (now < 0L || (routeRequestedAt != null && now < routeRequestedAt)) return null
         val allowed = allowedAdvance(now)
         if (projected > along + allowed || projected < along - 80.0) {
             invalidateFix()

@@ -137,13 +137,16 @@ fun NativeMapLibreView(
     val performance = performanceState.decision
     val displayBudget = performanceState.activeHz.takeIf { it.isFinite() && it > 0f }?.toInt()?.coerceAtLeast(1)
     val mapBudget = minOf(performance.mapFps, displayBudget ?: performance.mapFps)
-    val mapFps = if (ambientMode || experimentalPreview) minOf(30, mapBudget) else mapBudget
+    val requestedMapFps = if (ambientMode || experimentalPreview) minOf(30, mapBudget) else mapBudget
+    val workloadGuard = remember { MapWorkloadGuard() }
+    var workloadLimited by remember { mutableStateOf(false) }
+    val mapFps = if (workloadLimited) minOf(60, requestedMapFps) else requestedMapFps
     val reducedMotion = (LocalCameraMotionReduced.current ?: com.example.ui.theme.LocalAuvionyxMotion.current.reducedMotion) ||
         !android.animation.ValueAnimator.areAnimatorsEnabled() || performanceState.thermalStatus >= 3
     val moving = livePosition && travelBearing != null && (trustedSpeedKmh ?: 0) >= 5
     val vehicle3D = !ambientMode && !wireframeMode && !experimentalPreview && show3DBuildings &&
         framing.tilt > 0.0 && performanceState.thermalStatus in 0..1 && !performanceState.batterySaver &&
-        mapFps >= 60 && !reducedMotion
+        mapFps >= 60 && !reducedMotion && !workloadLimited
     val lifecycleOwner = LocalLifecycleOwner.current
     val mapView = remember(context, lifecycleOwner) {
         MapLibre.getInstance(context.applicationContext)
@@ -185,11 +188,14 @@ fun NativeMapLibreView(
         else if (projectionMode) MapDiagnosticKind.HUD else MapDiagnosticKind.NORMAL
     val frameCadence = remember(mapView) { MapFrameCadence() }
     @Suppress("DEPRECATION")
+    val currentMapBudget by rememberUpdatedState(requestedMapFps)
     val frameListener = remember(mapView, diagnosticKind) {
         MapView.OnDidFinishRenderingFrameListener { _, _, _ ->
             if (styleLoaded && !receivedFrame && !mapLifecycle.isDestroyed) receivedFrame = true
             frameCadence.record(android.os.SystemClock.elapsedRealtimeNanos())?.let {
                 MapRenderDiagnostics.recordCadence(diagnosticKind, it)
+                val limited = workloadGuard.observe(it, currentMapBudget, android.os.SystemClock.elapsedRealtime())
+                if (limited != workloadLimited) workloadLimited = limited
             }
         }
     }
@@ -491,12 +497,15 @@ fun NativeMapLibreView(
             }
         }.toTypedArray()))
     }
-    LaunchedEffect(loadedStyle, livePosition, travelBearing != null, vehicle3D, currentLocation != null) {
+    val volumeLocationValid = currentLocation?.let { (lat,lon) ->
+        lat.isFinite() && lon.isFinite() && kotlin.math.abs(lat) <= 85 && kotlin.math.abs(lon) < 179.99
+    } == true
+    LaunchedEffect(loadedStyle, livePosition, travelBearing != null, vehicle3D, volumeLocationValid) {
         val style = loadedStyle ?: return@LaunchedEffect
         if (mapLifecycle.isDestroyed) return@LaunchedEffect
         val arrow = style.getLayerAs<SymbolLayer>("lumanav-bearing-layer")
         val volume = style.getLayerAs<FillExtrusionLayer>("lumanav-car-volume-layer")
-        val showVolume = vehicle3D && livePosition && travelBearing != null && currentLocation != null &&
+        val showVolume = vehicle3D && livePosition && travelBearing != null && volumeLocationValid &&
             volume != null && style.getSource("lumanav-car-volume") != null
         volume?.setProperties(visibility(if (showVolume) Property.VISIBLE else Property.NONE))
         val showArrow = livePosition && travelBearing != null && arrow != null && !showVolume

@@ -242,28 +242,47 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     private val offRouteGuard = OffRouteGuard()
     private var navigationProgress: NavigationProgressTracker? = null
     private var preparedRoute: PreparedRoute? = null
-    private var roadLimits: List<Int?>? = null
+    private var roadLimits: com.example.data.maps.RoadLimitPolicy.Coverage? = null
     private var roadLimitJob: Job? = null
     private var lastLimitRequestAt: Long? = null
+    private var lastLimitAttempt: com.example.data.maps.RoadLimitPolicy.Window? = null
+    private var limitRoute: com.example.data.maps.LiveDrivingRoute? = null
 
     private fun clearRoadLimits() {
         roadLimitJob?.cancel()
+        roadLimitJob = null
         roadLimits = null
+        limitRoute = null
+        lastLimitAttempt = null
         _telemetry.update { it.copy(speedLimitKmh = null) }
     }
 
     private fun loadRoadLimits(route: com.example.data.maps.LiveDrivingRoute, geometry: PreparedRoute) {
         clearRoadLimits()
-        if (route.routingProvider != "Valhalla" || route.polylinePoints.size !in 2..400 ||
-            geometry.lengthMeters > 25_000.0) return
-        val now = SystemClock.elapsedRealtime()
+        if (route.routingProvider == "Valhalla" && preparedRoute === geometry) limitRoute = route
+    }
+
+    private fun maybeLoadRoadLimits(match: com.example.data.maps.RouteMatch, accuracy: Float?, now: Long) {
+        val route = limitRoute ?: return
+        val geometry = preparedRoute ?: return
+        if (accuracy == null || accuracy !in 0f..10f || match.distanceToRouteMeters !in 0.0..8.0 ||
+            roadLimitJob?.isActive == true || roadLimits?.window?.coversAhead(match.segmentIndex) == true) return
         if (lastLimitRequestAt?.let { now - it < 60_000L } == true) return
+        val window = com.example.data.maps.RoadLimitPolicy.window(geometry, route.polylinePoints.size, match.segmentIndex) ?: return
+        if (lastLimitAttempt == window) return
+        // Avoid retrying an identical failed region until the journey advances materially.
+        if (lastLimitAttempt?.let { kotlin.math.abs(window.firstVertex - it.firstVertex) < 12 &&
+                window.lastVertex <= it.lastVertex + 12 } == true) return
+        lastLimitAttempt = window
         lastLimitRequestAt = now
         roadLimitJob = viewModelScope.launch {
-            delay(1500L)
-            val limits = destinationSearchRepo.fetchExplicitRoadLimits(route.polylinePoints)
-            if (isActive && preparedRoute === geometry && _mapsPulse.value.isNavigating &&
-                !_mapsPulse.value.isExternalGoogleMapsSyncActive) roadLimits = limits
+            val limits = destinationSearchRepo.fetchExplicitRoadLimits(
+                route.polylinePoints.subList(window.firstVertex, window.lastVertex + 1))
+            if (isActive && preparedRoute === geometry && limitRoute === route &&
+                _mapsPulse.value.isNavigating && !_mapsPulse.value.isExternalGoogleMapsSyncActive &&
+                limits != null && limits.size == window.lastVertex - window.firstVertex) {
+                roadLimits = com.example.data.maps.RoadLimitPolicy.Coverage(window, limits)
+            }
         }
     }
     private var routeOffer: com.example.data.maps.RouteChoiceOffer? = null
@@ -788,10 +807,11 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             } ?: Double.POSITIVE_INFINITY
                             val guidance = tracker?.update(match, reading.accuracyMeters, distanceToEnd, now)
                             if (guidance != null) {
+                                if (!guidance.arrived) maybeLoadRoadLimits(match, reading.accuracyMeters, SystemClock.elapsedRealtime())
                                 val minutes = guidance.remainingMinutes
                                 _telemetry.update { t -> t.copy(
-                                    speedLimitKmh = com.example.data.maps.RoadLimitPolicy.current(
-                                        roadLimits, match, reading.accuracyMeters, guidance.arrived,
+                                    speedLimitKmh = roadLimits?.current(
+                                        match, reading.accuracyMeters, guidance.arrived,
                                         guidance.distanceToManeuver.takeIf { guidance.maneuver != null }),
                                     remainingDistanceKm = (guidance.remainingMeters / 1000.0).toFloat(),
                                     journeyProgress = guidance.fraction.toFloat(),
@@ -805,6 +825,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                     nextTurnRoad = guidance.maneuver?.road ?: routeState.confirmedDestination?.name.orEmpty()
                                 ) }
                                 if (guidance.arrived) {
+                                    clearRoadLimits()
                                     routeJob?.cancel()
                                     routeJob = null
                                     offRouteGuard.reset()
