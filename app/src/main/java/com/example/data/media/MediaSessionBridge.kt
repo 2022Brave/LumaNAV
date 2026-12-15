@@ -55,6 +55,9 @@ class MediaSessionBridge(private val context: Context) {
     private val appLabelCache = ConcurrentHashMap<String, String>()
     private var localSession: MediaSession? = null
     @Volatile private var selectedExternalController: MediaController? = null
+    private data class ArtworkIdentity(val token: MediaSession.Token, val mediaId: String?,
+        val title: String, val artist: String, val album: String, val queueId: Long?)
+    private var artworkIdentity: ArtworkIdentity? = null
     private var cachedArtwork: Bitmap? = null
     private var cachedArtworkGeneration = -1
     private var cachedAccent = DEFAULT_ACCENT_ARGB
@@ -176,6 +179,9 @@ class MediaSessionBridge(private val context: Context) {
     fun getExternalMediaSnapshot(): ExternalMediaSnapshot? {
         val controller = getActiveExternalController() ?: run {
             selectedExternalController = null
+            artworkIdentity = null
+            cachedArtwork = null
+            cachedArtworkGeneration = -1
             return null
         }
         val metadata = controller.metadata
@@ -190,23 +196,31 @@ class MediaSessionBridge(private val context: Context) {
             ?: ""
         val album = metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM)?.trim().orEmpty()
         val durationMs = metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
-        val durationSec = (durationMs / 1000L).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
+        // Zero means unknown; never manufacture a one-second duration.
+        val durationSec = if (durationMs > 0L) (durationMs / 1000L).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt() else 0
 
         val pb = controller.playbackState
         val isPlaying = pb?.state == PlaybackState.STATE_PLAYING ||
             pb?.state == PlaybackState.STATE_BUFFERING
-        val basePosMs = pb?.position ?: 0L
-        val effectivePosMs = if (pb?.state == PlaybackState.STATE_PLAYING && pb.lastPositionUpdateTime > 0L && pb.playbackSpeed.isFinite()) {
+        val basePosMs = pb?.position ?: PlaybackState.PLAYBACK_POSITION_UNKNOWN
+        val effectivePosMs = if (basePosMs >= 0L && pb?.state == PlaybackState.STATE_PLAYING && pb.lastPositionUpdateTime > 0L && pb.playbackSpeed.isFinite()) {
             val elapsed = (SystemClock.elapsedRealtime() - pb.lastPositionUpdateTime).coerceAtLeast(0L)
             basePosMs + (elapsed * pb.playbackSpeed).toLong()
         } else {
             basePosMs
         }
-        val positionSec = (effectivePosMs / 1000L).coerceIn(0L, durationSec.toLong()).toInt()
+        val positionSec = (effectivePosMs / 1000L).coerceIn(0L, if (durationSec > 0) durationSec.toLong() else Int.MAX_VALUE.toLong()).toInt()
 
-        val artwork = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
-            ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-            ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        val identity = if (title != "Media session") ArtworkIdentity(controller.sessionToken,
+            metadata?.getString(MediaMetadata.METADATA_KEY_MEDIA_ID)?.takeIf { it.isNotBlank() },
+            title, artist, album, pb?.activeQueueItemId) else null
+        val incomingArtwork = sequenceOf(MediaMetadata.METADATA_KEY_ART, MediaMetadata.METADATA_KEY_ALBUM_ART,
+            MediaMetadata.METADATA_KEY_DISPLAY_ICON).mapNotNull { metadata?.getBitmap(it) }
+            .firstOrNull { !it.isRecycled }
+        val artwork = incomingArtwork ?: cachedArtwork?.takeIf {
+            identity != null && identity == artworkIdentity && !it.isRecycled
+        }
+        artworkIdentity = identity
         val appLabel = appLabelCache.getOrPut(controller.packageName) {
             runCatching {
                 val appInfo = context.packageManager.getApplicationInfo(controller.packageName, 0)
