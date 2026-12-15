@@ -1,9 +1,9 @@
 {
-  "versionCode": 179731019,
-  "versionName": "2.9.0",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49466060588/LumaNAV-dev-2.9.0.apk",
-  "notes": "# What's New in This Update\n\n- v2.9.0: navigation field reliability, background OTA safeguards and projection snapshot foundation\n\n- Fix non-null accessibility description in update panel logo\n\n- v2.8.0: restrained launch, persistent background OTA, immersive music and edge-to-edge projection\n\n- Fix HUD GPS status Compose constraint scope in v2.7.1\n\n- Prevent weak-position crawl rounding into stationary evidence\n\n- v2.7.1: truthful GPS status, idle HUD/AOD layout, frosted cockpit and adaptive Music glass\n\n- Recover precise GNSS speed and fresh fixes; prioritize current external maneuver fields\n\n- v2.7.0: trusted GPS position, sustained reroute evidence and Android Auto integration checkpoint\n\n- Measure map callback cadence, refine camera pacing and bounded glass rendering\n\n- Restore native HUD street map and pace navigation camera to measured update cadence",
-  "commit": "ed1df2f1904f1b0d47c8059eac2b20dcf26bcad8",
+  "versionCode": 179731189,
+  "versionName": "3.0.0",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49469851172/LumaNAV-dev-3.0.0.apk",
+  "notes": "# What's New in This Update\n\n- v3.0.0: speed recovery, map first-frame safeguards, compact guidance and cockpit refinements\n\n- v2.9.0: navigation field reliability, background OTA safeguards and projection snapshot foundation\n\n- Fix non-null accessibility description in update panel logo\n\n- v2.8.0: restrained launch, persistent background OTA, immersive music and edge-to-edge projection\n\n- Fix HUD GPS status Compose constraint scope in v2.7.1\n\n- Prevent weak-position crawl rounding into stationary evidence\n\n- v2.7.1: truthful GPS status, idle HUD/AOD layout, frosted cockpit and adaptive Music glass\n\n- Recover precise GNSS speed and fresh fixes; prioritize current external maneuver fields\n\n- v2.7.0: trusted GPS position, sustained reroute evidence and Android Auto integration checkpoint\n\n- Measure map callback cadence, refine camera pacing and bounded glass rendering",
+  "commit": "99134fe265287ea08ce915f49834f42ea885475f",
   "channel": "development",
-  "buildNumber": "642"
+  "buildNumber": "644"
 }
