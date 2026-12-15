@@ -42,6 +42,19 @@ internal data class ExternalNavigationCandidate(val key: String, val navigation:
 
 internal object ExternalNavigationSelection {
     fun select(candidates: List<ExternalNavigationCandidate>, currentKey: String?, postedKey: String?): ExternalNavigationCandidate? {
+        val selected = selectTurn(candidates, currentKey, postedKey) ?: return null
+        val turn = selected.navigation
+        val eta = turn.etaTimeLabel ?: return selected
+        if (turn.remainingDistanceKm != null && turn.remainingMinutes != null) return selected
+        val summary = candidates.asSequence().filter { it.key != selected.key }.map { it.navigation }
+            .filter { it.packageName == turn.packageName && it.turnInstruction == "Waiting for instruction" &&
+                it.etaTimeLabel == eta && kotlin.math.abs(it.updatedAtMs - turn.updatedAtMs) <= 15_000L }
+            .maxByOrNull { it.updatedAtMs } ?: return selected
+        return selected.copy(navigation = turn.copy(
+            remainingDistanceKm = turn.remainingDistanceKm ?: summary.remainingDistanceKm,
+            remainingMinutes = turn.remainingMinutes ?: summary.remainingMinutes))
+    }
+    private fun selectTurn(candidates: List<ExternalNavigationCandidate>, currentKey: String?, postedKey: String?): ExternalNavigationCandidate? {
         val current = candidates.firstOrNull { it.key == currentKey }
         val posted = candidates.firstOrNull { it.key == postedKey }
         fun hasTurn(c: ExternalNavigationCandidate) = c.navigation.turnInstruction != "Waiting for instruction"

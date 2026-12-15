@@ -28,6 +28,7 @@ internal object ExperimentalMapRefraction {
             if (d > 0.0) return scene.eval(p);
             float bevel = max(1.0, radius * 0.65);
             float edge = 1.0 - smoothstep(0.0, bevel, -d);
+            if (edge <= 0.001) return scene.eval(p);
             float2 outside = max(q, float2(0.0));
             float len = length(outside);
             float2 normal = len > 0.001 ? sign(delta)*outside/len :
@@ -74,6 +75,14 @@ internal object ExperimentalMapRefraction {
                 return
             }
             if (texture.width <= 0 || texture.height <= 0) return
+            if (texture.width.toLong() * texture.height.toLong() > 2_500_000L) {
+                target?.setRenderEffect(null)
+                target = null
+                lastWidth = -1
+                lastHeight = -1
+                report("Preview surface exceeds optical budget · original map")
+                return
+            }
             if (target === texture && lastWidth == texture.width && lastHeight == texture.height) return
             target?.setRenderEffect(null)
             target = texture

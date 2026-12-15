@@ -62,7 +62,7 @@ class PreparedRoute internal constructor(private val route: List<Pair<Double, Do
             return preferred != null && abs(candidate.distanceToRouteMeters - old.distanceToRouteMeters) <= 0.01 &&
                 abs(candidate.progressFraction - preferred) < abs(old.progressFraction - preferred)
         }
-        for (i in 0 until route.lastIndex) {
+        fun candidateAt(i: Int): RouteMatch? {
             val a = route[i]
             val b = route[i + 1]
             val ax = Math.toRadians(longitudeDelta(a.second - longitude)) * cosLat
@@ -70,13 +70,29 @@ class PreparedRoute internal constructor(private val route: List<Pair<Double, Do
             val dx = Math.toRadians(longitudeDelta(b.second - a.second)) * cosLat
             val dy = Math.toRadians(b.first - a.first)
             val squared = dx * dx + dy * dy
-            if (squared <= 1e-18) continue
+            if (squared <= 1e-18) return null
             val t = (-(ax * dx + ay * dy) / squared).coerceIn(0.0, 1.0)
             val x = ax + t * dx
             val y = ay + t * dy
             val along = cumulative[i] + (cumulative[i + 1] - cumulative[i]) * t
-            val candidate = RouteMatch(sqrt(x*x + y*y) * 6_371_000.0,
+            return RouteMatch(sqrt(x*x + y*y) * 6_371_000.0,
                 (lengthMeters - along).coerceAtLeast(0.0), (along / lengthMeters).coerceIn(0.0, 1.0), i)
+        }
+        if (allowedFraction != null && allowedFraction.start.isFinite() && allowedFraction.endInclusive.isFinite()) {
+            fun vertexAt(distance: Double): Int {
+                val found = cumulative.binarySearch(distance)
+                return if (found >= 0) found else (-found - 1)
+            }
+            val start = (vertexAt(allowedFraction.start.coerceIn(0.0, 1.0) * lengthMeters) - 2).coerceAtLeast(0)
+            val end = (vertexAt(allowedFraction.endInclusive.coerceIn(0.0, 1.0) * lengthMeters) + 1).coerceAtMost(route.lastIndex - 1)
+            for (i in start..end) {
+                val candidate = candidateAt(i) ?: continue
+                if (candidate.progressFraction in allowedFraction && better(candidate, local)) local = candidate
+            }
+            local?.takeIf { it.distanceToRouteMeters <= 7.98 }?.let { return it }
+        }
+        for (i in 0 until route.lastIndex) {
+            val candidate = candidateAt(i) ?: continue
             if (better(candidate, best)) best = candidate
             if (allowedFraction != null && candidate.progressFraction in allowedFraction && better(candidate, local)) local = candidate
         }
