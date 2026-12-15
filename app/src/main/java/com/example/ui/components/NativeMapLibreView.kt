@@ -141,6 +141,9 @@ fun NativeMapLibreView(
     val reducedMotion = (LocalCameraMotionReduced.current ?: com.example.ui.theme.LocalAuvionyxMotion.current.reducedMotion) ||
         !android.animation.ValueAnimator.areAnimatorsEnabled() || performanceState.thermalStatus >= 3
     val moving = livePosition && travelBearing != null && (trustedSpeedKmh ?: 0) >= 5
+    val vehicle3D = !ambientMode && !wireframeMode && !experimentalPreview && show3DBuildings &&
+        framing.tilt > 0.0 && performanceState.thermalStatus in 0..1 && !performanceState.batterySaver &&
+        mapFps >= 60 && !reducedMotion
     val lifecycleOwner = LocalLifecycleOwner.current
     val mapView = remember(context, lifecycleOwner) {
         MapLibre.getInstance(context.applicationContext)
@@ -354,6 +357,14 @@ fun NativeMapLibreView(
                         visibility(Property.NONE)
                     ))
                 }
+                if (!wireframeMode && !ambientMode && !experimentalPreview) runCatching {
+                    style.addSource(GeoJsonSource("lumanav-car-volume", emptyFeatureCollection()))
+                    style.addLayer(FillExtrusionLayer("lumanav-car-volume-layer", "lumanav-car-volume").withProperties(
+                        fillExtrusionColor(Expression.get("color")),
+                        fillExtrusionHeight(Expression.get("height")),
+                        fillExtrusionBase(Expression.get("base")),
+                        fillExtrusionOpacity(1f), visibility(Property.NONE)))
+                }
                 if (wireframeMode) applyLumaNavWireframe(style)
                 else if (!loadingFallback && styleUri == AUVIONYX_DARK_STYLE) improveDarkRoadContrast(style)
                 styleError = null
@@ -462,14 +473,36 @@ fun NativeMapLibreView(
             FeatureCollection.fromFeatures(arrayOf(feature))
         } ?: emptyFeatureCollection())
     }
-    LaunchedEffect(loadedStyle, livePosition, travelBearing != null) {
+    LaunchedEffect(loadedStyle, currentLocation, travelBearing, livePosition, vehicle3D, framing.zoom) {
+        val style = loadedStyle ?: return@LaunchedEffect
+        if (mapLifecycle.isDestroyed) return@LaunchedEffect
+        val source = style.getSourceAs<GeoJsonSource>("lumanav-car-volume") ?: return@LaunchedEffect
+        val location = currentLocation
+        val bearing = travelBearing
+        val parts = if (vehicle3D && livePosition && location != null && bearing != null)
+            VehicleVolumeGeometry.parts(location.first, location.second, bearing, framing.zoom) else emptyList()
+        source.setGeoJson(FeatureCollection.fromFeatures(parts.map { part ->
+            Feature.fromGeometry(org.maplibre.geojson.Polygon.fromLngLats(listOf(part.ring.map { (lat, lon) ->
+                Point.fromLngLat(lon, lat)
+            }))).apply {
+                addStringProperty("color", part.color)
+                addNumberProperty("height", part.height)
+                addNumberProperty("base", part.base)
+            }
+        }.toTypedArray()))
+    }
+    LaunchedEffect(loadedStyle, livePosition, travelBearing != null, vehicle3D, currentLocation != null) {
         val style = loadedStyle ?: return@LaunchedEffect
         if (mapLifecycle.isDestroyed) return@LaunchedEffect
         val arrow = style.getLayerAs<SymbolLayer>("lumanav-bearing-layer")
-        val showArrow = livePosition && travelBearing != null && arrow != null
+        val volume = style.getLayerAs<FillExtrusionLayer>("lumanav-car-volume-layer")
+        val showVolume = vehicle3D && livePosition && travelBearing != null && currentLocation != null &&
+            volume != null && style.getSource("lumanav-car-volume") != null
+        volume?.setProperties(visibility(if (showVolume) Property.VISIBLE else Property.NONE))
+        val showArrow = livePosition && travelBearing != null && arrow != null && !showVolume
         arrow?.setProperties(visibility(if (showArrow) Property.VISIBLE else Property.NONE))
         style.getLayerAs<CircleLayer>(POSITION_LAYER_ID)?.setProperties(
-            visibility(if (showArrow) Property.NONE else Property.VISIBLE),
+            visibility(if (showArrow || showVolume) Property.NONE else Property.VISIBLE),
             circleColor(if (livePosition) "#00D9F5" else "#89949B")
         )
     }

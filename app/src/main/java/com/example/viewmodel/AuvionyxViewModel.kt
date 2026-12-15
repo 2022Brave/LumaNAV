@@ -242,6 +242,30 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     private val offRouteGuard = OffRouteGuard()
     private var navigationProgress: NavigationProgressTracker? = null
     private var preparedRoute: PreparedRoute? = null
+    private var roadLimits: List<Int?>? = null
+    private var roadLimitJob: Job? = null
+    private var lastLimitRequestAt: Long? = null
+
+    private fun clearRoadLimits() {
+        roadLimitJob?.cancel()
+        roadLimits = null
+        _telemetry.update { it.copy(speedLimitKmh = null) }
+    }
+
+    private fun loadRoadLimits(route: com.example.data.maps.LiveDrivingRoute, geometry: PreparedRoute) {
+        clearRoadLimits()
+        if (route.routingProvider != "Valhalla" || route.polylinePoints.size !in 2..400 ||
+            geometry.lengthMeters > 25_000.0) return
+        val now = SystemClock.elapsedRealtime()
+        if (lastLimitRequestAt?.let { now - it < 60_000L } == true) return
+        lastLimitRequestAt = now
+        roadLimitJob = viewModelScope.launch {
+            delay(1500L)
+            val limits = destinationSearchRepo.fetchExplicitRoadLimits(route.polylinePoints)
+            if (isActive && preparedRoute === geometry && _mapsPulse.value.isNavigating &&
+                !_mapsPulse.value.isExternalGoogleMapsSyncActive) roadLimits = limits
+        }
+    }
     private var routeOffer: com.example.data.maps.RouteChoiceOffer? = null
     private var lastTrustedFixElapsed: Long? = null
     private val routeRetry = RouteRetryPolicy()
@@ -458,10 +482,12 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 routeJob = null
                 navigationProgress = null
                 preparedRoute = null
+                clearRoadLimits()
                 offRouteGuard.reset()
             }
             _telemetry.update { current ->
                 current.copy(
+                    speedLimitKmh = null,
                     nextTurnDistanceLabel = liveNav.nextTurnDistanceLabel,
                     nextTurnRoad = liveNav.headline,
                     nextTurnInstruction = liveNav.turnInstruction,
@@ -764,6 +790,9 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             if (guidance != null) {
                                 val minutes = guidance.remainingMinutes
                                 _telemetry.update { t -> t.copy(
+                                    speedLimitKmh = com.example.data.maps.RoadLimitPolicy.current(
+                                        roadLimits, match, reading.accuracyMeters, guidance.arrived,
+                                        guidance.distanceToManeuver.takeIf { guidance.maneuver != null }),
                                     remainingDistanceKm = (guidance.remainingMeters / 1000.0).toFloat(),
                                     journeyProgress = guidance.fraction.toFloat(),
                                     remainingMinutes = minutes,
@@ -788,6 +817,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                         journeyProgress = 1f, nextTurnDistanceLabel = "--", nextTurnInstruction = "Destination reached") }
                                 }
                             }
+                            if (guidance == null) _telemetry.update { it.copy(speedLimitKmh = null) }
                             if (guidance == null && match.distanceToRouteMeters > maxOf(30.0, (reading.accuracyMeters ?: 35f) * 1.5)) {
                                 _telemetry.update { it.copy(nextTurnLanes = emptyList(), nextTurnDistanceLabel = "--",
                                     nextTurnInstruction = "Rechecking route position", nextTurnRoad = "") }
@@ -801,7 +831,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                         } else {
                             offRouteGuard.reset()
                             navigationProgress?.invalidateFix()
-                            _telemetry.update { it.copy(nextTurnLanes = emptyList()) }
+                            _telemetry.update { it.copy(nextTurnLanes = emptyList(), speedLimitKmh = null) }
                         }
                         if (isFreshLiveFix) {
                             val pendingDestination = _mapsPulse.value.confirmedDestination
@@ -819,7 +849,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                         lastReverseGeocodeLatLon = null
                         _telemetry.update {
                             it.copy(isLiveGpsActive = false, isLocationFallback = true, speedKmh = 0,
-                                reliableSpeed = false, speedFixElapsedMillis = -1L, hasLiveTravelBearing = false, nextTurnLanes = emptyList(),
+                                reliableSpeed = false, speedFixElapsedMillis = -1L, hasLiveTravelBearing = false, nextTurnLanes = emptyList(), speedLimitKmh = null,
                                 gpsAccuracyMeters = null, altitudeMeters = null, currentLocationLabel = "GPS signal lost")
                         }
                         _mapsPulse.update {
@@ -1126,6 +1156,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             remainingMinutes = selected.durationMinutes,
             etaTimeLabel = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(System.currentTimeMillis() + selected.durationMinutes * 60_000L)),
             journeyProgress = 0f) }
+        loadRoadLimits(selected, geometry)
         voiceJob?.cancel()
     }
 
@@ -1151,6 +1182,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             routeRetry.reset()
             retryExistingRoute = false
             preparedRoute = null
+            clearRoadLimits()
             navigationProgress = null
             _mapsPulse.update { it.copy(isNavigating = false, awaitingJourneyResume = false,
                 routeRequested = true, routeOffline = false, routes = emptyList(), routePolylineGeo = emptyList(),
@@ -1197,6 +1229,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             previous.resumeDestination ?: previous.confirmedDestination else null
         navigationProgress = null
         preparedRoute = null
+        clearRoadLimits()
         offRouteGuard.resetForNewJourney()
         routeRetry.reset()
         retryExistingRoute = false
@@ -1297,6 +1330,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             val preferences = settings.value.routingPreferences
             clearRouteOffer()
             val requestAlternatives = !retainingRoute && stoppedWithTrustedFix(now)
+            clearRoadLimits()
             _telemetry.update { it.copy(nextTurnLanes = emptyList()) }
             _mapsPulse.update { it.copy(routeOffline = false, navigationSourceLabel = if (retainingRoute) "Rerouting" else "Calculating route", destinationSearchMessage = "Calculating a driving route…") }
             try {
@@ -1334,6 +1368,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 offRouteGuard.reset()
                 _mapsPulse.update { it.copy(routePolylineGeo = liveRoute.polylinePoints, routes = cards, isNavigating = true, routeOffline = false, mapsServiceState = ServiceAvailabilityState.LIVE, navigationSourceLabel = "LumaNAV · ${liveRoute.routingProvider}", destinationSearchMessage = "Route ready · " + routeDistanceKm + " km · " + liveRoute.durationMinutes + " min" + if (preferences.hasAvoidance) " · Avoidance preferred, not guaranteed" else "") }
                 _telemetry.update { it.copy(nextTurnDistanceLabel = liveRoute.nextTurnDistanceLabel, nextTurnRoad = liveRoute.nextTurnRoad, nextTurnInstruction = liveRoute.nextTurnInstruction, nextTurnLanes = emptyList(), speedLimitKmh = null, remainingDistanceKm = routeDistanceKm, remainingMinutes = liveRoute.durationMinutes, etaTimeLabel = liveRoute.etaTimeLabel, journeyProgress = 0f) }
+                loadRoadLimits(liveRoute, geometry)
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -1369,6 +1404,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         retryExistingRoute = false
         navigationProgress = null
         preparedRoute = null
+        clearRoadLimits()
         offRouteGuard.resetForNewJourney()
         externalSyncLossJob?.cancel()
         externalSyncLossJob = null

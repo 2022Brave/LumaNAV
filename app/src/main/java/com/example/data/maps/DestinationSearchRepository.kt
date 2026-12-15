@@ -378,6 +378,40 @@ class DestinationSearchRepository(private val context: Context) {
         }.getOrNull().orEmpty()
     }
 
+    suspend fun fetchExplicitRoadLimits(points: List<Pair<Double, Double>>): List<Int?>? = withContext(Dispatchers.IO) {
+        if (points.size !in 2..400 || !isNetworkOnline() ||
+            (RouteMatcher.prepare(points)?.lengthMeters ?: Double.MAX_VALUE) > 25_000.0) return@withContext null
+        val request = JSONObject().put("shape_match", "edge_walk").put("costing", "auto")
+            .put("units", "kilometers").put("shape", org.json.JSONArray().apply {
+                points.forEach { (lat, lon) -> put(JSONObject().put("lat", lat).put("lon", lon)) }
+            }).put("filters", JSONObject().put("action", "include").put("attributes", org.json.JSONArray()
+                .put("shape").put("edge.begin_shape_index").put("edge.end_shape_index").put("edge.speed_limit")))
+        runCatching {
+            val connection = (URL("https://valhalla1.openstreetmap.de/trace_attributes").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                connectTimeout = 5_000
+                readTimeout = 8_000
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("User-Agent", "LumaNAV-Android/1.0")
+            }
+            try {
+                connection.outputStream.use { it.write(request.toString().toByteArray(Charsets.UTF_8)) }
+                if (connection.responseCode !in 200..299) return@runCatching null
+                val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                val shape = decodePolyline6(json.optString("shape"))
+                if (!RoadLimitPolicy.sameShape(points, shape)) return@runCatching null
+                val edges = json.optJSONArray("edges") ?: return@runCatching null
+                val spans = (0 until edges.length()).mapNotNull { index ->
+                    val edge = edges.optJSONObject(index) ?: return@mapNotNull null
+                    RoadLimitPolicy.Span(edge.optInt("begin_shape_index", -1),
+                        edge.optInt("end_shape_index", -1), edge.opt("speed_limit"))
+                }
+                RoadLimitPolicy.segmentLimits(points.size, spans)
+            } finally { connection.disconnect() }
+        }.getOrNull()
+    }
+
     internal fun parseValhallaRoutes(json: JSONObject, name: String): List<LiveDrivingRoute> = buildList {
         parseValhallaRoute(json, name)?.let { add(it) }
         val alternatives = json.optJSONArray("alternates")
