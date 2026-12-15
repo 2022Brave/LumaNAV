@@ -11,6 +11,7 @@ internal object ExternalTurnFields {
     private val generic = Regex("""^head\s+""", RegexOption.IGNORE_CASE)
     private val summary = Regex("""\b(?:remaining|ETA|arrival)\b|\bleft\s*(?:[·,;]|$)""", RegexOption.IGNORE_CASE)
     private val trailing = Regex("""\s*[·,;–—-]\s*(\d+(?:[.,]\d+)?\s*(?:km|mi|ft|m))\s*$""", RegexOption.IGNORE_CASE)
+    private val trailingIn = Regex("""\s+in\s+(\d+(?:[.,]\d+)?\s*(?:km|mi|ft|m))\s*$""", RegexOption.IGNORE_CASE)
     fun resolve(title: String, text: String, bigText: String, extraLines: List<String>): Turn {
         fun parse(line: String): Turn? {
             val normalized = line.trim()
@@ -18,7 +19,7 @@ internal object ExternalTurnFields {
             val prefix = GuidanceText.leadingDistance(normalized)
             val stripped = GuidanceText.withoutLeadingDistance(normalized)
             if (!maneuver.containsMatchIn(stripped)) return null
-            val suffix = trailing.find(stripped)
+            val suffix = trailing.find(stripped) ?: trailingIn.find(stripped)
             val instruction = if (suffix != null) stripped.substring(0, suffix.range.first).trim() else stripped
             return Turn(instruction, prefix ?: suffix?.groupValues?.get(1))
         }
