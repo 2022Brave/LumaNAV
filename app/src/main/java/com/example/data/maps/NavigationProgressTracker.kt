@@ -71,7 +71,7 @@ class NavigationProgressTracker(
         while (stepIndex < steps.size) {
             val step = steps[stepIndex]
             val gap = steps.getOrNull(stepIndex + 1)?.let { it.distanceFromStartMeters - step.distanceFromStartMeters }
-            val margin = gap?.takeIf { it > 0.0 }?.let { minOf(it * 0.35, 15.0).coerceAtLeast(1.0) } ?: 4.0
+            val margin = if (gap == null) 15.0 else (gap * 0.35).coerceIn(1.0, 15.0)
             if (along <= step.distanceFromStartMeters + margin) break
             stepIndex++
         }
