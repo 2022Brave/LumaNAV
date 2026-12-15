@@ -89,13 +89,13 @@ half4 main(float2 p) {
     float edge = edgeWeight(d);
     if (edge <= 0.001) return half4(artwork.eval(p).rgb * 0.24, 1.0);
     float2 n = edgeNormal(p);
-    float bend = edge * edge * bendLimit;
+    float bend = edge * edge * (3.0 - 2.0 * edge) * bendLimit;
     float2 warped = clamp(p - n * bend, float2(0.0), bounds);
-    float2 shift = n * chromaLimit * edge;
+    float2 shift = n * chromaLimit * edge * edge;
     half4 r = artwork.eval(clamp(warped + shift, float2(0.0), bounds));
     half4 g = artwork.eval(warped);
     half4 b = artwork.eval(clamp(warped - shift, float2(0.0), bounds));
-    half3 rgb = half3(r.r, g.g, b.b) * 0.24;
+    half3 rgb = half3(r.r, g.g, b.b) * (0.24 + 0.025 * edge);
     return half4(rgb, 1.0);
 }
 """

@@ -22,13 +22,15 @@ internal object ExternalTurnFields {
             val instruction = if (suffix != null) stripped.substring(0, suffix.range.first).trim() else stripped
             return Turn(instruction, prefix ?: suffix?.groupValues?.get(1))
         }
-        val primary = listOfNotNull(parse(title), parse(text))
+        val collapsed = listOf(title, text).flatMap { it.lineSequence().map(String::trim).filter(String::isNotBlank).toList() }
+        val expanded = (listOf(bigText) + extraLines).flatMap { it.lineSequence().map(String::trim).filter(String::isNotBlank).toList() }
+        val primary = collapsed.mapNotNull { parse(it) }
         val explicit = primary.firstOrNull { it.distance != null && !generic.containsMatchIn(it.instruction.orEmpty()) }
             ?: primary.firstOrNull { !generic.containsMatchIn(it.instruction.orEmpty()) }
             ?: primary.firstOrNull()
-        val selected = explicit ?: (listOf(bigText) + extraLines).firstNotNullOfOrNull { parse(it) }
+        val selected = explicit ?: expanded.firstNotNullOfOrNull { parse(it) }
             ?: return Turn(null, null)
-        val standalone = listOf(title, text).firstNotNullOfOrNull { line ->
+        val standalone = collapsed.firstNotNullOfOrNull { line ->
             val dist = GuidanceText.leadingDistance(line)
             dist?.takeIf { GuidanceText.withoutLeadingDistance(line).isBlank() && !summary.containsMatchIn(line) }
         }

@@ -468,7 +468,7 @@ class DestinationSearchRepository(private val context: Context) {
                 points.add(pair.optDouble(1) to pair.optDouble(0))
             }
         }
-        if (RouteMatcher.prepare(points) == null) return null
+        val geometry = RouteMatcher.prepare(points) ?: return null
         val steps = route.optJSONArray("legs")?.optJSONObject(0)?.optJSONArray("steps")
         val next = when {
             steps != null && steps.length() > 1 -> steps.optJSONObject(1)
@@ -476,7 +476,10 @@ class DestinationSearchRepository(private val context: Context) {
             else -> null
         }
         val first = steps?.optJSONObject(0)
-        val turnDistance = first?.optDouble("distance", distanceMeters) ?: distanceMeters
+        val fallbackTurnDistance = first?.optDouble("distance", distanceMeters) ?: distanceMeters
+        val turnLocation = next?.optJSONObject("maneuver")?.optJSONArray("location")
+        val turnDistance = ManeuverAnchorPolicy.coordinateDistance(geometry,
+            turnLocation?.optDouble(1), turnLocation?.optDouble(0), distanceMeters, fallbackTurnDistance)
         val road = next?.optString("name")?.takeIf { it.isNotBlank() } ?: destinationFallbackName
         val maneuver = next?.optJSONObject("maneuver")
         val instruction = listOf(
@@ -495,7 +498,12 @@ class DestinationSearchRepository(private val context: Context) {
                     val text = listOf(m.optString("type"), m.optString("modifier"),
                         if (m.optString("type") == "arrive") "" else "onto $name")
                         .filter { it.isNotBlank() }.joinToString(" ").replaceFirstChar { it.uppercase() }
-                    if (text.isNotBlank()) add(RouteManeuver(along, name, text))
+                    if (text.isNotBlank()) {
+                        val location = m.optJSONArray("location")
+                        val anchor = ManeuverAnchorPolicy.coordinateDistance(geometry,
+                            location?.optDouble(1), location?.optDouble(0), distanceMeters, along)
+                        add(RouteManeuver(anchor, name, text))
+                    }
                 }
                 along += item.optDouble("distance", 0.0).takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
             }

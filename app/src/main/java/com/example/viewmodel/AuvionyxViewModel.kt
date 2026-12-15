@@ -280,6 +280,17 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     private val _mapsPulse = MutableStateFlow(MapsAndPulseState())
     val mapsPulse: StateFlow<MapsAndPulseState> = _mapsPulse.asStateFlow()
 
+    /** Future Android Auto host adapter: caller reads current authoritative state on main.
+     * No second routing engine, background service or persisted coordinates. */
+    internal fun projectionSnapshot(nowElapsed: Long = SystemClock.elapsedRealtime()):
+        com.example.core.cockpit.CarProjectionSnapshot {
+        val map = _mapsPulse.value
+        val t = _telemetry.value
+        return com.example.core.cockpit.CarProjectionPolicy.snapshot(
+            map.isNavigating, map.isExternalGoogleMapsSyncActive, map.navigationSourceLabel,
+            map.currentLatLon, lastTrustedFixElapsed, nowElapsed, t, map.routePolylineGeo)
+    }
+
     private val _permissions = MutableStateFlow(
         PermissionsSnapshot(
             locationGranted = telemetryProvider.hasLocationPermission(),

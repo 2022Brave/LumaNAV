@@ -1,0 +1,29 @@
+package com.example.core.cockpit
+import com.example.data.model.VehicleTelemetry
+import org.junit.Assert.*
+import org.junit.Test
+class CarProjectionPolicyTest {
+    private val location = 30.0 to 78.0
+    private val route = listOf(location, 30.01 to 78.0)
+    private val t = VehicleTelemetry(isLiveGpsActive = true, gpsAccuracyMeters = 8f,
+        reliableSpeed = true, speedKmh = 40, speedFixElapsedMillis = 1000L, hasLiveTravelBearing = true,
+        headingDegrees = 12, nextTurnInstruction = "Turn left", nextTurnDistanceLabel = "250 m",
+        etaTimeLabel = "14:25", remainingDistanceKm = 12f)
+    @Test fun staleFixNeverBecomesLiveHostPosition() {
+        val fresh = CarProjectionPolicy.snapshot(true,false,"Valhalla",location,1000L,2000L,t,route)
+        assertEquals(location, fresh.position)
+        assertEquals("250 m", fresh.turnDistance)
+        val stale = CarProjectionPolicy.snapshot(true,false,"Valhalla",location,1000L,12000L,t,route)
+        assertNull(stale.position)
+        assertNull(stale.speedKmh)
+        assertNull(stale.instruction)
+    }
+    @Test fun externalRouteGeometryIsNeverExported() {
+        val external = CarProjectionPolicy.snapshot(true,true,"Google Maps Sync",location,1000L,2000L,t,route)
+        assertTrue(external.route.isEmpty())
+        assertEquals("Turn left", external.instruction)
+        val lost = CarProjectionPolicy.snapshot(true,true,"External sync interrupted",location,1000L,2000L,t,route)
+        assertNull(lost.instruction)
+        assertNull(lost.eta)
+    }
+}
