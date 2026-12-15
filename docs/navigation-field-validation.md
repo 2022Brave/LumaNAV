@@ -1,0 +1,13 @@
+# Field regression gates (15 December 2026)
+
+Baseline: development OTA build 675. User recording 101030.mp4 showed search results obscured by IME, HUD parked-lock with intermittent unavailable speed, native route and media screens. The field-fix branch targets these separately from the earlier integration.
+
+- HUD: verify Arc/Map, Mirror, Adjust and Exit on both orientations. Confirm feedback when GPS speed cannot establish a safe stop; do not bypass detailed configuration safety lock. Verify toolbar remains visible and readable at large font scale.
+- Maps: focus search on a parked device; blank query shows saved places, typed query shows results in a bounded scrollable list above IME. Test keyboard dismissal, submit, selection, landscape, and back. No Google Maps visual assets.
+- External navigation: individually start a real turn-by-turn journey in Google Maps, Waze and Mappls; grant notification listener access on the device running navigation. Confirm actual published turn/distance appears, listener reconnect, native-route interruption by explicit external guidance, explicit native journey resumption after ending external guidance. Summary-only notifications must not replace native guidance. Providers need not expose all fields or route geometry.
+- Native navigation: safely test wrong turns with passenger operating device, deliberate route deviation, weak GPS, parallel road and repeated off-route evidence. Verify bounded rerouting, original destination retention, no stale arrival. Precise fixes use a 30 m minimum rather than 55 m, with repeated observations retained.
+- Flyover: verify explicit route provider names and ramp/fork instructions. Do not infer elevation from GPS altitude or call every ramp a flyover. Unnamed stacked-road decisions require route-matched bridge/ramp attribution (Valhalla trace_attributes edge.bridge/edge.use) and local field tests; not yet implemented.
+- Blaupunkt Palm Bay 1000: Android 11/API 30 is above app minSdk 24. No explicit ABI filter in app Gradle. Physical device ABI, native MapLibre libraries, GPU/driver, usable RAM, OS notification restrictions and cold start/crash logs still need testing. Test direct APK cold start, permissions, map first frame, sustained navigation, music, reconnect and memory/thermal behaviour on 1280x800/4GB. A successful CI build does not establish runtime compatibility.
+- Android Auto projection is a separate host path. Car App Library navigation app requires trusted distribution for real-car discovery per https://developer.android.com/training/cars/testing ; OTA sideload alone is not sufficient. Preserve OTA signing and host validation.
+
+Do not release as field-validated solely from compilation. No paid service dependencies introduced.
