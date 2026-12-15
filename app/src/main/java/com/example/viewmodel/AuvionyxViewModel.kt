@@ -361,6 +361,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     private var lastWeatherFetchMs: Long = 0L
 
     init {
+        com.example.car.PhoneNavigationOwner.attach(this)
         restoreJourneyOffer()
         observeLiveGoogleMapsNotifications()
         startMediaTicker()
@@ -2210,6 +2211,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     }
 
     override fun onCleared() {
+        com.example.car.PhoneNavigationOwner.detach(this)
         tripLogger.finalizeActiveTrip()
         _tripHistory.value = tripLogger.snapshot().history
         super.onCleared()
