@@ -730,7 +730,7 @@ fun MapsScreen(
         }
     } else if (isLandscapeWide) {
         Row(
-            modifier = modifier.fillMaxSize(),
+            modifier = modifier.fillMaxSize().imePadding(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             GlassCard(
@@ -767,7 +767,7 @@ fun MapsScreen(
             mapSlot(Unit)
             if (!isLandscapeWide && !drivingRestricted) {
             BoxWithConstraints(
-                modifier = Modifier.fillMaxSize().zIndex(4f)
+                modifier = Modifier.fillMaxSize().imePadding().zIndex(4f)
             ) {
                 val searchBarY by animateDpAsState(
                     targetValue = when {
@@ -791,7 +791,7 @@ fun MapsScreen(
                         .padding(horizontal = 14.dp)
                         .statusBarsPadding()
                         .padding(top = 10.dp)
-                        .imePadding()
+                        .then(if (searchActive) Modifier.fillMaxHeight() else Modifier)
                         .zIndex(8f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -850,8 +850,6 @@ fun MapsScreen(
                             onClick = {
                                 onSearchDestination(mapsPulse.destinationQuery)
                                 keyboardController?.hide()
-                                searchActive = false
-                                focusManager.clearFocus()
                             },
                             modifier = Modifier.testTag("maps_search_submit")
                         ) {
@@ -859,11 +857,12 @@ fun MapsScreen(
                         }
                     }
                     }
-                    if (searchActive && mapsPulse.destinationCandidates.isNotEmpty()) {
+                    val visibleCandidates = if (mapsPulse.destinationQuery.isBlank()) mapsPulse.savedPlaces else mapsPulse.destinationCandidates
+                    if (searchActive && visibleCandidates.isNotEmpty()) {
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(max = 340.dp)
+                                .weight(1f, fill = false)
                                 .zIndex(9f)
                                 .clip(RoundedCornerShape(18.dp)).opticalGlass(18.dp, GlassWhite),
                             color = Color(0xF2101419),
@@ -872,7 +871,7 @@ fun MapsScreen(
                             border = BorderStroke(0.8.dp, GlassWhite.copy(alpha = 0.18f))
                         ) {
                             LazyColumn(
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp).padding(8.dp),
+                                modifier = Modifier.fillMaxWidth().padding(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 items(mapsPulse.destinationCandidates, key = { it.id }) { candidate ->
