@@ -879,7 +879,9 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                         val now = reading.fixElapsedMillis
                         val tracker = navigationProgress
                         val match = if (trusted && routeState.isNavigating && !routeState.isExternalGoogleMapsSyncActive)
-                            preparedRoute?.match(reading.latitude, reading.longitude, tracker?.progressFraction, tracker?.matchWindow(now))
+                            preparedRoute?.match(reading.latitude, reading.longitude, tracker?.progressFraction, tracker?.matchWindow(now),
+                                reading.bearingDeg.mod(360).takeIf { reading.hasBearing && reading.reliableSpeed && reading.speedKmh >= 12 &&
+                                    (reading.accuracyMeters ?: Float.MAX_VALUE) <= 15f })
                         else null
                         if (match != null) {
                             val endpoint = routeState.routePolylineGeo.lastOrNull()
