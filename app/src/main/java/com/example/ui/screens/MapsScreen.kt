@@ -166,10 +166,7 @@ fun MapsScreen(
     }
     LaunchedEffect(imeBottom) {
         val visible = imeBottom > 0
-        if (imeWasVisible && !visible) {
-            searchActive = false
-            focusManager.clearFocus()
-        }
+        // Keep the search results open after IME dismissal; only Back or selection closes it.
         imeWasVisible = visible
     }
     BackHandler(enabled = searchActive && !isLandscapeWide) {
@@ -842,8 +839,6 @@ fun MapsScreen(
                             keyboardActions = KeyboardActions(onSearch = {
                                 onSearchDestination(mapsPulse.destinationQuery)
                                 keyboardController?.hide()
-                                searchActive = false
-                                focusManager.clearFocus()
                             })
                         )
                         IconButton(
@@ -857,7 +852,7 @@ fun MapsScreen(
                         }
                     }
                     }
-                    val visibleCandidates = if (mapsPulse.destinationQuery.isBlank()) mapsPulse.savedPlaces else mapsPulse.destinationCandidates
+                    val visibleCandidates = if (mapsPulse.destinationQuery.isBlank()) mapsPulse.savedPlaces.map { it.toDestinationCandidate() } else mapsPulse.destinationCandidates
                     if (searchActive && visibleCandidates.isNotEmpty()) {
                         Surface(
                             modifier = Modifier
@@ -874,7 +869,7 @@ fun MapsScreen(
                                 modifier = Modifier.fillMaxWidth().padding(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                items(mapsPulse.destinationCandidates, key = { it.id }) { candidate ->
+                                items(visibleCandidates, key = { it.id }) { candidate ->
                                     Surface(
                                         color = Color(0xFF15191D),
                                         shape = RoundedCornerShape(12.dp),
