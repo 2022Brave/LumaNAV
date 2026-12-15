@@ -91,6 +91,8 @@ object LiveGoogleMapsSyncBridge {
         val extras = notification?.extras ?: return null
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+        val info = extras.getCharSequence(Notification.EXTRA_INFO_TEXT)?.toString()?.trim().orEmpty()
+        val summaryText = extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT)?.toString()?.trim().orEmpty()
         val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.trim().orEmpty()
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim().orEmpty()
         val textLines = extras.getCharSequenceArray("android.textLines")
@@ -103,7 +105,7 @@ object LiveGoogleMapsSyncBridge {
             text = text,
             subText = subText,
             bigText = bigText,
-            extraLines = textLines
+            extraLines = textLines + listOf(info, summaryText)
         )
     }
 
@@ -133,7 +135,7 @@ object LiveGoogleMapsSyncBridge {
             RegexOption.IGNORE_CASE
         )
         val maneuverRegex = Regex(
-            """\b(turn|slight|sharp|keep|bear|merge|exit|continue|head|roundabout|u-turn|make a|arrive|take|destination)\b""",
+            """\b(turn|slight|sharp|keep|bear|merge|exit|continue|head|roundabout|u-turn|make a|arrive|take|destination|go straight|stay on|follow|enter|use the ramp)\b""",
             RegexOption.IGNORE_CASE
         )
         val hasNavigationSignal = maneuverRegex.containsMatchIn(joined) ||
