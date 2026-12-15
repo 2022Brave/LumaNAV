@@ -43,7 +43,7 @@ internal object RoadStructurePolicy {
             if (start > turn + 160.0) break
             if (end < turn - 25.0) continue
             val segment = values[i - window.firstVertex] ?: return null
-            if (segment.tunnel == true || (segment.bridge == true && segment.tunnel == true)) return null
+            if (segment.tunnel == true) return null
             if (segment.ramp == true) rampSeen = true
             if (rampSeen && segment.bridge == true) return "Ramp leads onto mapped bridge"
         }
