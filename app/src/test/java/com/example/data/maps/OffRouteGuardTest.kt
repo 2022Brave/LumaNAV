@@ -6,6 +6,18 @@ import org.junit.Test
 
 class OffRouteGuardTest {
 
+    @Test fun wrongTurnOnAccurateFixesReroutesBeforeFiftyFiveMeters() {
+        val guard = OffRouteGuard()
+        assertFalse(guard.shouldReroute(34.0, 8f, 1000L))
+        assertFalse(guard.shouldReroute(39.0, 8f, 2000L))
+        assertTrue(guard.shouldReroute(44.0, 8f, 3000L))
+    }
+
+    @Test fun ordinaryTenMeterParallelRoadDriftDoesNotReroute() {
+        val guard = OffRouteGuard()
+        repeat(5) { assertFalse(guard.shouldReroute(10.0, 8f, 1000L + it * 1000L)) }
+    }
+
     @Test
     fun requiresThreeAccurateOffRouteFixes() {
         val guard = OffRouteGuard()
