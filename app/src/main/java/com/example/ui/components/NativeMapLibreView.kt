@@ -117,6 +117,21 @@ fun NativeMapLibreView(
     projectionMode: Boolean = false
 ) {
     val context = LocalContext.current
+    // Android 11 and older automotive firmware may fail in the GPU driver,
+    // not just in Java. Keep startup independent of that renderer. Explicit
+    // opt-in is session-local so a native crash returns to a usable cockpit.
+    val legacyRenderer = android.os.Build.VERSION.SDK_INT <= 30
+    var rendererRequested by remember { mutableStateOf(!legacyRenderer) }
+    if (!rendererRequested) {
+        Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
+            Surface(onClick = { rendererRequested = true }, color = Color(0xFF10171B),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)) {
+                Text("Compatibility mode · tap to load map", color = accent,
+                    modifier = Modifier.padding(16.dp))
+            }
+        }
+        return
+    }
     val facing = LocalMapFacing.current ?: rememberMapFacing(travelBearing.takeIf { livePosition }, currentLocation,
         enabled = !experimentalPreview)
     val cameraHeading = if (experimentalPreview) headingDegrees else facing.degrees ?: headingDegrees
@@ -137,21 +152,41 @@ fun NativeMapLibreView(
     val performance = performanceState.decision
     val displayBudget = performanceState.activeHz.takeIf { it.isFinite() && it > 0f }?.toInt()?.coerceAtLeast(1)
     val mapBudget = minOf(performance.mapFps, displayBudget ?: performance.mapFps)
-    val requestedMapFps = if (ambientMode || experimentalPreview) minOf(30, mapBudget) else mapBudget
+    val requestedMapFps = if (ambientMode || experimentalPreview || legacyRenderer) minOf(30, mapBudget) else mapBudget
     val workloadGuard = remember { MapWorkloadGuard() }
     var workloadLimited by remember { mutableStateOf(false) }
     val mapFps = if (workloadLimited) minOf(60, requestedMapFps) else requestedMapFps
     val reducedMotion = (LocalCameraMotionReduced.current ?: com.example.ui.theme.LocalAuvionyxMotion.current.reducedMotion) ||
         !android.animation.ValueAnimator.areAnimatorsEnabled() || performanceState.thermalStatus >= 3
     val moving = livePosition && travelBearing != null && (trustedSpeedKmh ?: 0) >= 5
-    val vehicle3D = !ambientMode && !wireframeMode && !experimentalPreview && show3DBuildings &&
+    val vehicle3D = !legacyRenderer && !ambientMode && !wireframeMode && !experimentalPreview && show3DBuildings &&
         framing.tilt > 0.0 && performanceState.thermalStatus in 0..1 && !performanceState.batterySaver &&
         mapFps >= 60 && !reducedMotion && !workloadLimited
     val lifecycleOwner = LocalLifecycleOwner.current
     val mapView = remember(context, lifecycleOwner) {
-        MapLibre.getInstance(context.applicationContext)
-        // Compose clips, transforms and overlays this native view during module transitions.
-        MapView(context, MapLibreMapOptions().textureMode(true)).apply { onCreate(null) }
+        try {
+            MapLibre.getInstance(context.applicationContext)
+            // Keep texture mode for Compose mirroring/clipping. Avoid changing
+            // the native surface type on unverified automotive firmware.
+            MapView(context, MapLibreMapOptions().textureMode(true)).apply { onCreate(null) }
+        } catch (failure: Exception) {
+            android.util.Log.e("LumaNAVMap", "Map initialization failed", failure)
+            null
+        } catch (failure: LinkageError) {
+            android.util.Log.e("LumaNAVMap", "Native map library unavailable", failure)
+            null
+        }
+    }
+    if (mapView == null) {
+        Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
+            Text("Map renderer unavailable · other instruments remain active",
+                color = accent, modifier = Modifier.padding(12.dp),
+                style = androidx.compose.material3.MaterialTheme.typography.labelMedium)
+        }
+        return
+    }
+    LaunchedEffect(mapView) {
+        if (!legacyRenderer) com.example.data.maps.MapCacheConfiguration.initialize(context.applicationContext)
     }
     val mapLifecycle = remember(mapView) {
         MapLifecycleBalance(mapView::onStart, mapView::onResume, mapView::onPause, mapView::onStop, mapView::onDestroy)
@@ -340,7 +375,8 @@ fun NativeMapLibreView(
             val builder = if (loadingFallback) Style.Builder().fromJson(ROUTE_ONLY_STYLE) else Style.Builder().fromUri(styleUri)
             map.setStyle(builder) { style ->
                 if (mapLifecycle.isDestroyed || !styleRequests.isCurrent(request)) return@setStyle
-                if (!loadingFallback && show3DBuildings) addLumaNav3DBuildings(style)
+                if (!loadingFallback && show3DBuildings && !legacyRenderer)
+                    runCatching { addLumaNav3DBuildings(style) }
                 if (style.getSource(ROUTE_SOURCE_ID) == null) {
                     style.addSource(GeoJsonSource(ROUTE_SOURCE_ID, emptyFeatureCollection()))
                     style.addLayer(
