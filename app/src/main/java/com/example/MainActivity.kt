@@ -540,7 +540,8 @@ private fun ModuleContentRouter(
     AnimatedContent(
         targetState = activeModule,
         transitionSpec = {
-            if (reducedMotion) {
+            val mapModules = setOf(AuvionyxModule.DRIVE, AuvionyxModule.MAPS, AuvionyxModule.HUD, AuvionyxModule.AOD)
+            if (reducedMotion || initialState in mapModules || targetState in mapModules) {
                 EnterTransition.None togetherWith ExitTransition.None
             } else {
                 (fadeIn(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) +

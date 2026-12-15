@@ -155,8 +155,8 @@ object LiveGoogleMapsSyncBridge {
             ?: title.takeIf { it.isNotBlank() && !distanceRegex.matches(it) }
             ?: instruction
 
-        val summarySignal = Regex("""\b(remaining|left|ETA|arrival|arriving|min|mins|minutes|hr|hrs|hours)\b""", RegexOption.IGNORE_CASE)
-        val directionalSignal = Regex("""\b(turn|slight|sharp|keep|bear|merge|exit|continue|head|roundabout|u-turn|make a)\b""", RegexOption.IGNORE_CASE)
+        val summarySignal = Regex("""\b(remaining|left|ETA|arrival|arriving|min|mins|minutes|hr|hrs|hours)\b|\d\s*h(?:\s|\d|$)""", RegexOption.IGNORE_CASE)
+        val directionalSignal = Regex("""\b(turn|slight|sharp|keep|bear|merge|exit|continue|head|roundabout|u-turn|make a|take|then)\b""", RegexOption.IGNORE_CASE)
         val collapsedSummaries = listOf(title, text).flatMap { it.lineSequence().map(String::trim).toList() }.filter { line ->
             summarySignal.containsMatchIn(line) && !directionalSignal.containsMatchIn(line)
         }
@@ -164,24 +164,7 @@ object LiveGoogleMapsSyncBridge {
             .flatMap { it.lineSequence().map(String::trim).toList() }
             .filter(String::isNotBlank).distinct()
             .filterNot { directionalSignal.containsMatchIn(it) }
-        val timeSource = summaryLines.joinToString(" · ")
-        val minuteMatches = Regex(
-            """(\d+)\s*(?:min|mins|minutes)\b""",
-            RegexOption.IGNORE_CASE
-        ).findAll(timeSource).toList()
-        val hourMatch = Regex(
-            """(\d+)\s*(?:hr|hrs|hours)\b""",
-            RegexOption.IGNORE_CASE
-        ).find(timeSource)
-        val remainingMinutes = when {
-            hourMatch != null && minuteMatches.isNotEmpty() ->
-                hourMatch.groupValues[1].toLongOrNull()?.takeIf { it in 0..168 }?.let { hours ->
-                    minuteMatches.last().groupValues[1].toIntOrNull()?.takeIf { it in 0..59 }?.let { (hours * 60 + it).toInt() }
-                }
-            hourMatch != null -> hourMatch.groupValues[1].toIntOrNull()?.takeIf { it in 0..168 }?.times(60)
-            minuteMatches.isNotEmpty() -> minuteMatches.last().groupValues[1].toIntOrNull()?.takeIf { it in 0..10080 }
-            else -> null
-        }
+        val remainingMinutes = ExternalJourneyDuration.parse(summaryLines)
 
         // Do not mistake the next-turn distance for the whole-trip distance.
         val remainingSource = summaryLines
@@ -214,7 +197,12 @@ object LiveGoogleMapsSyncBridge {
             }.orEmpty()
         val etaTimeLabel = Regex(
             """\b(\d{1,2}:\d{2}(?:\s*[APap][Mm])?)\b"""
-        ).find(etaSource)?.groupValues?.get(1)
+        ).find(etaSource)?.groupValues?.get(1)?.takeIf { label ->
+            val hour = label.substringBefore(':').toIntOrNull()
+            val minute = label.substringAfter(':').take(2).toIntOrNull()
+            hour != null && minute != null && minute in 0..59 &&
+                (if (label.endsWith("AM", true) || label.endsWith("PM", true)) hour in 1..12 else hour in 0..23)
+        }
 
         val summary = summaryLines.firstOrNull(String::isNotBlank).orEmpty()
 

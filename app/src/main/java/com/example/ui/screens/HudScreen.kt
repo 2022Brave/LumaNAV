@@ -270,7 +270,7 @@ fun HudScreen(
             val wide = maxWidth > maxHeight
             val compact = maxHeight < 230.dp || maxWidth < 320.dp
             val showContext = !instruments.focus && !compact && !showDisplayControls
-            val showRibbon = !isArcGauge && !externalGuidance && currentLocation != null
+            val showRibbon = !isArcGauge && currentLocation != null
             val showMusic = showContext && !showDisplayControls &&
                 maxHeight >= 340.dp && HudProjectionPolicy.showMedia(hudConfig.showMediaInfo, mirrorForWindshield, mediaState.hasCockpitMedia)
             val speed: @Composable (Modifier) -> Unit = { slot ->
@@ -304,6 +304,9 @@ fun HudScreen(
                         projectionMode = true,
                         forwardLook = true
                     ) else Text("Waiting for GPS", color = hudAccent, fontSize = 12.sp)
+                    if (externalGuidance && live) Text("POSITION MAP · ROUTE NOT SHARED",
+                        color = hudAccent, style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                        modifier = Modifier.align(Alignment.TopCenter).background(Color.Black).padding(3.dp))
                     if (!live && currentLocation != null) Text("GPS unavailable · last position",
                         color = hudAccent, style = MaterialTheme.typography.labelSmall,
                         maxLines = 1, modifier = Modifier.align(Alignment.TopCenter)
@@ -344,7 +347,7 @@ fun HudScreen(
                     Box(Modifier.weight(1.15f).fillMaxWidth(), contentAlignment = portraitAlignment) {
                         speed(Modifier.fillMaxWidth(if (speedPosition == HudPosition.CENTER) 1f else 0.86f).fillMaxHeight())
                     }
-                    if (showRibbon) ribbon(Modifier.weight(1.1f).fillMaxWidth())
+                    if (showRibbon) ribbon(Modifier.weight(1.55f).fillMaxWidth())
                     if (isNavigating) guidance(Modifier.weight(1f).fillMaxWidth())
                 }
                 ProjectionJourney(telemetry, isNavigating, hudConfig.showEta, hudConfig.showJourneyProgress, hudAccent,

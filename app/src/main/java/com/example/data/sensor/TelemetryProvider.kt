@@ -61,6 +61,7 @@ class TelemetryProvider(private val context: Context) {
         var lastLiveFixElapsedMillis: Long? = null
         var lastFallbackFixElapsedMillis = -1L
         var lastTrustedPositionAt: Long? = null
+        var lastReliableSpeedAt: Long? = null
         var lastRecoveryRequestAt: Long? = null
         var recoverySignal: CancellationSignal? = null
         val acceptedSpeedSamples = ArrayDeque<Float>(3)
@@ -111,13 +112,14 @@ class TelemetryProvider(private val context: Context) {
                 location.speedAccuracyMetersPerSecond else null
             val reliableSpeed = GpsReadingPolicy.isFreshLiveFix(fallback, ageMillis) &&
                 GpsReadingPolicy.isReliableSpeed(location.hasSpeed(), measuredSpeedKmh, accuracy, speedAccuracy)
-            val speedKmh = if (!reliableSpeed || measuredSpeedKmh < 0.5f) {
+            if (reliableSpeed) lastReliableSpeedAt = fixElapsedMillis
+            val speedKmh = if (!reliableSpeed || measuredSpeedKmh == 0f) {
                 acceptedSpeedSamples.clear()
                 0
             } else {
                 acceptedSpeedSamples.addLast(measuredSpeedKmh)
                 while (acceptedSpeedSamples.size > 3) acceptedSpeedSamples.removeFirst()
-                acceptedSpeedSamples.average().roundToInt().coerceAtLeast(1)
+                GpsReadingPolicy.displaySpeed(acceptedSpeedSamples.average().toFloat())
             }
             val hasBearing = location.hasBearing() && location.bearing.isFinite()
             trySend(
@@ -182,7 +184,7 @@ class TelemetryProvider(private val context: Context) {
                     trySend(null)
                 }
                 if (Build.VERSION.SDK_INT >= 30 &&
-                    GpsReadingPolicy.shouldRequestRecovery(now, lastTrustedPositionAt, lastRecoveryRequestAt) &&
+                    GpsReadingPolicy.needsRecovery(now, lastTrustedPositionAt, lastReliableSpeedAt, lastRecoveryRequestAt) &&
                     runCatching { locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false) &&
                     ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
                     lastRecoveryRequestAt = now

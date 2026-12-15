@@ -154,6 +154,7 @@ fun NativeMapLibreView(
     var mapLibreMap by remember(mapView) { mutableStateOf<MapLibreMap?>(null) }
     var loadedStyle by remember(mapView) { mutableStateOf<Style?>(null) }
     var styleLoaded by remember(mapView) { mutableStateOf(false) }
+    var receivedFrame by remember(mapView) { mutableStateOf(false) }
     var styleError by remember(mapView) { mutableStateOf<String?>(null) }
     var cameraFollowEnabled by remember(mapView) { mutableStateOf(true) }
     var retryToken by remember(mapView) { mutableStateOf(0) }
@@ -183,6 +184,7 @@ fun NativeMapLibreView(
     @Suppress("DEPRECATION")
     val frameListener = remember(mapView, diagnosticKind) {
         MapView.OnDidFinishRenderingFrameListener { _, _, _ ->
+            if (styleLoaded && !receivedFrame && !mapLifecycle.isDestroyed) receivedFrame = true
             frameCadence.record(android.os.SystemClock.elapsedRealtimeNanos())?.let {
                 MapRenderDiagnostics.recordCadence(diagnosticKind, it)
             }
@@ -308,6 +310,7 @@ fun NativeMapLibreView(
             cameraPolicy.reset()
             cameraPacing.reset()
             styleLoaded = false
+            receivedFrame = false
             styleError = null
             loadedStyle = null
             routeOnlyReady = false
@@ -401,6 +404,21 @@ fun NativeMapLibreView(
                 MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.AUTO_RETRY)
                 routeOnly = false
                 retryToken += 1
+            }
+        }
+    }
+
+    // Style readiness does not establish that the native surface rendered a frame.
+    LaunchedEffect(styleLoaded, receivedFrame, online, resumeEpoch, routeOnlyReady) {
+        if (styleLoaded && !receivedFrame && online && !routeOnlyReady) {
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                delay(6_000L)
+                if (!mapLifecycle.isDestroyed && !receivedFrame && styleLoaded) {
+                    if (recovery.tryConsume()) {
+                        MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.AUTO_RETRY)
+                        retryToken += 1
+                    } else styleError = "Map rendering delayed · retry"
+                }
             }
         }
     }
@@ -508,9 +526,10 @@ fun NativeMapLibreView(
                     map.uiSettings.isZoomGesturesEnabled = !projectionMode
                     map.uiSettings.isTiltGesturesEnabled = currentTiltEnabled && !projectionMode
                     map.addOnCameraMoveStartedListener(cameraGestureListener)
+                    val initial = currentLocation ?: routePoints.firstOrNull()
                     map.cameraPosition = CameraPosition.Builder()
-                        .target(LatLng(28.6139, 77.2090))
-                        .zoom(10.5)
+                        .target(if (initial != null) LatLng(initial.first, initial.second) else LatLng(0.0, 0.0))
+                        .zoom(if (initial != null) 14.0 else 1.0)
                         .build()
                     mapLibreMap = map
                 }
@@ -569,7 +588,7 @@ fun NativeMapLibreView(
                 )
             }
         }
-        if (!styleLoaded) {
+        if (!styleLoaded || !receivedFrame) {
             Surface(
                 modifier = Modifier.align(Alignment.Center),
                 color = Color(0xDD07111D),

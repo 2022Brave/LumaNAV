@@ -6,6 +6,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GpsReadingPolicyTest {
+    @Test fun speedRecoveryContinuesWithAccuratePosition() {
+        assertTrue(GpsReadingPolicy.needsRecovery(30_000L, 29_000L, null, null))
+        assertFalse(GpsReadingPolicy.needsRecovery(30_000L, 29_000L, null, 25_000L))
+        assertFalse(GpsReadingPolicy.needsRecovery(30_000L, 29_000L, 29_000L, null))
+        assertEquals(1, GpsReadingPolicy.displaySpeed(0.2f))
+        assertEquals(0, GpsReadingPolicy.displaySpeed(0f))
+        assertTrue(GpsReadingPolicy.isReliableSpeed(true, 60f, 6f, 3f))
+        assertFalse(GpsReadingPolicy.isReliableSpeed(true, 0f, 6f, 3f))
+    }
+
     @Test fun accuratePositiveSpeedCanSurviveWeakPositionWithoutAuthorizingParkedState() {
         assertTrue(GpsReadingPolicy.isReliableSpeed(true, 45f, 77f, 0.8f))
         assertFalse(GpsReadingPolicy.isReliableSpeed(true, 0f, 77f, 0.8f))
