@@ -243,6 +243,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     private var navigationProgress: NavigationProgressTracker? = null
     private var preparedRoute: PreparedRoute? = null
     private var roadLimits: com.example.data.maps.RoadLimitPolicy.Coverage? = null
+    private var roadStructureWindow: com.example.data.maps.RoadLimitPolicy.Window? = null
+    private var roadStructures: List<com.example.data.maps.RoadStructurePolicy.Segment?>? = null
     private var roadLimitJob: Job? = null
     private var lastLimitRequestAt: Long? = null
     private var lastLimitAttempt: com.example.data.maps.RoadLimitPolicy.Window? = null
@@ -254,6 +256,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         roadLimitJob?.cancel()
         roadLimitJob = null
         roadLimits = null
+        roadStructureWindow = null
+        roadStructures = null
         limitRoute = null
         lastLimitAttempt = null
         limitAttemptCount = 0
@@ -270,7 +274,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         val route = limitRoute ?: return
         val geometry = preparedRoute ?: return
         if (accuracy == null || accuracy !in 0f..10f || match.distanceToRouteMeters !in 0.0..8.0 ||
-            roadLimitJob?.isActive == true || roadLimits?.window?.coversAhead(match.segmentIndex) == true) return
+            roadLimitJob?.isActive == true ||
+            (roadLimits?.window ?: roadStructureWindow)?.coversAhead(match.segmentIndex) == true) return
         if (lastLimitRequestAt?.let { now - it < 60_000L } == true) return
         val window = com.example.data.maps.RoadLimitPolicy.window(geometry, route.polylinePoints.size, match.segmentIndex) ?: return
         if (!destinationSearchRepo.isNetworkOnline()) return
@@ -286,13 +291,16 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         lastLimitAttempt = window
         lastLimitRequestAt = now
         roadLimitJob = viewModelScope.launch {
-            val limits = destinationSearchRepo.fetchExplicitRoadLimits(
+            val attributes = destinationSearchRepo.fetchRoadAttributes(
                 route.polylinePoints.subList(window.firstVertex, window.lastVertex + 1))
             if (isActive && preparedRoute === geometry && limitRoute === route &&
                 _mapsPulse.value.isNavigating && !_mapsPulse.value.isExternalGoogleMapsSyncActive &&
-                limits != null && limits.size == window.lastVertex - window.firstVertex) {
-                roadLimits = com.example.data.maps.RoadLimitPolicy.Coverage(window, limits)
-                limitAttemptSucceeded = true
+                attributes != null) {
+                roadLimits = attributes.limits?.takeIf { it.size == window.lastVertex - window.firstVertex }
+                    ?.let { com.example.data.maps.RoadLimitPolicy.Coverage(window, it) }
+                roadStructures = attributes.structures?.takeIf { it.size == window.lastVertex - window.firstVertex }
+                roadStructureWindow = window.takeIf { roadStructures != null }
+                limitAttemptSucceeded = roadLimits != null || roadStructures != null
             }
         }
     }
