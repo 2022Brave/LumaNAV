@@ -3,8 +3,8 @@ package com.example.data.maps
 /** Route structures are attributed by the router, never inferred from GPS altitude.
  * An ordinary bridge is not automatically a flyover. Missing edge attributes are unknown. */
 internal object RoadStructurePolicy {
-    data class Edge(val begin: Int, val end: Int, val bridge: Any?, val use: Any?)
-    data class Segment(val bridge: Boolean?, val ramp: Boolean?)
+    data class Edge(val begin: Int, val end: Int, val bridge: Any?, val use: Any?, val tunnel: Any? = null)
+    data class Segment(val bridge: Boolean?, val ramp: Boolean?, val tunnel: Boolean? = null)
     data class Attributes(val limits: List<Int?>?, val structures: List<Segment?>?)
     fun segments(vertices: Int, edges: List<Edge>): List<Segment?>? {
         if (vertices !in 2..400) return null
@@ -13,11 +13,12 @@ internal object RoadStructurePolicy {
         for (edge in edges) {
             if (edge.begin < 0 || edge.end >= vertices || edge.begin >= edge.end) return null
             val bridge = edge.bridge as? Boolean
-            val ramp = (edge.use as? String)?.let { it == "ramp" }
+            val ramp = (edge.use as? String)?.let { when (it) { "ramp" -> true; "road", "turn_channel" -> false; else -> null } }
+            val tunnel = edge.tunnel as? Boolean
             for (i in edge.begin until edge.end) {
                 if (seen[i]) return null
                 seen[i] = true
-                if (bridge != null || ramp != null) result[i] = Segment(bridge, ramp)
+                if (bridge != null || ramp != null || tunnel != null) result[i] = Segment(bridge, ramp, tunnel)
             }
         }
         return result.toList().takeIf { it.any { segment -> segment != null } }
@@ -42,6 +43,7 @@ internal object RoadStructurePolicy {
             if (start > turn + 160.0) break
             if (end < turn - 25.0) continue
             val segment = values[i - window.firstVertex] ?: return null
+            if (segment.tunnel == true) return null
             if (segment.ramp == true) rampSeen = true
             if (rampSeen && segment.bridge == true) return "Ramp leads onto mapped bridge"
         }

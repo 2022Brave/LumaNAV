@@ -29,7 +29,15 @@ internal object ExternalTurnFields {
         val explicit = primary.firstOrNull { it.distance != null && !generic.containsMatchIn(it.instruction.orEmpty()) }
             ?: primary.firstOrNull { !generic.containsMatchIn(it.instruction.orEmpty()) }
             ?: primary.firstOrNull()
-        val selected = explicit ?: expanded.firstNotNullOfOrNull { parse(it) }
+        val expandedPrimary = expanded.firstNotNullOfOrNull { parse(it) }
+        // If the provider repeats the same primary maneuver in expanded text,
+        // recover its missing distance only from that exact instruction.
+        val selected = explicit?.let { primaryTurn ->
+            val repeated = expanded.mapNotNull { parse(it) }.firstOrNull {
+                it.distance != null && it.instruction.equals(primaryTurn.instruction, ignoreCase = true)
+            }
+            primaryTurn.copy(distance = primaryTurn.distance ?: repeated?.distance)
+        } ?: expandedPrimary
             ?: return Turn(null, null)
         val standalone = collapsed.firstNotNullOfOrNull { line ->
             val dist = GuidanceText.leadingDistance(line)

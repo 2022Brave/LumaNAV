@@ -138,7 +138,7 @@ class MainActivity : ComponentActivity() {
         // Keep all cockpit modules visible while this activity is foregrounded.
         // Android resumes normal display timeout when the activity is backgrounded.
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        com.example.data.maps.MapCacheConfiguration.initialize(applicationContext)
+        // Initialize the native map cache only when a map is actually requested.
         UpdateManager.check(applicationContext)
 
         // Configure Firebase App Check with launch intent before rendering UI or ViewModels.

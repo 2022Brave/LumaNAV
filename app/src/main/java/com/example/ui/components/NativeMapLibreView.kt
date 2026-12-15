@@ -146,7 +146,11 @@ fun NativeMapLibreView(
         am?.isLowRamDevice == true || (android.os.Build.VERSION.SDK_INT <= 30 &&
             info.totalMem in 1L..(4_500L * 1024L * 1024L))
     }
-    val requestedMapFps = if (ambientMode || experimentalPreview || legacyConstrained) minOf(30, mapBudget) else mapBudget
+    val requestedMapFps = when {
+        ambientMode || experimentalPreview || legacyConstrained || performanceState.batterySaver || performanceState.thermalStatus >= 3 -> minOf(30, mapBudget)
+        performanceState.thermalStatus == 2 -> minOf(45, mapBudget)
+        else -> mapBudget
+    }
     val workloadGuard = remember { MapWorkloadGuard() }
     var workloadLimited by remember { mutableStateOf(false) }
     val mapFps = if (workloadLimited) minOf(60, requestedMapFps) else requestedMapFps
@@ -160,10 +164,21 @@ fun NativeMapLibreView(
     var surfaceGeneration by remember(context, lifecycleOwner) { mutableStateOf(0) }
     var automaticSurfaceRecoveryUsed by remember(context, lifecycleOwner) { mutableStateOf(false) }
     val mapView = remember(context, lifecycleOwner, surfaceGeneration) {
-        MapLibre.getInstance(context.applicationContext)
-        // Compose clips, transforms and overlays this native view during module transitions.
-        MapView(context, MapLibreMapOptions().textureMode(true)).apply { onCreate(null) }
+        runCatching {
+            MapLibre.getInstance(context.applicationContext)
+            // Compose clips and transforms this native view during module transitions.
+            MapView(context, MapLibreMapOptions().textureMode(true)).apply { onCreate(null) }
+        }.onFailure { android.util.Log.e("LumaNAVMap", "Native map initialization failed", it) }.getOrNull()
     }
+    if (mapView == null) {
+        Box(modifier = modifier.background(Color.Black), contentAlignment = Alignment.Center) {
+            Surface(onClick = { surfaceGeneration += 1 }, color = Color(0xDD07111D), shape = CircleShape) {
+                Text("Map renderer unavailable · retry", color = Color.White, modifier = Modifier.padding(16.dp))
+            }
+        }
+        return
+    }
+    LaunchedEffect(mapView) { com.example.data.maps.MapCacheConfiguration.initialize(context.applicationContext) }
     val mapLifecycle = remember(mapView) {
         MapLifecycleBalance(mapView::onStart, mapView::onResume, mapView::onPause, mapView::onStop, mapView::onDestroy)
     }
@@ -351,7 +366,7 @@ fun NativeMapLibreView(
             val builder = if (loadingFallback) Style.Builder().fromJson(ROUTE_ONLY_STYLE) else Style.Builder().fromUri(styleUri)
             map.setStyle(builder) { style ->
                 if (mapLifecycle.isDestroyed || !styleRequests.isCurrent(request)) return@setStyle
-                if (!loadingFallback && show3DBuildings) addLumaNav3DBuildings(style)
+                if (!loadingFallback && show3DBuildings && !legacyConstrained) addLumaNav3DBuildings(style)
                 if (style.getSource(ROUTE_SOURCE_ID) == null) {
                     style.addSource(GeoJsonSource(ROUTE_SOURCE_ID, emptyFeatureCollection()))
                     style.addLayer(
@@ -396,7 +411,10 @@ fun NativeMapLibreView(
                         fillExtrusionOpacity(1f), visibility(Property.NONE)))
                 }
                 if (wireframeMode) applyLumaNavWireframe(style)
-                else if (!loadingFallback && styleUri == AUVIONYX_DARK_STYLE) improveDarkRoadContrast(style)
+                else if (!loadingFallback && styleUri == AUVIONYX_DARK_STYLE) {
+                    improveDarkRoadContrast(style)
+                    improveDarkRoadLabels(style)
+                }
                 styleError = null
                 loadedStyle = style
                 styleLoaded = true
@@ -745,6 +763,21 @@ private fun improveDarkRoadContrast(style: Style) {
                 !id.contains("rail") && !id.contains("casing")) "#758995" else return@forEach
         }
         layer.setProperties(lineColor(color), lineOpacity(1f))
+    }
+}
+
+/** Only alter known road-name text layers; keep provider zoom, collision and shield rules. */
+private fun improveDarkRoadLabels(style: Style) {
+    style.layers.filterIsInstance<SymbolLayer>().forEach { layer ->
+        val id = layer.id.lowercase()
+        val roadName = (id.contains("road") || id.contains("highway") || id.contains("street")) &&
+            (id.contains("name") || id.contains("label")) && !id.contains("shield") && !id.contains("ref")
+        if (roadName) runCatching {
+            layer.setProperties(
+                org.maplibre.android.style.layers.PropertyFactory.textColor("#F0F5F7"),
+                org.maplibre.android.style.layers.PropertyFactory.textHaloColor("#080D12"),
+                org.maplibre.android.style.layers.PropertyFactory.textHaloWidth(1.4f))
+        }
     }
 }
 

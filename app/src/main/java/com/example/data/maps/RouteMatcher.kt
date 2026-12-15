@@ -8,7 +8,9 @@ data class RouteMatch(
     val distanceToRouteMeters: Double,
     val remainingDistanceMeters: Double,
     val progressFraction: Double,
-    val segmentIndex: Int
+    val segmentIndex: Int,
+    val headingErrorDegrees: Double? = null,
+    val distanceFromSegmentEndMeters: Double? = null
 )
 
 private fun validCoordinate(lat: Double, lon: Double) =
@@ -50,16 +52,22 @@ class PreparedRoute internal constructor(private val route: List<Pair<Double, Do
     }
 
     fun match(latitude: Double, longitude: Double, preferredFraction: Double? = null,
-        allowedFraction: ClosedFloatingPointRange<Double>? = null): RouteMatch? {
+        allowedFraction: ClosedFloatingPointRange<Double>? = null,
+        travelBearing: Int? = null): RouteMatch? {
         if (!validCoordinate(latitude, longitude) || lengthMeters <= 0.0) return null
         val cosLat = cos(Math.toRadians(latitude)).coerceAtLeast(0.000001)
         val preferred = preferredFraction?.takeIf { it.isFinite() }?.coerceIn(0.0, 1.0)
+        val bearing = travelBearing?.takeIf { it in 0..359 }
         var best: RouteMatch? = null
         var local: RouteMatch? = null
         fun better(candidate: RouteMatch, old: RouteMatch?): Boolean {
             if (old == null) return true
-            if (candidate.distanceToRouteMeters < old.distanceToRouteMeters - 0.01) return true
-            return preferred != null && abs(candidate.distanceToRouteMeters - old.distanceToRouteMeters) <= 0.01 &&
+            // Direction is only a tie-breaker for nearby plausible segments;
+            // it cannot hide the actual geometric distance from the route.
+            fun score(m: RouteMatch): Double = m.distanceToRouteMeters +
+                (m.headingErrorDegrees?.let { (it / 90.0).coerceIn(0.0, 2.0) * 5.0 } ?: 0.0)
+            if (score(candidate) < score(old) - 0.01) return true
+            return preferred != null && abs(score(candidate) - score(old)) <= 0.01 &&
                 abs(candidate.progressFraction - preferred) < abs(old.progressFraction - preferred)
         }
         fun candidateAt(i: Int): RouteMatch? {
@@ -75,8 +83,12 @@ class PreparedRoute internal constructor(private val route: List<Pair<Double, Do
             val x = ax + t * dx
             val y = ay + t * dy
             val along = cumulative[i] + (cumulative[i + 1] - cumulative[i]) * t
+            val direction = (Math.toDegrees(kotlin.math.atan2(dx, dy)) + 360.0) % 360.0
+            val error = bearing?.let { abs(((direction - it + 540.0) % 360.0) - 180.0) }
+            val endClearance = minOf(t, 1.0 - t) * (cumulative[i + 1] - cumulative[i])
             return RouteMatch(sqrt(x*x + y*y) * 6_371_000.0,
-                (lengthMeters - along).coerceAtLeast(0.0), (along / lengthMeters).coerceIn(0.0, 1.0), i)
+                (lengthMeters - along).coerceAtLeast(0.0), (along / lengthMeters).coerceIn(0.0, 1.0), i,
+                error, endClearance)
         }
         if (allowedFraction != null && allowedFraction.start.isFinite() && allowedFraction.endInclusive.isFinite()) {
             fun vertexAt(distance: Double): Int {
@@ -89,7 +101,8 @@ class PreparedRoute internal constructor(private val route: List<Pair<Double, Do
                 val candidate = candidateAt(i) ?: continue
                 if (candidate.progressFraction in allowedFraction && better(candidate, local)) local = candidate
             }
-            local?.takeIf { it.distanceToRouteMeters <= 7.98 }?.let { return it }
+            local?.takeIf { it.distanceToRouteMeters <= 7.98 &&
+                (it.headingErrorDegrees == null || it.headingErrorDegrees <= 60.0) }?.let { return it }
         }
         for (i in 0 until route.lastIndex) {
             val candidate = candidateAt(i) ?: continue

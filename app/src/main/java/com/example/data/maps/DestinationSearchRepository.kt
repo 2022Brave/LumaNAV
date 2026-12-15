@@ -388,7 +388,7 @@ class DestinationSearchRepository(private val context: Context) {
                 points.forEach { (lat, lon) -> put(JSONObject().put("lat", lat).put("lon", lon)) }
             }).put("filters", JSONObject().put("action", "include").put("attributes", org.json.JSONArray()
                 .put("shape").put("edge.begin_shape_index").put("edge.end_shape_index").put("edge.speed_limit")
-                .put("edge.bridge").put("edge.use")))
+                .put("edge.bridge").put("edge.use").put("edge.tunnel")))
         runCatching {
             val connection = (URL("https://valhalla1.openstreetmap.de/trace_attributes").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
@@ -413,7 +413,7 @@ class DestinationSearchRepository(private val context: Context) {
                 val structureSpans = (0 until edges.length()).mapNotNull { index ->
                     val edge = edges.optJSONObject(index) ?: return@mapNotNull null
                     RoadStructurePolicy.Edge(edge.optInt("begin_shape_index", -1),
-                        edge.optInt("end_shape_index", -1), edge.opt("bridge"), edge.opt("use"))
+                        edge.optInt("end_shape_index", -1), edge.opt("bridge"), edge.opt("use"), edge.opt("tunnel"))
                 }
                 val limits = RoadLimitPolicy.segmentLimits(points.size, spans)
                 val structures = RoadStructurePolicy.segments(points.size, structureSpans)
