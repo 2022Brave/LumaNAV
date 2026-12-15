@@ -516,12 +516,8 @@ class DestinationSearchRepository(private val context: Context) {
             turnLocation?.optDouble(1), turnLocation?.optDouble(0), distanceMeters, fallbackTurnDistance)
         val road = next?.optString("name")?.takeIf { it.isNotBlank() } ?: destinationFallbackName
         val maneuver = next?.optJSONObject("maneuver")
-        val instruction = listOf(
-            maneuver?.optString("type").orEmpty(),
-            maneuver?.optString("modifier").orEmpty(),
-            if (road.isNotBlank()) "onto $road" else ""
-        ).filter { it.isNotBlank() }.joinToString(" ")
-            .replaceFirstChar { it.uppercase() }.ifBlank { "Continue to $destinationFallbackName" }
+        val instruction = osrmInstruction(maneuver, next?.optString("name").orEmpty())
+            .ifBlank { "Continue to $destinationFallbackName" }
         var along = 0.0
         val fullManeuvers = buildList {
             for (i in 0 until (steps?.length() ?: 0)) {
@@ -529,9 +525,7 @@ class DestinationSearchRepository(private val context: Context) {
                 val m = item.optJSONObject("maneuver")
                 val name = item.optString("name").ifBlank { destinationFallbackName }
                 if (i > 0 && m != null) {
-                    val text = listOf(m.optString("type"), m.optString("modifier"),
-                        if (m.optString("type") == "arrive") "" else "onto $name")
-                        .filter { it.isNotBlank() }.joinToString(" ").replaceFirstChar { it.uppercase() }
+                    val text = osrmInstruction(m, item.optString("name"))
                     if (text.isNotBlank()) {
                         val location = m.optJSONArray("location")
                         val anchor = ManeuverAnchorPolicy.coordinateDistance(geometry,
@@ -556,6 +550,26 @@ class DestinationSearchRepository(private val context: Context) {
             routingProvider = "OSRM",
             maneuvers = fullManeuvers
         )
+    }
+
+    // Route provider's selected ramp and explicit road name are evidence. A generic
+    // ramp is not necessarily a flyover, and a destination name is not a road name.
+    internal fun osrmInstruction(maneuver: JSONObject?, roadName: String): String {
+        val type = maneuver?.optString("type").orEmpty()
+        val modifier = maneuver?.optString("modifier").orEmpty()
+        val name = roadName.trim()
+        val flyover = Regex("""\b(?:flyover|overpass)\b""", RegexOption.IGNORE_CASE).containsMatchIn(name)
+        val target = if (name.isBlank()) "" else " onto $name"
+        return when (type) {
+            "on ramp" -> if (flyover) "Take the flyover ramp $modifier$target".replace(Regex(" +"), " ").trim()
+                else "Take the ramp $modifier$target".replace(Regex(" +"), " ").trim()
+            "off ramp" -> "Take the exit ramp $modifier$target".replace(Regex(" +"), " ").trim()
+            "fork" -> "Keep $modifier$target".replace(Regex(" +"), " ").trim()
+            "merge" -> "Merge $modifier$target".replace(Regex(" +"), " ").trim()
+            "arrive" -> "Arrive at destination"
+            else -> listOf(type, modifier, target.trim()).filter { it.isNotBlank() }
+                .joinToString(" ").replaceFirstChar { it.uppercase() }
+        }
     }
 
     private fun decodePolyline6(encoded: String): List<Pair<Double, Double>> {
