@@ -133,7 +133,7 @@ object LiveGoogleMapsSyncBridge {
             RegexOption.IGNORE_CASE
         )
         val maneuverRegex = Regex(
-            """\b(turn|slight|sharp|keep|bear|merge|exit|continue|head|roundabout|u-turn|make a|arrive|destination)\b""",
+            """\b(turn|slight|sharp|keep|bear|merge|exit|continue|head|roundabout|u-turn|make a|arrive|take|destination)\b""",
             RegexOption.IGNORE_CASE
         )
         val hasNavigationSignal = maneuverRegex.containsMatchIn(joined) ||
@@ -157,10 +157,11 @@ object LiveGoogleMapsSyncBridge {
 
         val summarySignal = Regex("""\b(remaining|left|ETA|arrival|arriving|min|mins|minutes|hr|hrs|hours)\b""", RegexOption.IGNORE_CASE)
         val directionalSignal = Regex("""\b(turn|slight|sharp|keep|bear|merge|exit|continue|head|roundabout|u-turn|make a)\b""", RegexOption.IGNORE_CASE)
-        val collapsedSummaries = listOf(title, text).filter { line ->
+        val collapsedSummaries = listOf(title, text).flatMap { it.lineSequence().map(String::trim).toList() }.filter { line ->
             summarySignal.containsMatchIn(line) && !directionalSignal.containsMatchIn(line)
         }
         val summaryLines = (listOf(subText, bigText) + extraLines + collapsedSummaries)
+            .flatMap { it.lineSequence().map(String::trim).toList() }
             .filter(String::isNotBlank).distinct()
             .filterNot { directionalSignal.containsMatchIn(it) }
         val timeSource = summaryLines.joinToString(" · ")
@@ -174,9 +175,11 @@ object LiveGoogleMapsSyncBridge {
         ).find(timeSource)
         val remainingMinutes = when {
             hourMatch != null && minuteMatches.isNotEmpty() ->
-                hourMatch.groupValues[1].toInt() * 60 + minuteMatches.last().groupValues[1].toInt()
-            hourMatch != null -> hourMatch.groupValues[1].toInt() * 60
-            minuteMatches.isNotEmpty() -> minuteMatches.last().groupValues[1].toInt()
+                hourMatch.groupValues[1].toLongOrNull()?.takeIf { it in 0..168 }?.let { hours ->
+                    minuteMatches.last().groupValues[1].toIntOrNull()?.takeIf { it in 0..59 }?.let { (hours * 60 + it).toInt() }
+                }
+            hourMatch != null -> hourMatch.groupValues[1].toIntOrNull()?.takeIf { it in 0..168 }?.times(60)
+            minuteMatches.isNotEmpty() -> minuteMatches.last().groupValues[1].toIntOrNull()?.takeIf { it in 0..10080 }
             else -> null
         }
 

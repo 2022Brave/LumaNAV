@@ -5,6 +5,21 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ExternalJourneySummaryTest {
+    @Test fun multilineCurrentInstructionAndSummaryStaySeparate() {
+        val g = LiveGoogleMapsSyncBridge.parseNavigationNotification("com.google.android.apps.maps",
+            "Navigation", "250 m\nTurn left onto NH 19\n12 km left · ETA 14:25")!!
+        assertEquals("250 m", g.nextTurnDistanceLabel)
+        assertEquals("Turn left onto NH 19", g.turnInstruction)
+        assertEquals(12f, g.remainingDistanceKm!!, 0.001f)
+        assertEquals("14:25", g.etaTimeLabel)
+    }
+
+    @Test fun oversizedDurationDoesNotCrashParser() {
+        val g = LiveGoogleMapsSyncBridge.parseNavigationNotification("com.waze",
+            "Turn left", "250 m", "999999999999999999999 min")!!
+        assertNull(g.remainingMinutes)
+    }
+
     @Test fun specificCollapsedTurnSupersedesGenericHeading() {
         val g = LiveGoogleMapsSyncBridge.parseNavigationNotification("com.google.android.apps.maps",
             "Head northeast", "50 m · Turn right onto Haridwar Main Rd", "ETA 19:49")!!

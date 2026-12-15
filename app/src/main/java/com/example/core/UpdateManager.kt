@@ -44,9 +44,12 @@ object UpdateManager {
     private val mutableState = MutableStateFlow(AppUpdateState())
     val state: StateFlow<AppUpdateState> = mutableState.asStateFlow()
 
+    private val checkInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+
     fun check(context: Context, force: Boolean = false) {
-        if (mutableState.value.checking) return
+        if (!checkInFlight.compareAndSet(false, true)) return
         scope.launch {
+          try {
             refreshDownload(context)
             if (mutableState.value.downloading || mutableState.value.downloadReady) return@launch
             mutableState.value = mutableState.value.copy(
@@ -59,7 +62,6 @@ object UpdateManager {
                 val release = fetchLatestDevelopmentUpdate()
                 val tag = release.optString("tag_name").removePrefix("v")
                 val latestCode = release.optInt("version_code", -1).takeIf { it > 0 }
-                    ?: tag.substringAfterLast('.', "").toIntOrNull()
                 val currentCode = BuildConfig.VERSION_CODE
                 val assets = release.optJSONArray("assets")
                 var apkUrl: String? = null
@@ -72,8 +74,7 @@ object UpdateManager {
                         }
                     }
                 }
-                val latestIsNewer = latestCode?.let { it > currentCode }
-                    ?: (tag != BuildConfig.VERSION_NAME && tag.isNotBlank())
+                val latestIsNewer = OtaVersionPolicy.isNewer(latestCode, tag, currentCode, BuildConfig.VERSION_NAME)
                 AppUpdateState(
                     currentVersion = BuildConfig.VERSION_NAME,
                     latestVersion = tag,
@@ -93,6 +94,9 @@ object UpdateManager {
                 android.util.Log.e("LumaNAV-Updater", "Development update check failed", error)
                 mutableState.value.copy(statusMessage = "Update check failed: $detail")
             }.copy(checking = false)
+          } finally {
+            checkInFlight.set(false)
+          }
         }
     }
 
@@ -230,7 +234,7 @@ object UpdateManager {
         if (id < 0L) return
         val code = prefs.getInt("code", -1)
         val version = prefs.getString("version", null)
-        if ((code > 0 && code <= BuildConfig.VERSION_CODE) || version == BuildConfig.VERSION_NAME) {
+        if (OtaVersionPolicy.isObsolete(code, version, BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME)) {
             runCatching { manager(context).remove(id) }
             prefs.edit().clear().apply()
             mutableState.value = AppUpdateState()
@@ -286,7 +290,7 @@ object UpdateManager {
     fun downloadAndInstall(context: Context) {
         val app = context.applicationContext
         val snapshot = mutableState.value
-        if (snapshot.checking || snapshot.downloading) return
+        if (checkInFlight.get() || snapshot.checking || snapshot.downloading) return
         if (snapshot.downloadReady) {
             scope.launch { installDownloaded(app) }
             return

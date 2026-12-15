@@ -436,8 +436,6 @@ fun NativeMapLibreView(
         val style = loadedStyle ?: return@LaunchedEffect
         if (mapLifecycle.isDestroyed) return@LaunchedEffect
         val positionSource = style.getSourceAs<GeoJsonSource>(POSITION_SOURCE_ID)
-        val arrow = style.getLayerAs<SymbolLayer>("lumanav-bearing-layer")
-        val showArrow = livePosition && travelBearing != null && arrow != null
         positionSource?.setGeoJson(currentLocation?.takeIf { (latitude, longitude) ->
             latitude.isFinite() && longitude.isFinite() && latitude in -90.0..90.0 && longitude in -180.0..180.0
         }?.let { (latitude, longitude) ->
@@ -445,6 +443,12 @@ fun NativeMapLibreView(
             feature.addNumberProperty("bearing", travelBearing ?: 0)
             FeatureCollection.fromFeatures(arrayOf(feature))
         } ?: emptyFeatureCollection())
+    }
+    LaunchedEffect(loadedStyle, livePosition, travelBearing != null) {
+        val style = loadedStyle ?: return@LaunchedEffect
+        if (mapLifecycle.isDestroyed) return@LaunchedEffect
+        val arrow = style.getLayerAs<SymbolLayer>("lumanav-bearing-layer")
+        val showArrow = livePosition && travelBearing != null && arrow != null
         arrow?.setProperties(visibility(if (showArrow) Property.VISIBLE else Property.NONE))
         style.getLayerAs<CircleLayer>(POSITION_LAYER_ID)?.setProperties(
             visibility(if (showArrow) Property.NONE else Property.VISIBLE),

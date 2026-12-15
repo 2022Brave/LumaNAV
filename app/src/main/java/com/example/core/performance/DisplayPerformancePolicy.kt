@@ -47,7 +47,7 @@ object DisplayPerformancePolicy {
             .ifEmpty { modes }
         val limited = aod || batterySaver || thermalStatus >= 2 ||
             profile == PerformanceProfile.BALANCED || profile == PerformanceProfile.EFFICIENCY
-        val maximum = profile == PerformanceProfile.MAXIMUM && !limited
+        val maximum = profile == PerformanceProfile.MAXIMUM && !limited && !systemReducedMotion
         val pool = if (maximum) modes else sameResolution
         val selected = if (limited) {
             val limit = if (aod || thermalStatus >= 3) 30f else 60f
