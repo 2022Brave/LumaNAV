@@ -1,9 +1,9 @@
 {
-  "versionCode": 179735729,
+  "versionCode": 179736284,
   "versionName": "3.3.0",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49608219758/LumaNAV-dev-3.3.0.apk",
-  "notes": "# What's New in This Update\n\n- Bound native map initialization timeout and expose renderer retry on older devices\n\n- Test provider-style turn distance suffix and separate journey summaries\n\n- Recognize explicit trailing in-distance on external navigation maneuvers\n\n- Recover lost native map surface once and cap legacy low-memory rendering workload\n\n- Make HUD Arc/Map switching and return to normal display independent of parked GPS lock\n\n- Cover moderate position error and precise measured low speed\n\n- Accept independently precise GNSS speed at moderate position accuracy without inventing stationary readings\n\n- Test bridge-ramp guidance against ordinary bridges, unknown segments and weak GPS\n\n- Show corroborated upcoming bridge-ramp hint without replacing native turn direction\n\n- Maintain matched road-structure coverage using the existing navigation road-data window",
-  "commit": "2e5e34a47933ad73b8660196b55f2683a8cfc01a",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49627281992/LumaNAV-dev-3.3.0.apk",
+  "notes": "# What's New in This Update\n\n- Test exact repeated external maneuver distance recovery\n\n- Regression tests for close maneuvers, direction and mapped road structures\n\n- Preserve final maneuver margin and simplify conservative structure checks\n\n- Preserve final maneuver margin and simplify conservative structure checks\n\n- Improve navigation reliability: ExternalTurnFields.kt\n\n- Improve navigation reliability: DestinationSearchRepository.kt\n\n- Improve navigation reliability: RoadStructurePolicy.kt\n\n- Improve navigation reliability: MainActivity.kt\n\n- Guard native map startup, improve dark road label contrast and limit hot or legacy workloads\n\n- Preview the following maneuver when two native junctions are closely spaced",
+  "commit": "0637965e63f2aa1bbafaf1beb39c8bf4ab4b2b72",
   "channel": "development",
-  "buildNumber": "709"
+  "buildNumber": "723"
 }
