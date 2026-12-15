@@ -332,6 +332,25 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         return com.example.core.cockpit.CarProjectionPolicy.snapshot(
             map.isNavigating, map.isExternalGoogleMapsSyncActive, map.navigationSourceLabel,
             map.currentLatLon, lastTrustedFixElapsed, nowElapsed, t, map.routePolylineGeo)
+            .copy(destinationName = map.confirmedDestination?.name?.takeIf {
+                map.isNavigating && !map.isExternalGoogleMapsSyncActive })
+    }
+
+    internal fun canSearchFromHost(): Boolean = stoppedWithTrustedFix(SystemClock.elapsedRealtime())
+
+    /** Separate read-only host lookup. Does not auto-confirm a single match or change phone route. */
+    internal suspend fun searchFromHost(query: String): List<DestinationCandidate> {
+        if (!canSearchFromHost() || query.isBlank() || query.length > 160) return emptyList()
+        val location = _mapsPulse.value.currentLatLon ?: return emptyList()
+        val outcome = destinationSearchRepo.searchDestination(query.trim(), location.first, location.second)
+        return if (canSearchFromHost() && outcome is DestinationSearchOutcome.Matches)
+            outcome.candidates.filter { JourneyCheckpoint.isValidDestination(it) }.take(5) else emptyList()
+    }
+
+    internal fun confirmFromHost(candidate: DestinationCandidate): Boolean {
+        if (!canSearchFromHost() || !JourneyCheckpoint.isValidDestination(candidate)) return false
+        confirmDestinationCandidate(candidate)
+        return true
     }
 
     private val _permissions = MutableStateFlow(
@@ -637,6 +656,20 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    internal fun suspendLocationWhenNotAuthorized() {
+        if (com.example.car.PhoneNavigationOwner.locationAuthorized()) return
+        gpsJob?.cancel()
+        gpsJob = null
+        lastTrustedFixElapsed = null
+        offRouteGuard.reset()
+        navigationProgress?.invalidateFix()
+        tripLogger.invalidateFix()
+        _telemetry.update { it.copy(isLiveGpsActive = false, isLocationFallback = true,
+            reliableSpeed = false, speedFixElapsedMillis = -1L, hasLiveTravelBearing = false,
+            speedKmh = 0, gpsAccuracyMeters = null, nextTurnLanes = emptyList(),
+            currentLocationLabel = "Open LumaNAV on phone to enable live GPS") }
+    }
+
     fun refreshPermissionsAndGps() {
         val app = getApplication<Application>()
         val locGranted = telemetryProvider.hasLocationPermission()
@@ -717,7 +750,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             currentLocationLabel = if (locGranted) "GPS pending" else "Location Permission Required") }
         _mapsPulse.update { it.copy(gpsServiceState = if (locGranted) ServiceAvailabilityState.API_UNAVAILABLE
             else ServiceAvailabilityState.PERMISSION_DENIED) }
-        if (locGranted) {
+        if (locGranted && com.example.car.PhoneNavigationOwner.locationAuthorized()) {
             gpsJob = viewModelScope.launch {
                 telemetryProvider.observeGpsLocation().collect { reading ->
                     if (reading != null) {
