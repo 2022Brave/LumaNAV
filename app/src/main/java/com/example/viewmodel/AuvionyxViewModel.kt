@@ -523,8 +523,12 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
 
     private fun applyGoogleMapsLiveNavigation(liveNav: GoogleMapsLiveNavigation?) {
         val currentRoute = _mapsPulse.value
+        // Explicit third-party turn notifications take precedence over native guidance.
+        // A summary-only notification cannot interrupt a native journey. The stored
+        // native journey remains available for explicit resumption when sync ends.
         if (liveNav != null && !currentRoute.isExternalGoogleMapsSyncActive &&
-            currentRoute.routeRequested && currentRoute.confirmedDestination != null && !currentRoute.hasArrived) return
+            currentRoute.routeRequested && currentRoute.confirmedDestination != null && !currentRoute.hasArrived &&
+            liveNav.turnInstruction == "Waiting for instruction") return
         if (liveNav != null) {
             clearRouteOffer()
             externalSyncLossJob?.cancel()
@@ -914,7 +918,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             } else if (guidance == null) _telemetry.update { it.copy(nextTurnLanes = emptyList()) }
                             if (_mapsPulse.value.isNavigating && routeJob?.isActive != true &&
                                 offRouteGuard.shouldReroute(match.distanceToRouteMeters, reading.accuracyMeters, now,
-                                    progressMismatch = tracker != null && guidance == null && match.distanceToRouteMeters <= 25.0)) {
+                                    progressMismatch = tracker != null && guidance == null && match.distanceToRouteMeters <= maxOf(30.0, (reading.accuracyMeters ?: 35f) * 1.5))) {
                                 retryExistingRoute = true
                                 routeState.confirmedDestination?.let { computeOsrmRouteToDestination(it) }
                             }
