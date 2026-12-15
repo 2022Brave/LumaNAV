@@ -142,11 +142,11 @@ fun AodScreen(
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val wide = maxWidth > maxHeight
             val compact = maxHeight < 230.dp || maxWidth < 320.dp
-            val speed: @Composable (Modifier) -> Unit = { slot ->
+            val speed = rememberMovableSlot<Modifier> { slot ->
                 ProjectionSpeed(speedVal, unit, if (warning) Color(0xFFFF2A4B) else accent,
                     warningLabel, 1f, null, 0f, slot.offset { IntOffset(shiftX, shiftY) }, status = telemetry.speedQualityLabel)
             }
-            val guidance: @Composable (Modifier) -> Unit = { slot ->
+            val guidance = rememberMovableSlot<Modifier> { slot ->
                 ProjectionGuidance(telemetry, isNavigating, accent, true, !compact,
                     slot.offset { IntOffset(-shiftX, -shiftY) }, externalGuidance, navigationSourceLabel)
             }
@@ -180,12 +180,12 @@ fun AodScreen(
                 if (!compact) Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) { ProjectionClock(accent) }
                 if (wide) Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    speed(Modifier.weight(0.9f).fillMaxHeight())
-                    map(Modifier.weight(1.8f).fillMaxHeight())
+                    speed(Modifier.weight(0.85f).fillMaxHeight())
+                    map(Modifier.weight(2.1f).fillMaxHeight())
                     if (isNavigating) guidance(Modifier.weight(1.1f).fillMaxHeight())
                 } else Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    speed(Modifier.weight(0.85f).fillMaxWidth())
-                    map(Modifier.weight(1.75f).fillMaxWidth())
+                    speed(Modifier.weight(0.75f).fillMaxWidth())
+                    map(Modifier.weight(2.1f).fillMaxWidth())
                     if (isNavigating) guidance(Modifier.weight(1f).fillMaxWidth())
                 }
                 ProjectionJourney(telemetry, isNavigating, true, true, accent,
