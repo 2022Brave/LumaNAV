@@ -207,8 +207,13 @@ fun NativeMapLibreView(
                 runCatching { mapView.removeOnDidFinishRenderingFrameListener(frameListener) }
         }
     }
-    LaunchedEffect(mapView, lifecycleOwner, experimentalPreview, experimentalRefraction) {
-        if (experimentalPreview && experimentalRefraction && android.os.Build.VERSION.SDK_INT >= 33) {
+    // Keep optical experiments separate from navigation and release GPU effects
+    // immediately when the device enters an elevated thermal/power-saving state.
+    val refractionAllowed = experimentalPreview && experimentalRefraction &&
+        !performanceState.batterySaver && performanceState.thermalStatus in 0..1 &&
+        !reducedMotion && !workloadLimited
+    LaunchedEffect(mapView, lifecycleOwner, experimentalPreview, experimentalRefraction, refractionAllowed) {
+        if (refractionAllowed && android.os.Build.VERSION.SDK_INT >= 33) {
             lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 val cleanup = ExperimentalMapRefraction.attach(mapView) { previewStatus(it) }
                 try {
@@ -218,7 +223,11 @@ fun NativeMapLibreView(
                 }
             }
         } else if (experimentalPreview) {
-            previewStatus("Effect off · original map")
+            previewStatus(when {
+                !experimentalRefraction -> "Effect off · original map"
+                android.os.Build.VERSION.SDK_INT < 33 -> "Shader requires Android 13 · original map"
+                else -> "Optical budget limited · original map"
+            })
         }
     }
 
