@@ -1131,7 +1131,10 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
 
     fun seekTo(seconds: Int) {
         val state = _mediaState.value
-        val clamped = seconds.coerceIn(0, state.currentTrack.durationSec)
+        val duration = if (state.isExternalSessionActive) state.externalDurationSec ?: 0
+            else if (state.userStartedLocalPlayback) state.currentTrack.durationSec else 0
+        if (duration <= 0) return
+        val clamped = seconds.coerceIn(0, duration)
         if (state.isExternalSessionActive) {
             mediaSessionBridge.dispatchSeek(clamped * 1000L)
             // Do not display a seek position until the external player reports it.
