@@ -906,6 +906,11 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                             guidance.distanceToManeuver * geometry.lengthMeters / providerMeters)
                                     else null
                                 } else null
+                                val followingHint = guidance.followingManeuver?.let { following ->
+                                    guidance.gapToFollowingMeters?.let { gap ->
+                                        "then ${following.instruction} in ${DestinationSearchRepository.formatDistanceMeters(gap)}"
+                                    }
+                                }
                                 _telemetry.update { t -> t.copy(
                                     speedLimitKmh = roadLimits?.current(
                                         match, reading.accuracyMeters, guidance.arrived,
@@ -915,7 +920,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                     remainingMinutes = minutes,
                                     etaTimeLabel = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(System.currentTimeMillis() + minutes * 60_000L)),
                                     nextTurnDistanceLabel = guidance.maneuver?.let { DestinationSearchRepository.formatDistanceMeters(guidance.distanceToManeuver) } ?: "--",
-                                    nextTurnInstruction = if (structureHint == null) instruction else "$instruction · $structureHint",
+                                    nextTurnInstruction = listOfNotNull(instruction, structureHint, followingHint).joinToString(" · "),
                                     nextTurnLanes = guidance.maneuver?.lanes.orEmpty().takeIf {
                                         !guidance.arrived && guidance.distanceToManeuver in 0.0..300.0
                                     }.orEmpty(),
