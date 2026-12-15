@@ -17,8 +17,8 @@ internal object PhoneNavigationOwner : ViewModelStoreOwner {
     fun acquire(app: Application, lease: Any): AuvionyxViewModel {
         leases.add(lease)
         owner?.let { return it }
-        return ViewModelProvider(this, ViewModelProvider.AndroidViewModelFactory.getInstance(app))
-            [AuvionyxViewModel::class.java].also { owner = it }
+        val provider = ViewModelProvider(this, ViewModelProvider.AndroidViewModelFactory.getInstance(app))
+        return provider.get(AuvionyxViewModel::class.java).also { owner = it }
     }
     fun release(lease: Any) {
         visiblePhones.remove(lease)
