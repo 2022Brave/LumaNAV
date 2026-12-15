@@ -137,18 +137,29 @@ fun NativeMapLibreView(
     val performance = performanceState.decision
     val displayBudget = performanceState.activeHz.takeIf { it.isFinite() && it > 0f }?.toInt()?.coerceAtLeast(1)
     val mapBudget = minOf(performance.mapFps, displayBudget ?: performance.mapFps)
-    val requestedMapFps = if (ambientMode || experimentalPreview) minOf(30, mapBudget) else mapBudget
+    // Older, memory-constrained head units benefit from a predictable map budget.
+    // Detect capabilities instead of relying on a vendor/model string.
+    val legacyConstrained = remember(context) {
+        val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        val info = android.app.ActivityManager.MemoryInfo()
+        if (am != null) am.getMemoryInfo(info)
+        am?.isLowRamDevice == true || (android.os.Build.VERSION.SDK_INT <= 30 &&
+            info.totalMem in 1L..(4_500L * 1024L * 1024L))
+    }
+    val requestedMapFps = if (ambientMode || experimentalPreview || legacyConstrained) minOf(30, mapBudget) else mapBudget
     val workloadGuard = remember { MapWorkloadGuard() }
     var workloadLimited by remember { mutableStateOf(false) }
     val mapFps = if (workloadLimited) minOf(60, requestedMapFps) else requestedMapFps
     val reducedMotion = (LocalCameraMotionReduced.current ?: com.example.ui.theme.LocalAuvionyxMotion.current.reducedMotion) ||
         !android.animation.ValueAnimator.areAnimatorsEnabled() || performanceState.thermalStatus >= 3
     val moving = livePosition && travelBearing != null && (trustedSpeedKmh ?: 0) >= 5
-    val vehicle3D = !ambientMode && !wireframeMode && !experimentalPreview && show3DBuildings &&
+    val vehicle3D = !legacyConstrained && !ambientMode && !wireframeMode && !experimentalPreview && show3DBuildings &&
         framing.tilt > 0.0 && performanceState.thermalStatus in 0..1 && !performanceState.batterySaver &&
         mapFps >= 60 && !reducedMotion && !workloadLimited
     val lifecycleOwner = LocalLifecycleOwner.current
-    val mapView = remember(context, lifecycleOwner) {
+    var surfaceGeneration by remember(context, lifecycleOwner) { mutableStateOf(0) }
+    var automaticSurfaceRecoveryUsed by remember(context, lifecycleOwner) { mutableStateOf(false) }
+    val mapView = remember(context, lifecycleOwner, surfaceGeneration) {
         MapLibre.getInstance(context.applicationContext)
         // Compose clips, transforms and overlays this native view during module transitions.
         MapView(context, MapLibreMapOptions().textureMode(true)).apply { onCreate(null) }
@@ -446,7 +457,11 @@ fun NativeMapLibreView(
                 if (!mapLifecycle.isDestroyed && !receivedFrame && styleLoaded) {
                     // A route-only style needs a rendered frame too. Even offline,
                     // report a failed surface rather than spinning forever.
-                    if (recovery.tryConsume() && (online || routeOnlyReady)) {
+                    if (!automaticSurfaceRecoveryUsed) {
+                        automaticSurfaceRecoveryUsed = true
+                        MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.AUTO_RETRY)
+                        surfaceGeneration += 1
+                    } else if ((online || routeOnlyReady) && recovery.tryConsume()) {
                         MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.AUTO_RETRY)
                         retryToken += 1
                     } else {
@@ -461,6 +476,11 @@ fun NativeMapLibreView(
     fun retryRemoteStyle() {
         if (mapLifecycle.isDestroyed) return
         val connected = hasValidatedInternet(context)
+        if (styleLoaded && !receivedFrame) {
+            automaticSurfaceRecoveryUsed = true
+            surfaceGeneration += 1
+            return
+        }
         if (!connected && !routeOnlyReady) return
         recovery.reset()
         routeOnly = !connected
