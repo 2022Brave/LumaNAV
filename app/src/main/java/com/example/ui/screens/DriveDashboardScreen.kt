@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.rememberMovableSlot
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -241,8 +242,21 @@ fun DriveDashboardScreen(
     onSeek: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val mapSlot = rememberMovableSlot<Pair<Boolean, Int>> { (wide, attribution) ->
+        val live = telemetry.hasTrustedMapPosition
+        NativeMapLibreView(
+            currentLocation = mapsPulse.currentLatLon, routePoints = mapsPulse.routePolylineGeo,
+            headingDegrees = telemetry.headingDegrees, accent = ElectricCyan,
+            travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing && live },
+            livePosition = live, navigating = mapsPulse.isNavigating,
+            trustedSpeedKmh = telemetry.speedKmh.takeIf { telemetry.reliableSpeed && live },
+            nextTurnDistance = telemetry.nextTurnDistanceLabel, forwardLook = wide,
+            attributionBottomMarginDp = attribution, modifier = Modifier.fillMaxSize()
+        )
+    }
     if (isLandscapeWide) {
         LandscapeCockpitSurface(
+            mapSlot = mapSlot,
             isIdleCockpit = isIdleCockpit,
             settings = settings,
             telemetry = telemetry,
@@ -262,6 +276,7 @@ fun DriveDashboardScreen(
         )
     } else {
         SmartphonePortraitDriveDashboard(
+            mapSlot = mapSlot,
             settings = settings,
             telemetry = telemetry,
             mediaState = mediaState,
@@ -292,6 +307,7 @@ fun DriveDashboardScreen(
  */
 @Composable
 private fun LandscapeCockpitSurface(
+    mapSlot: @Composable (Pair<Boolean, Int>) -> Unit,
     isIdleCockpit: Boolean,
     settings: AuvionyxSettingsState,
     telemetry: VehicleTelemetry,
@@ -342,20 +358,7 @@ private fun LandscapeCockpitSurface(
 
         // A single MapLibre surface fills the cockpit, including the area behind the speed pod.
         // Attribution stays above the floating media bar; no map bitmap capture or live blur.
-        NativeMapLibreView(
-            currentLocation = mapsPulse.currentLatLon,
-            routePoints = mapsPulse.routePolylineGeo,
-            headingDegrees = telemetry.headingDegrees,
-            accent = accent,
-            travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing && live },
-            livePosition = live,
-            navigating = mapsPulse.isNavigating,
-            trustedSpeedKmh = telemetry.speedKmh.takeIf { telemetry.reliableSpeed && live },
-            nextTurnDistance = telemetry.nextTurnDistanceLabel,
-            forwardLook = true,
-            attributionBottomMarginDp = mediaInset.value.toInt() + 6,
-            modifier = Modifier.fillMaxSize()
-        )
+        mapSlot(true to (mediaInset.value.toInt() + 6))
         Box(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp)
             .width(instrumentWidth).height(instrumentHeight)
             .clip(RoundedCornerShape(26.dp))
@@ -475,6 +478,7 @@ private fun CockpitMetric(label: String, value: String) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SmartphonePortraitDriveDashboard(
+    mapSlot: @Composable (Pair<Boolean, Int>) -> Unit,
     settings: AuvionyxSettingsState,
     telemetry: VehicleTelemetry,
     mediaState: MediaPlayerState,
@@ -510,18 +514,7 @@ private fun SmartphonePortraitDriveDashboard(
             label = "portraitDriveMediaIsland"
         )
 
-        NativeMapLibreView(
-            currentLocation = mapsPulse.currentLatLon,
-            routePoints = mapsPulse.routePolylineGeo,
-            headingDegrees = telemetry.headingDegrees,
-            accent = ElectricCyan,
-            travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing },
-            livePosition = telemetry.hasTrustedMapPosition,
-            navigating = mapsPulse.isNavigating,
-            trustedSpeedKmh = telemetry.speedKmh.takeIf { telemetry.reliableSpeed },
-            nextTurnDistance = telemetry.nextTurnDistanceLabel,
-            modifier = Modifier.fillMaxSize()
-        )
+        mapSlot(false to 0)
 
         Row(
             modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding()

@@ -10,6 +10,8 @@ class MapWorkloadGuardTest {
         assertFalse(guard.observe(slow,120,2000))
         assertTrue(guard.observe(slow,120,3000))
         repeat(5) { assertTrue(guard.observe(fast,120,4000L+it*1000L)) }
-        assertFalse(guard.observe(fast,120,34000))
+        assertTrue(guard.observe(fast,120,34000))
+        repeat(3) { assertTrue(guard.observe(fast,120,35000L+it*1000L)) }
+        assertFalse(guard.observe(fast,120,38000))
     }
 }

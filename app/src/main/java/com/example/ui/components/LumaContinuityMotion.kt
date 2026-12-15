@@ -1,0 +1,54 @@
+package com.example.ui.components
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
+
+/** Luma Continuity Motion: move one live composition between responsive slots.
+ * The current lambda is updated without recreating the movable composition. */
+@Composable
+internal fun <T> rememberMovableSlot(content: @Composable (T) -> Unit): @Composable (T) -> Unit {
+    val latest by rememberUpdatedState(content)
+    return remember { movableContentOf<T> { value -> latest(value) } }
+}
+
+internal object LumaContinuityPolicy {
+    const val durationMs = 320
+    fun shouldAnimate(previousWide: Boolean, wide: Boolean, allowed: Boolean) =
+        allowed && previousWide != wide
+}
+
+@Composable
+internal fun rememberLumaContinuityMotion(wide: Boolean, allowed: Boolean): State<Float> {
+    val progress = remember { Animatable(1f) }
+    var previous by remember { mutableStateOf(wide) }
+    LaunchedEffect(wide, allowed) {
+        val changed = LumaContinuityPolicy.shouldAnimate(previous, wide, allowed)
+        previous = wide
+        if (changed) {
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(LumaContinuityPolicy.durationMs, easing = LumaMotion.LaminarEasing))
+        } else progress.snapTo(1f)
+    }
+    return progress.asState()
+}
+
+/** Transform only the destination chrome. No screenshots, duplicate maps, blur or animated nav text. */
+internal fun Modifier.lumaContinuityChrome(progress: State<Float>, landscape: Boolean): Modifier =
+    graphicsLayer {
+        val remaining = (1f - progress.value).coerceIn(0f,1f)
+        translationX = if (landscape) -12.dp.toPx() * remaining else 0f
+        translationY = if (landscape) 0f else 12.dp.toPx() * remaining
+        alpha = 1f - 0.16f * remaining
+    }

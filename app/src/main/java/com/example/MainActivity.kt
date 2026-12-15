@@ -1,5 +1,8 @@
 package com.example
 
+import com.example.ui.components.lumaContinuityChrome
+import com.example.ui.components.rememberLumaContinuityMotion
+import com.example.ui.components.rememberMovableSlot
 import android.Manifest
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.WindowInsetsCompat
@@ -403,6 +406,18 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                     }
                 }
 
+                val continuity = rememberLumaContinuityMotion(isLandscapeWide,
+                    !chromeReduced && activeModule != AuvionyxModule.HUD)
+                val moduleSlot = rememberMovableSlot<Pair<Boolean, Boolean>> { (wide, idle) ->
+                    ModuleContentRouter(
+                        activeModule = activeModule, isLandscapeWide = wide, isIdleCockpit = idle,
+                        viewModel = viewModel, onMapsFullscreenChanged = { isMapsFullscreen = it },
+                        onMusicChromeInteraction = {
+                            lastInteractionTimeMs = System.currentTimeMillis()
+                            isMusicChromeVisible = true
+                        }
+                    )
+                }
                 Column(modifier = Modifier.fillMaxSize()) {
                     if (isLandscapeWide) {
                         val cockpitIdleActive = isIdleCockpit && activeModule == AuvionyxModule.DRIVE
@@ -429,7 +444,8 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                                 GlassNavigationRail(
                                     activeModule = activeModule,
                                     onSelectModule = { viewModel.navigateTo(it) },
-                                    modifier = Modifier.width(if (compactLandscape) 56.dp else 64.dp),
+                                    modifier = Modifier.width(if (compactLandscape) 56.dp else 64.dp)
+                                        .lumaContinuityChrome(continuity, landscape = true),
                                     gpsStatus = when {
                                         telemetry.hasTrustedMapPosition -> "GPS"
                                         telemetry.isLiveGpsActive && !telemetry.isLocationFallback -> "WEAK"
@@ -444,37 +460,18 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                                     .weight(1f)
                                     .fillMaxHeight()
                             ) {
-                                ModuleContentRouter(
-                                    activeModule = activeModule,
-                                    isLandscapeWide = true,
-                                    isIdleCockpit = cockpitIdleActive,
-                                    viewModel = viewModel,
-                                    onMapsFullscreenChanged = { isMapsFullscreen = it },
-                                    onMusicChromeInteraction = {
-                                        lastInteractionTimeMs = System.currentTimeMillis()
-                                        isMusicChromeVisible = true
-                                    }
-                                    )
+                                moduleSlot(true to cockpitIdleActive)
                             }
                         }
 
                     } else {
                         if (activeModule == AuvionyxModule.DRIVE) {
                             Box(Modifier.fillMaxSize()) {
-                                ModuleContentRouter(
-                                    activeModule = activeModule,
-                                    isLandscapeWide = false,
-                                    isIdleCockpit = false,
-                                    viewModel = viewModel,
-                                    onMapsFullscreenChanged = { isMapsFullscreen = it },
-                                    onMusicChromeInteraction = {
-                                        lastInteractionTimeMs = System.currentTimeMillis()
-                                        isMusicChromeVisible = true
-                                    }
-                                )
+                                moduleSlot(false to false)
                                 androidx.compose.animation.AnimatedVisibility(
                                     visible = !isHudMode,
-                                    modifier = Modifier.align(Alignment.BottomCenter),
+                                    modifier = Modifier.align(Alignment.BottomCenter)
+                                        .lumaContinuityChrome(continuity, landscape = false),
                                     enter = if (chromeReduced) EnterTransition.None else fadeIn(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) +
                                         slideInVertically(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) { it / 2 },
                                     exit = if (chromeReduced) ExitTransition.None else fadeOut(tween(LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing)) +
@@ -491,23 +488,15 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                                 modifier = Modifier.fillMaxWidth().weight(1f)
                                     .padding(horizontal = 14.dp, vertical = 4.dp)
                             ) {
-                                ModuleContentRouter(
+                                moduleSlot(false to false)
+                            }
+                            Box(Modifier.lumaContinuityChrome(continuity, landscape = false)) {
+                                MusicAwareBottomDock(
+                                    visible = !isHudMode && (activeModule != AuvionyxModule.MUSIC || isMusicChromeVisible),
                                     activeModule = activeModule,
-                                    isLandscapeWide = false,
-                                    isIdleCockpit = false,
-                                    viewModel = viewModel,
-                                    onMapsFullscreenChanged = { isMapsFullscreen = it },
-                                    onMusicChromeInteraction = {
-                                        lastInteractionTimeMs = System.currentTimeMillis()
-                                        isMusicChromeVisible = true
-                                    }
+                                    onSelectModule = { viewModel.navigateTo(it) },
                                 )
                             }
-                            MusicAwareBottomDock(
-                                visible = !isHudMode && (activeModule != AuvionyxModule.MUSIC || isMusicChromeVisible),
-                                activeModule = activeModule,
-                                onSelectModule = { viewModel.navigateTo(it) },
-                            )
                         }
                     }
                 }

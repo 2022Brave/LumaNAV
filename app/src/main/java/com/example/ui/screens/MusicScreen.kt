@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.animateDpAsState
+import com.example.ui.components.rememberMovableSlot
 import androidx.compose.foundation.ExperimentalFoundationApi
 import kotlin.math.sin
 import com.example.ui.components.LivingFlow
@@ -174,7 +176,11 @@ fun MusicScreen(
             val sideBySide = isLandscapeWide && maxWidth >= 420.dp
             val artSize = if (sideBySide) minOf(maxWidth * 0.46f, maxWidth - 238.dp, maxHeight - 4.dp, 520.dp)
                 else minOf(maxWidth * 0.94f, maxHeight * if (compact) 0.27f else 0.49f, 420.dp)
-            val art: @Composable () -> Unit = {
+            val animatedArtSize by animateDpAsState(artSize.coerceAtLeast(1.dp),
+                animationSpec = androidx.compose.animation.core.tween(
+                    if (com.example.ui.theme.LocalAuvionyxMotion.current.reducedMotion) 0 else 320,
+                    easing = com.example.ui.components.LumaMotion.LaminarEasing), label = "LumaContinuityArtwork")
+            val art = rememberMovableSlot<Unit> {
                 com.example.ui.components.MediaArtworkTile(
                     artwork, track, mediaState.isExternalSessionActive,
                     mediaAccent, 18.dp, Modifier.fillMaxSize())
@@ -193,7 +199,7 @@ fun MusicScreen(
                 }
             }
             val largeControls = if (sideBySide) maxWidth - artSize >= 260.dp else maxWidth >= 320.dp
-            val controls: @Composable () -> Unit = {
+            val controls = rememberMovableSlot<Unit> {
                 MusicProgress(mediaState, duration, mediaAccent, onSeek, animatedWave = false)
                 MusicTransport(mediaState, mediaAccent, onToggleShuffle, onPrevTrack, onPlayPause, onNextTrack, onToggleRepeat,
                     large = largeControls, adaptiveArtwork = artwork.takeIf { settings.useAdaptiveAlbumColors })
@@ -202,20 +208,20 @@ fun MusicScreen(
                 Row(Modifier.fillMaxSize().padding(horizontal = if (compact) 5.dp else 12.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 20.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(artSize.coerceAtLeast(1.dp)).clip(RoundedCornerShape(14.dp))) { art() }
+                    Box(Modifier.size(animatedArtSize).clip(RoundedCornerShape(14.dp))) { art(Unit) }
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
                         .padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(
                             if (compact) 8.dp else 16.dp, Alignment.CenterVertically)) {
                         details()
-                        controls()
+                        controls(Unit)
                     }
                 }
             } else {
                 Column(Modifier.fillMaxSize().padding(horizontal = if (compact) 8.dp else 18.dp, vertical = 6.dp).verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
-                    Box(Modifier.size(artSize.coerceAtLeast(1.dp)).clip(RoundedCornerShape(20.dp))) { art() }
+                    Box(Modifier.size(animatedArtSize).clip(RoundedCornerShape(20.dp))) { art(Unit) }
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) { details() }
-                    Column(Modifier.fillMaxWidth()) { controls() }
+                    Column(Modifier.fillMaxWidth()) { controls(Unit) }
                 }
             }
         }

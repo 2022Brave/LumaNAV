@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.rememberMovableSlot
 import android.app.Activity
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -282,7 +283,7 @@ fun HudScreen(
                 ProjectionGuidance(telemetry, isNavigating, hudAccent, instruments.largeGuidance,
                     showContext, slot, externalGuidance, navigationSourceLabel)
             }
-            val ribbon: @Composable (Modifier) -> Unit = { slot ->
+            val ribbon = rememberMovableSlot<Modifier> { slot ->
                 // Genuine street graph instead of an isolated route line. Texture-backed native
                 // map remains inside the same mirror/scale/tilt transform as the other instruments.
                 val live = telemetry.hasTrustedMapPosition
