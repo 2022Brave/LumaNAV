@@ -7,7 +7,8 @@ data class RouteManeuver(val distanceFromStartMeters: Double, val road: String, 
 
 data class NavigationProgress(
     val fraction: Double, val remainingMeters: Double, val remainingMinutes: Int,
-    val maneuver: RouteManeuver?, val distanceToManeuver: Double, val arrived: Boolean
+    val maneuver: RouteManeuver?, val distanceToManeuver: Double, val arrived: Boolean,
+    val followingManeuver: RouteManeuver? = null, val gapToFollowingMeters: Double? = null
 )
 
 fun isTrustedNavigationFix(fresh: Boolean, ageMillis: Long, accuracyMeters: Float?): Boolean =
@@ -70,7 +71,7 @@ class NavigationProgressTracker(
         while (stepIndex < steps.size) {
             val step = steps[stepIndex]
             val gap = steps.getOrNull(stepIndex + 1)?.let { it.distanceFromStartMeters - step.distanceFromStartMeters }
-            val margin = gap?.let { (it * 0.35).coerceIn(4.0, 15.0) } ?: 15.0
+            val margin = gap?.takeIf { it > 0.0 }?.let { minOf(it * 0.35, 15.0).coerceAtLeast(1.0) } ?: 4.0
             if (along <= step.distanceFromStartMeters + margin) break
             stepIndex++
         }
@@ -82,8 +83,13 @@ class NavigationProgressTracker(
         } else invalidateFix()
         val arrived = nearEnd && arrivalFixes >= 3 && now - (nearEndSince ?: now) >= 4_000L
         val next = steps.getOrNull(stepIndex)
+        val following = steps.getOrNull(stepIndex + 1)
+        val gap = if (next != null && following != null) following.distanceFromStartMeters - next.distanceFromStartMeters else null
+        val closePair = !arrived && gap != null && gap in 1.0..60.0 &&
+            next != null && next.distanceFromStartMeters - along <= 200.0
         return NavigationProgress(along / routeMeters, remaining,
             ceil(initialMinutes.coerceAtLeast(1) * remaining / routeMeters).toInt(),
-            next, ((next?.distanceFromStartMeters ?: along) - along).coerceAtLeast(0.0), arrived)
+            next, ((next?.distanceFromStartMeters ?: along) - along).coerceAtLeast(0.0), arrived,
+            following.takeIf { closePair }, gap.takeIf { closePair })
     }
 }
