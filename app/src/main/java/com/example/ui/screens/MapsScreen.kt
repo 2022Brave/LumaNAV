@@ -74,6 +74,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -147,6 +148,7 @@ fun MapsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val listenerConnected by com.example.core.LiveGoogleMapsSyncBridge.isListenerConnected.collectAsState()
     val drivingRestricted = com.example.core.cockpit.LocalCockpitAdaptation.current.drivingRestricted
     var mapFullscreen by remember { mutableStateOf(false) }
     var showSavedPlaces by remember { mutableStateOf(false) }
@@ -166,10 +168,7 @@ fun MapsScreen(
     }
     LaunchedEffect(imeBottom) {
         val visible = imeBottom > 0
-        if (imeWasVisible && !visible) {
-            searchActive = false
-            focusManager.clearFocus()
-        }
+        // Keep the search results open after IME dismissal; only Back or selection closes it.
         imeWasVisible = visible
     }
     BackHandler(enabled = searchActive && !isLandscapeWide) {
@@ -340,7 +339,11 @@ fun MapsScreen(
                         labelPrefix = if (locationGranted) telemetry.gpsQualityLabel else "GPS"
                     )
                     ServiceStateBadge(
-                        state = if (notificationAccessGranted) ServiceAvailabilityState.LIVE else ServiceAvailabilityState.PERMISSION_DENIED,
+                        state = when {
+                            !notificationAccessGranted -> ServiceAvailabilityState.PERMISSION_DENIED
+                            !listenerConnected -> ServiceAvailabilityState.API_UNAVAILABLE
+                            else -> ServiceAvailabilityState.LIVE
+                        },
                         labelPrefix = "Nav Sync"
                     )
                 }
@@ -367,7 +370,7 @@ fun MapsScreen(
                         )
                         Text("Enable GPS", style = MaterialTheme.typography.labelSmall, color = IceBlue)
                     }
-                } else if (!notificationAccessGranted) {
+                } else if (!notificationAccessGranted || !listenerConnected) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -377,7 +380,8 @@ fun MapsScreen(
                             .photonLuminousTouch(
                                 pressScale = 0.94f,
                                 onClick = {
-                                    runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                                    if (notificationAccessGranted) com.example.core.AuvionyxNotificationListener.requestReconnectIfNeeded(context)
+                                    else runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
                                 }
                             )
                             .padding(horizontal = 6.dp, vertical = 4.dp)
@@ -388,7 +392,7 @@ fun MapsScreen(
                             tint = accent,
                             modifier = Modifier.size(13.dp)
                         )
-                        Text("Sync Nav", style = MaterialTheme.typography.labelSmall, color = IceBlue)
+                        Text(if (notificationAccessGranted) "Reconnect" else "Sync Nav", style = MaterialTheme.typography.labelSmall, color = IceBlue)
                     }
                 }
             }
@@ -730,7 +734,7 @@ fun MapsScreen(
         }
     } else if (isLandscapeWide) {
         Row(
-            modifier = modifier.fillMaxSize(),
+            modifier = modifier.fillMaxSize().imePadding(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             GlassCard(
@@ -767,7 +771,7 @@ fun MapsScreen(
             mapSlot(Unit)
             if (!isLandscapeWide && !drivingRestricted) {
             BoxWithConstraints(
-                modifier = Modifier.fillMaxSize().zIndex(4f)
+                modifier = Modifier.fillMaxSize().imePadding().zIndex(4f)
             ) {
                 val searchBarY by animateDpAsState(
                     targetValue = when {
@@ -791,7 +795,7 @@ fun MapsScreen(
                         .padding(horizontal = 14.dp)
                         .statusBarsPadding()
                         .padding(top = 10.dp)
-                        .imePadding()
+                        .then(if (searchActive) Modifier.fillMaxHeight() else Modifier)
                         .zIndex(8f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -842,16 +846,12 @@ fun MapsScreen(
                             keyboardActions = KeyboardActions(onSearch = {
                                 onSearchDestination(mapsPulse.destinationQuery)
                                 keyboardController?.hide()
-                                searchActive = false
-                                focusManager.clearFocus()
                             })
                         )
                         IconButton(
                             onClick = {
                                 onSearchDestination(mapsPulse.destinationQuery)
                                 keyboardController?.hide()
-                                searchActive = false
-                                focusManager.clearFocus()
                             },
                             modifier = Modifier.testTag("maps_search_submit")
                         ) {
@@ -859,11 +859,12 @@ fun MapsScreen(
                         }
                     }
                     }
-                    if (searchActive && mapsPulse.destinationCandidates.isNotEmpty()) {
+                    val visibleCandidates = if (mapsPulse.destinationQuery.isBlank()) mapsPulse.savedPlaces.map { it.toDestinationCandidate() } else mapsPulse.destinationCandidates
+                    if (searchActive && visibleCandidates.isNotEmpty()) {
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(max = 340.dp)
+                                .weight(1f, fill = false)
                                 .zIndex(9f)
                                 .clip(RoundedCornerShape(18.dp)).opticalGlass(18.dp, GlassWhite),
                             color = Color(0xF2101419),
@@ -872,10 +873,10 @@ fun MapsScreen(
                             border = BorderStroke(0.8.dp, GlassWhite.copy(alpha = 0.18f))
                         ) {
                             LazyColumn(
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp).padding(8.dp),
+                                modifier = Modifier.fillMaxWidth().padding(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                items(mapsPulse.destinationCandidates, key = { it.id }) { candidate ->
+                                items(visibleCandidates, key = { it.id }) { candidate ->
                                     Surface(
                                         color = Color(0xFF15191D),
                                         shape = RoundedCornerShape(12.dp),

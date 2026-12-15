@@ -37,7 +37,11 @@ class OffRouteGuard(
         if (previous != null && nowMillis - previous > 10_000L) { strikes = 0; firstStrikeAt = null }
         lastObservationAt = nowMillis
 
-        val geometricMinimum = if (accuracyMeters <= 12f) minOf(minimumOffRouteMeters, 55.0) else minimumOffRouteMeters
+        val geometricMinimum = when {
+            accuracyMeters <= 12f -> minOf(minimumOffRouteMeters, 30.0)
+            accuracyMeters <= 20f -> minOf(minimumOffRouteMeters, 45.0)
+            else -> minimumOffRouteMeters
+        }
         val threshold = maxOf(geometricMinimum, accuracyMeters * accuracyMultiplier)
         if (distanceToRouteMeters <= threshold && !progressMismatch) {
             strikes = 0

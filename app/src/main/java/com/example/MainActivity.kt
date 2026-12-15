@@ -418,7 +418,7 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                     }
             ) {
                 // Covers 1280x800 Blaupunkt across all DPI tiers (560dp+ landscape) as well as wide tablets
-                val isLandscapeWide = (maxWidth > maxHeight) && (maxWidth >= 480.dp)
+                val isLandscapeWide = isLandscape && (maxWidth >= 480.dp)
                 val compactLandscape = maxHeight < 310.dp || maxWidth < 680.dp
 
                 // Automatically enter Immersive Idle Cockpit after 6s untouched on landscape Drive Cockpit

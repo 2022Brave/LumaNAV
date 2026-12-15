@@ -155,6 +155,11 @@ fun HudScreen(
     var hudBrightness by remember(hudConfig.projectionBrightness) { mutableFloatStateOf(HudProjectionPolicy.brightness(hudConfig.projectionBrightness)) }
     var glowIntensity by remember(hudConfig.projectionIntensity) { mutableFloatStateOf(HudProjectionPolicy.intensity(hudConfig.projectionIntensity)) }
     fun parkedForAdjustment(): Boolean = HudProjectionPolicy.canAdjust(telemetry, SystemClock.elapsedRealtime())
+    fun explainAdjustmentLock() {
+        android.widget.Toast.makeText(activity ?: return,
+            if (!telemetry.isLiveGpsActive || !telemetry.reliableSpeed) "Waiting for reliable GPS speed. Stop safely to adjust HUD."
+            else "Stop safely to adjust HUD.", android.widget.Toast.LENGTH_SHORT).show()
+    }
     var showDisplayControls by remember { mutableStateOf(false) }
     var checkTime by remember { mutableStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(showDisplayControls) {
@@ -374,7 +379,7 @@ fun HudScreen(
         }
         }
         // Reclaim the entire hidden toolbar area; no permanent black footer.
-        Box(Modifier.fillMaxWidth().then(if (toolbarVisible && !(showDisplayControls && canAdjust)) Modifier.height(60.dp) else Modifier)) {
+        Box(Modifier.fillMaxWidth().then(if (toolbarVisible && !(showDisplayControls && canAdjust)) Modifier.heightIn(min = 60.dp) else Modifier)) {
         androidx.compose.animation.AnimatedVisibility(
             modifier = Modifier.fillMaxWidth(),
             visible = toolbarVisible,
@@ -402,21 +407,21 @@ fun HudScreen(
                                 }
                                 onUpdateHudConfig(hudConfig.copy(cockpitStyle = nextStyle, layoutMode = nextLayout))
                                 toolbarInteraction += 1
-                                }
+                                } else { explainAdjustmentLock(); toolbarInteraction += 1 }
                             },
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             color = Color(0x44202A30), shape = RoundedCornerShape(50)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text(if (isArcGauge) "Arc" else "Map", color = hudAccent, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                Text(if (isArcGauge) "Arc" else "Map", color = if (canAdjust) hudAccent else hudAccent.copy(alpha = 0.55f), style = MaterialTheme.typography.labelMedium, maxLines = 1)
                             }
                         }
-                        Surface(onClick = { if (parkedForAdjustment()) { onUpdateHudConfig(hudConfig.copy(mirrorFlipForWindshield = !mirrorForWindshield)); toolbarInteraction += 1 } },
+                        Surface(onClick = { if (parkedForAdjustment()) { onUpdateHudConfig(hudConfig.copy(mirrorFlipForWindshield = !mirrorForWindshield)); toolbarInteraction += 1 } else { explainAdjustmentLock(); toolbarInteraction += 1 } },
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             color = if (mirrorForWindshield) hudAccent.copy(alpha = 0.22f) else Color(0x66101722),
                             shape = RoundedCornerShape(50)) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text(if (mirrorForWindshield) "Mirrored" else "Mirror", color = GlassWhite, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(if (mirrorForWindshield) "Mirrored" else "Mirror", color = if (canAdjust) GlassWhite else GlassWhite.copy(alpha = 0.55f), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                         Surface(onClick = { if (parkedForAdjustment()) {
@@ -427,7 +432,7 @@ fun HudScreen(
                             geometryDraft = hudConfig
                             alignmentGrid = false
                             toolbarInteraction += 1
-                        } },
+                        } else { explainAdjustmentLock(); toolbarInteraction += 1 } },
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp), color = Color(0x44202A30), shape = RoundedCornerShape(50)) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(if (!canAdjust) "Park to edit" else if (showDisplayControls) "Hide" else "Adjust", color = GlassWhite, style = MaterialTheme.typography.labelMedium, maxLines = 1)

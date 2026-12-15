@@ -243,6 +243,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     private var navigationProgress: NavigationProgressTracker? = null
     private var preparedRoute: PreparedRoute? = null
     private var roadLimits: com.example.data.maps.RoadLimitPolicy.Coverage? = null
+    private var roadStructureWindow: com.example.data.maps.RoadLimitPolicy.Window? = null
+    private var roadStructures: List<com.example.data.maps.RoadStructurePolicy.Segment?>? = null
     private var roadLimitJob: Job? = null
     private var lastLimitRequestAt: Long? = null
     private var lastLimitAttempt: com.example.data.maps.RoadLimitPolicy.Window? = null
@@ -254,6 +256,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         roadLimitJob?.cancel()
         roadLimitJob = null
         roadLimits = null
+        roadStructureWindow = null
+        roadStructures = null
         limitRoute = null
         lastLimitAttempt = null
         limitAttemptCount = 0
@@ -270,7 +274,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         val route = limitRoute ?: return
         val geometry = preparedRoute ?: return
         if (accuracy == null || accuracy !in 0f..10f || match.distanceToRouteMeters !in 0.0..8.0 ||
-            roadLimitJob?.isActive == true || roadLimits?.window?.coversAhead(match.segmentIndex) == true) return
+            roadLimitJob?.isActive == true ||
+            (roadLimits?.window ?: roadStructureWindow)?.coversAhead(match.segmentIndex) == true) return
         if (lastLimitRequestAt?.let { now - it < 60_000L } == true) return
         val window = com.example.data.maps.RoadLimitPolicy.window(geometry, route.polylinePoints.size, match.segmentIndex) ?: return
         if (!destinationSearchRepo.isNetworkOnline()) return
@@ -286,13 +291,16 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         lastLimitAttempt = window
         lastLimitRequestAt = now
         roadLimitJob = viewModelScope.launch {
-            val limits = destinationSearchRepo.fetchExplicitRoadLimits(
+            val attributes = destinationSearchRepo.fetchRoadAttributes(
                 route.polylinePoints.subList(window.firstVertex, window.lastVertex + 1))
             if (isActive && preparedRoute === geometry && limitRoute === route &&
                 _mapsPulse.value.isNavigating && !_mapsPulse.value.isExternalGoogleMapsSyncActive &&
-                limits != null && limits.size == window.lastVertex - window.firstVertex) {
-                roadLimits = com.example.data.maps.RoadLimitPolicy.Coverage(window, limits)
-                limitAttemptSucceeded = true
+                attributes != null) {
+                roadLimits = attributes.limits?.takeIf { it.size == window.lastVertex - window.firstVertex }
+                    ?.let { com.example.data.maps.RoadLimitPolicy.Coverage(window, it) }
+                roadStructures = attributes.structures?.takeIf { it.size == window.lastVertex - window.firstVertex }
+                roadStructureWindow = window.takeIf { roadStructures != null }
+                limitAttemptSucceeded = roadLimits != null || roadStructures != null
             }
         }
     }
@@ -523,8 +531,12 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
 
     private fun applyGoogleMapsLiveNavigation(liveNav: GoogleMapsLiveNavigation?) {
         val currentRoute = _mapsPulse.value
+        // Explicit third-party turn notifications take precedence over native guidance.
+        // A summary-only notification cannot interrupt a native journey. The stored
+        // native journey remains available for explicit resumption when sync ends.
         if (liveNav != null && !currentRoute.isExternalGoogleMapsSyncActive &&
-            currentRoute.routeRequested && currentRoute.confirmedDestination != null && !currentRoute.hasArrived) return
+            currentRoute.routeRequested && currentRoute.confirmedDestination != null && !currentRoute.hasArrived &&
+            liveNav.turnInstruction == "Waiting for instruction") return
         if (liveNav != null) {
             clearRouteOffer()
             externalSyncLossJob?.cancel()
@@ -878,6 +890,20 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             if (guidance != null) {
                                 if (!guidance.arrived) maybeLoadRoadLimits(match, reading.accuracyMeters, SystemClock.elapsedRealtime())
                                 val minutes = guidance.remainingMinutes
+                                val instruction = guidance.maneuver?.instruction ?: "Continue to destination"
+                                val structureHint = if (!guidance.arrived && guidance.maneuver != null &&
+                                    !instruction.contains("flyover", true) && !instruction.contains("bridge", true)) {
+                                    val window = roadStructureWindow
+                                    val structures = roadStructures
+                                    val geometry = preparedRoute
+                                    val providerMeters = limitRoute?.distanceKm?.toDouble()?.times(1000.0)
+                                    if (window != null && structures != null && geometry != null &&
+                                        providerMeters != null && providerMeters > 0.0)
+                                        com.example.data.maps.RoadStructurePolicy.hint(window, structures, geometry,
+                                            match, reading.accuracyMeters,
+                                            guidance.distanceToManeuver * geometry.lengthMeters / providerMeters)
+                                    else null
+                                } else null
                                 _telemetry.update { t -> t.copy(
                                     speedLimitKmh = roadLimits?.current(
                                         match, reading.accuracyMeters, guidance.arrived,
@@ -887,7 +913,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                     remainingMinutes = minutes,
                                     etaTimeLabel = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(System.currentTimeMillis() + minutes * 60_000L)),
                                     nextTurnDistanceLabel = guidance.maneuver?.let { DestinationSearchRepository.formatDistanceMeters(guidance.distanceToManeuver) } ?: "--",
-                                    nextTurnInstruction = guidance.maneuver?.instruction ?: "Continue to destination",
+                                    nextTurnInstruction = if (structureHint == null) instruction else "$instruction · $structureHint",
                                     nextTurnLanes = guidance.maneuver?.lanes.orEmpty().takeIf {
                                         !guidance.arrived && guidance.distanceToManeuver in 0.0..300.0
                                     }.orEmpty(),
@@ -914,7 +940,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             } else if (guidance == null) _telemetry.update { it.copy(nextTurnLanes = emptyList()) }
                             if (_mapsPulse.value.isNavigating && routeJob?.isActive != true &&
                                 offRouteGuard.shouldReroute(match.distanceToRouteMeters, reading.accuracyMeters, now,
-                                    progressMismatch = tracker != null && guidance == null && match.distanceToRouteMeters <= 25.0)) {
+                                    progressMismatch = tracker != null && guidance == null && match.distanceToRouteMeters <= maxOf(30.0, (reading.accuracyMeters ?: 35f) * 1.5))) {
                                 retryExistingRoute = true
                                 routeState.confirmedDestination?.let { computeOsrmRouteToDestination(it) }
                             }

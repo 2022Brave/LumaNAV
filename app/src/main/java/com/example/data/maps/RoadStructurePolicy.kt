@@ -1,0 +1,50 @@
+package com.example.data.maps
+
+/** Route structures are attributed by the router, never inferred from GPS altitude.
+ * An ordinary bridge is not automatically a flyover. Missing edge attributes are unknown. */
+internal object RoadStructurePolicy {
+    data class Edge(val begin: Int, val end: Int, val bridge: Any?, val use: Any?)
+    data class Segment(val bridge: Boolean?, val ramp: Boolean?)
+    data class Attributes(val limits: List<Int?>?, val structures: List<Segment?>?)
+    fun segments(vertices: Int, edges: List<Edge>): List<Segment?>? {
+        if (vertices !in 2..400) return null
+        val result = arrayOfNulls<Segment>(vertices - 1)
+        val seen = BooleanArray(vertices - 1)
+        for (edge in edges) {
+            if (edge.begin < 0 || edge.end >= vertices || edge.begin >= edge.end) return null
+            val bridge = edge.bridge as? Boolean
+            val ramp = (edge.use as? String)?.let { it == "ramp" }
+            for (i in edge.begin until edge.end) {
+                if (seen[i]) return null
+                seen[i] = true
+                if (bridge != null || ramp != null) result[i] = Segment(bridge, ramp)
+            }
+        }
+        return result.toList().takeIf { it.any { segment -> segment != null } }
+    }
+
+    /** Describe a selected ramp leading to a mapped bridge, not an unselected
+     * competing road. Keep the original maneuver and omit uncertain evidence. */
+    fun hint(window: RoadLimitPolicy.Window, values: List<Segment?>, route: PreparedRoute,
+        match: RouteMatch, accuracy: Float?, turnMeters: Double?): String? {
+        if (accuracy == null || accuracy !in 0f..10f ||
+            match.distanceToRouteMeters !in 0.0..8.0 ||
+            match.progressFraction !in 0.0..1.0 ||
+            turnMeters == null || turnMeters !in 0.0..250.0 ||
+            values.size != window.lastVertex - window.firstVertex ||
+            !window.contains(match.segmentIndex)) return null
+        val position = match.progressFraction * route.lengthMeters
+        val turn = position + turnMeters
+        var rampSeen = false
+        for (i in match.segmentIndex until window.lastVertex) {
+            val start = route.distanceAtVertex(i) ?: return null
+            val end = route.distanceAtVertex(i + 1) ?: return null
+            if (start > turn + 160.0) break
+            if (end < turn - 25.0) continue
+            val segment = values[i - window.firstVertex] ?: return null
+            if (segment.ramp == true) rampSeen = true
+            if (rampSeen && segment.bridge == true) return "Ramp leads onto mapped bridge"
+        }
+        return null
+    }
+}
