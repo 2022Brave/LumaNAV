@@ -14,4 +14,19 @@ class MapWorkloadGuardTest {
         repeat(3) { assertTrue(guard.observe(fast,120,35000L+it*1000L)) }
         assertFalse(guard.observe(fast,120,38000))
     }
+    @Test fun regularButVerySlowFramesReduceWorkload() {
+        val guard = MapWorkloadGuard()
+        val lowThroughput = MapCadenceSummary(30, 25.0, 40.0)
+        assertFalse(guard.observe(lowThroughput, 60, 1_000L))
+        assertFalse(guard.observe(lowThroughput, 60, 2_000L))
+        assertTrue(guard.observe(lowThroughput, 60, 3_000L))
+    }
+
+    @Test fun marginalCadenceDoesNotTriggerPrematureRecovery() {
+        val guard = MapWorkloadGuard()
+        val slow = MapCadenceSummary(30, 25.0, 40.0)
+        repeat(3) { guard.observe(slow, 120, 1_000L + it * 1_000L) }
+        val marginal = MapCadenceSummary(30, 45.0, 24.0)
+        repeat(40) { assertTrue(guard.observe(marginal, 120, 4_000L + it * 1_000L)) }
+    }
 }

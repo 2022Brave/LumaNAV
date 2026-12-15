@@ -96,47 +96,69 @@ internal fun ProjectionGuidance(telemetry: VehicleTelemetry, navigating: Boolean
     BoxWithConstraints(modifier.testTag("hud_live_map_panel"), contentAlignment = Alignment.Center) {
         val availableHeight = maxHeight
         val availableWidth = maxWidth
-        val compact = availableHeight < 116.dp || availableWidth < 110.dp
-        val arrowSize = minOf(maxWidth * 0.79f, maxHeight * 0.48f, if (large) 126.dp else 106.dp)
+        val compact = availableHeight < 140.dp || availableWidth < 140.dp
+        // Landscape/short portrait panels need a horizontal instruction strip rather
+        // than stacking a tall arrow above text. Reserve width for two readable lines.
+        val horizontal = availableWidth >= 220.dp && availableHeight < 180.dp
+        val arrowSize = if (horizontal) minOf(availableWidth * 0.24f, availableHeight * 0.75f, 72.dp)
+            else minOf(availableWidth * 0.68f, availableHeight * (if (compact) 0.36f else 0.40f),
+                if (large) 126.dp else 106.dp)
         val distance = telemetry.nextTurnDistanceLabel.takeUnless { it.isBlank() || it == "--" }
         val instruction = telemetry.nextTurnInstruction.ifBlank { telemetry.nextTurnRoad }
         val presentation = ProjectionGuidancePolicy.resolve(navigating, externalGuidance, sourceLabel, instruction, distance)
         val live = telemetry.hasTrustedMapPosition
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
-            if (presentation.showManeuver) {
-                Box(Modifier.size(arrowSize.coerceAtLeast(16.dp)), contentAlignment = Alignment.Center) {
-                    Icon(maneuverIcon(instruction, true), "Next maneuver", tint = accent,
-                        modifier = Modifier.fillMaxSize())
-                    com.example.data.maps.ManeuverDirectionPolicy.roundaboutExit(instruction)?.let { exit ->
-                        Text(exit.toString(), color = accent, fontWeight = FontWeight.Bold,
-                            fontSize = (arrowSize.value * 0.23f).coerceIn(10f, 26f).sp)
-                    }
+        val arrow: @Composable () -> Unit = {
+            Box(Modifier.size(arrowSize.coerceAtLeast(12.dp)), contentAlignment = Alignment.Center) {
+                Icon(maneuverIcon(instruction, true), "Next maneuver", tint = accent,
+                    modifier = Modifier.fillMaxSize())
+                com.example.data.maps.ManeuverDirectionPolicy.roundaboutExit(instruction)?.let { exit ->
+                    Text(exit.toString(), color = accent, fontWeight = FontWeight.Bold,
+                        fontSize = (arrowSize.value * 0.23f).coerceIn(10f, 26f).sp)
                 }
-                val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-                val label = presentation.distance ?: ""
-                val font = minOf(if (large) 56f else 48f, availableHeight.value * 0.28f,
-                    availableWidth.value / (label.length.coerceAtLeast(3) * 0.58f)) / fontScale
-                if (label.isNotBlank()) Text(label, color = accent, fontFamily = SpaceGroteskFontFamily, fontWeight = FontWeight.Bold,
-                    fontSize = font.coerceAtLeast(12f).sp, lineHeight = font.coerceAtLeast(12f).sp,
-                    maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        val labels: @Composable (Modifier) -> Unit = { labelModifier ->
+            val label = presentation.distance.orEmpty()
+            val textWidth = if (horizontal) availableWidth - arrowSize - 10.dp else availableWidth
+            val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val font = minOf(if (large) 56f else 48f,
+                availableHeight.value * (if (horizontal) 0.36f else 0.23f),
+                textWidth.value / (label.length.coerceAtLeast(3) * 0.60f)) / fontScale
+            Column(labelModifier, horizontalAlignment = if (horizontal) Alignment.Start else Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
+                if (label.isNotBlank()) Text(label, color = accent, fontFamily = SpaceGroteskFontFamily,
+                    fontWeight = FontWeight.Bold, fontSize = font.coerceAtLeast(12f).sp,
+                    lineHeight = font.coerceAtLeast(12f).sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 Text(instruction, color = accent.copy(alpha = 0.95f),
                     fontWeight = if (label.isBlank()) FontWeight.SemiBold else FontWeight.Normal,
-                    fontSize = if (compact) 12.sp else if (label.isBlank()) 22.sp else 16.sp,
-                    maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                    fontSize = if (compact) 12.sp else if (label.isBlank()) 20.sp else 16.sp,
+                    maxLines = if (availableHeight < 82.dp) 1 else 2, overflow = TextOverflow.Ellipsis,
+                    textAlign = if (horizontal) TextAlign.Start else TextAlign.Center)
                 if (!compact && live && availableHeight >= 220.dp) {
                     com.example.data.maps.RoadIdentityPolicy.shield(instruction)?.let { shield ->
                         Text(shield, color = accent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
                     }
                 }
-                if (externalGuidance && !compact) Text(presentation.status, color = accent.copy(alpha = 0.76f),
-                    fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (!externalGuidance && !live && !compact) Text(telemetry.gpsQualityLabel, color = accent, fontSize = 10.sp, maxLines = 1)
+                if (externalGuidance && availableHeight >= 110.dp) Text(presentation.status,
+                    color = accent.copy(alpha = 0.76f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!externalGuidance && !live && availableHeight >= 110.dp) Text(telemetry.gpsQualityLabel,
+                    color = accent, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (!externalGuidance && context && live && !compact && availableHeight >= 220.dp)
                     LaneGuidanceStrip(telemetry.nextTurnLanes, accent)
-            } else Text(if (navigating) presentation.status else if (live) "NO ACTIVE ROUTE" else "WAITING FOR GPS", color = accent,
-                style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2)
+            }
         }
+        if (presentation.showManeuver) {
+            if (horizontal) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                arrow()
+                labels(Modifier.weight(1f))
+            } else Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
+                arrow()
+                labels(Modifier.fillMaxWidth())
+            }
+        } else Text(if (navigating) presentation.status else if (live) "NO ACTIVE ROUTE" else "WAITING FOR GPS",
+            color = accent, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2)
     }
 }
 

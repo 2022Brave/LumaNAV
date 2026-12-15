@@ -10,4 +10,25 @@ class VehicleVolumeGeometryTest {
         assertNotEquals(north,east)
         assertTrue(VehicleVolumeGeometry.parts(90.0,78.0,0,16.0).isEmpty())
     }
+    @Test fun invalidOrWorldBoundaryCoordinatesUseFallback() {
+        assertTrue(VehicleVolumeGeometry.parts(0.0, 179.999, 90, 16.0).isEmpty())
+        assertTrue(VehicleVolumeGeometry.parts(0.0, -179.999, 90, 16.0).isEmpty())
+        assertTrue(VehicleVolumeGeometry.parts(84.999, 0.0, 0, 16.0).isEmpty())
+        assertTrue(VehicleVolumeGeometry.parts(Double.NaN, 78.0, 0, 16.0).isEmpty())
+        assertTrue(VehicleVolumeGeometry.parts(30.0, 78.0, 0, Double.NaN).isEmpty())
+    }
+
+    @Test fun geometryRemainsFiniteAcrossZoomAndHeading() {
+        for (zoom in listOf(12.0, 16.0, 20.0)) {
+            for (bearing in listOf(0, 90, 180, 270, 359)) {
+                val parts = VehicleVolumeGeometry.parts(29.95, 78.16, bearing, zoom)
+                assertEquals(10, parts.size)
+                assertTrue(parts.all { part ->
+                    part.height.isFinite() && part.base.isFinite() && part.height > part.base &&
+                        part.ring.first() == part.ring.last() &&
+                        part.ring.all { (lat, lon) -> lat in -85.0..85.0 && lon in -180.0..180.0 }
+                })
+            }
+        }
+    }
 }

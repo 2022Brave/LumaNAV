@@ -1,0 +1,204 @@
+package com.example.car
+
+import android.app.Presentation
+import android.graphics.Rect
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.view.Surface
+import androidx.car.app.AppManager
+import androidx.car.app.CarContext
+import androidx.car.app.SurfaceCallback
+import androidx.car.app.SurfaceContainer
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import com.example.core.cockpit.CarProjectionSnapshot
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory.*
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
+
+/** Host surface lifecycle is independent of phone state. No location synthesis or readback. */
+internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifecycle) :
+    SurfaceCallback, DefaultLifecycleObserver {
+    private var surface: Surface? = null
+    private var display: VirtualDisplay? = null
+    private var presentation: Presentation? = null
+    private var view: MapView? = null
+    private var map: MapLibreMap? = null
+    private var style: Style? = null
+    private var latest: CarProjectionSnapshot? = null
+    private var previousRoute: List<Pair<Double, Double>>? = null
+    private var previousPosition: Pair<Double, Double>? = null
+    private var previousBearing: Int? = null
+    private var centered = false
+    private var following = true
+    private var generation = 0L
+    private var width = 0
+    private var height = 0
+    private var area: Rect? = null
+    private var registered = false
+    init { lifecycle.addObserver(this) }
+
+    override fun onStart(owner: LifecycleOwner) {
+        if (registered) return
+        runCatching { context.getCarService(AppManager::class.java).setSurfaceCallback(this) }
+            .onSuccess { registered = true }
+    }
+    override fun onStop(owner: LifecycleOwner) {
+        if (registered) runCatching { context.getCarService(AppManager::class.java).setSurfaceCallback(null) }
+        registered = false
+        release()
+    }
+    override fun onDestroy(owner: LifecycleOwner) {
+        onStop(owner)
+        owner.lifecycle.removeObserver(this)
+    }
+    override fun onSurfaceAvailable(container: SurfaceContainer) {
+        val supplied = container.surface ?: return
+        if (supplied == surface && width == container.width && height == container.height && display != null) return
+        // A resized callback can reuse the same Surface. Release only our display, not that Surface.
+        if (supplied == surface) surface = null
+        release()
+        if (!supplied.isValid || container.width <= 0 || container.height <= 0 || container.dpi <= 0) {
+            supplied.release()
+            return
+        }
+        surface = supplied
+        width = container.width
+        height = container.height
+        val request = ++generation
+        runCatching {
+            MapLibre.getInstance(context.applicationContext)
+            val manager = context.getSystemService(DisplayManager::class.java) ?: error("No display manager")
+            val target = manager.createVirtualDisplay("LumaNAV host map", width, height, container.dpi,
+                supplied, DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY) ?: error("No virtual display")
+            display = target
+            val output = Presentation(context, target.display)
+            presentation = output
+            val native = MapView(output.context)
+            view = native
+            native.onCreate(null)
+            output.setContentView(native)
+            output.show()
+            native.onStart()
+            native.onResume()
+            native.setMaximumFps(60)
+            native.getMapAsync { active ->
+                if (request != generation || view !== native) return@getMapAsync
+                map = active
+                active.uiSettings.isCompassEnabled = false
+                active.uiSettings.isTiltGesturesEnabled = false
+                active.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(0.0, 0.0), 1.0))
+                applyPadding()
+                loadStyle(active)
+            }
+        }.onFailure { release() }
+    }
+    private fun empty() = FeatureCollection.fromFeatures(emptyArray<Feature>())
+    private fun loadStyle(active: MapLibreMap) {
+        val request = ++generation
+        style = null
+        previousRoute = null
+        previousPosition = null
+        previousBearing = null
+        val uri = if (context.isDarkMode) "https://tiles.openfreemap.org/styles/dark"
+            else "https://tiles.openfreemap.org/styles/bright"
+        active.setStyle(Style.Builder().fromUri(uri)) { loaded ->
+            if (request != generation || map !== active) return@setStyle
+            loaded.addSource(GeoJsonSource("car-route", empty()))
+            loaded.addLayer(LineLayer("car-route-line", "car-route").withProperties(
+                lineColor("#00D9F5"), lineWidth(5f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)))
+            loaded.addSource(GeoJsonSource("car-position", empty()))
+            loaded.addLayer(CircleLayer("car-position-dot", "car-position").withProperties(
+                circleRadius(7f), circleColor("#00D9F5"), circleStrokeColor("#FFFFFF"), circleStrokeWidth(2f)))
+            style = loaded
+            centered = false
+            render()
+        }
+    }
+    fun configurationChanged() { map?.let(::loadStyle) }
+    fun update(snapshot: CarProjectionSnapshot?) { latest = snapshot; render() }
+    fun recenter() { following = true; centered = false; previousPosition = null; render() }
+    override fun onScroll(distanceX: Float, distanceY: Float) {
+        if (!distanceX.isFinite() || !distanceY.isFinite()) return
+        val active = map ?: return
+        following = false
+        active.scrollBy(-distanceX, -distanceY, 0)
+    }
+    override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) {
+        if (!focusX.isFinite() || !focusY.isFinite() || !scaleFactor.isFinite() || scaleFactor <= 0f) return
+        val active = map ?: return
+        following = false
+        val zoom = (active.cameraPosition.zoom + kotlin.math.ln(scaleFactor.toDouble()) / kotlin.math.ln(2.0))
+            .coerceIn(3.0,19.0)
+        active.setZoom(zoom, android.graphics.PointF(focusX,focusY), 0)
+    }
+
+    private fun render() {
+        val active = map ?: return
+        val loaded = style ?: return
+        val snapshot = latest
+        val route = snapshot?.route.orEmpty()
+        if (route != previousRoute) {
+            previousRoute = route
+            val feature = if (route.size >= 2) Feature.fromGeometry(
+                LineString.fromLngLats(route.map { Point.fromLngLat(it.second, it.first) })) else null
+            loaded.getSourceAs<GeoJsonSource>("car-route")?.setGeoJson(
+                feature?.let { FeatureCollection.fromFeatures(arrayOf(it)) } ?: empty())
+        }
+        val position = snapshot?.position
+        val bearing = snapshot?.bearing
+        if (position != previousPosition || bearing != previousBearing || !centered && position != null) {
+            previousPosition = position
+            previousBearing = bearing
+            loaded.getSourceAs<GeoJsonSource>("car-position")?.setGeoJson(
+                position?.let { FeatureCollection.fromFeatures(arrayOf(
+                    Feature.fromGeometry(Point.fromLngLat(it.second, it.first)))) } ?: empty())
+            if (position == null) { centered = false; return }
+            if (!following) return
+            val camera = CameraPosition.Builder().target(LatLng(position.first, position.second))
+                .zoom(16.0).bearing(bearing?.toDouble() ?: 0.0).tilt(0.0).build()
+            val update = CameraUpdateFactory.newCameraPosition(camera)
+            if (centered) active.easeCamera(update, 850, false) else active.moveCamera(update)
+            centered = true
+        }
+    }
+    override fun onVisibleAreaChanged(visibleArea: Rect) { area = Rect(visibleArea); applyPadding() }
+    override fun onStableAreaChanged(stableArea: Rect) { if (area == null) { area = Rect(stableArea); applyPadding() } }
+    private fun applyPadding() {
+        val rect = area ?: return
+        map?.setPadding(rect.left.coerceIn(0,width), rect.top.coerceIn(0,height),
+            (width-rect.right).coerceIn(0,width), (height-rect.bottom).coerceIn(0,height))
+    }
+    override fun onSurfaceDestroyed(container: SurfaceContainer) {
+        if (container.surface == surface) release()
+    }
+    private fun release() {
+        generation++
+        map = null; style = null; centered = false; following = true
+        previousRoute = null; previousPosition = null; previousBearing = null
+        view?.let { native ->
+            runCatching { native.onPause() }
+            runCatching { native.onStop() }
+            runCatching { native.onDestroy() }
+        }
+        view = null
+        runCatching { presentation?.dismiss() }; presentation = null
+        runCatching { display?.release() }; display = null
+        runCatching { surface?.release() }; surface = null
+        area = null
+    }
+}

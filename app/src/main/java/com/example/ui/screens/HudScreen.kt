@@ -271,15 +271,15 @@ fun HudScreen(
             val wide = maxWidth > maxHeight
             val compact = maxHeight < 230.dp || maxWidth < 320.dp
             val showContext = !instruments.focus && !compact && !showDisplayControls
-            val showRibbon = !isArcGauge && currentLocation != null
+            val showRibbon = !isArcGauge && (currentLocation != null || (isNavigating && !externalGuidance && routePoints.size >= 2))
             val showMusic = showContext && !showDisplayControls &&
                 maxHeight >= 340.dp && HudProjectionPolicy.showMedia(hudConfig.showMediaInfo, mirrorForWindshield, mediaState.hasCockpitMedia)
-            val speed: @Composable (Modifier) -> Unit = { slot ->
+            val speed = rememberMovableSlot<Modifier> { slot ->
                 ProjectionSpeed(speedDisplay, unitLabel, speedAccent, warningLabel,
                     instruments.gaugeScale, if (isArcGauge) (if (settings.useMetricUnits) 160 else 100) else null,
                     glowIntensity, slot, status = telemetry.speedQualityLabel)
             }
-            val guidance: @Composable (Modifier) -> Unit = { slot ->
+            val guidance = rememberMovableSlot<Modifier> { slot ->
                 ProjectionGuidance(telemetry, isNavigating, hudAccent, instruments.largeGuidance,
                     showContext, slot, externalGuidance, navigationSourceLabel)
             }
@@ -288,7 +288,7 @@ fun HudScreen(
                 // map remains inside the same mirror/scale/tilt transform as the other instruments.
                 val live = telemetry.hasTrustedMapPosition
                 Box(slot, contentAlignment = Alignment.Center) {
-                    if (currentLocation != null) NativeMapLibreView(
+                    if (showRibbon) NativeMapLibreView(
                         currentLocation = currentLocation,
                         routePoints = routePoints.takeIf { isNavigating && !externalGuidance }.orEmpty(),
                         headingDegrees = headingDegrees,
@@ -345,10 +345,10 @@ fun HudScreen(
                         }
                     }
                 } else {
-                    Box(Modifier.weight(1.15f).fillMaxWidth(), contentAlignment = portraitAlignment) {
+                    Box(Modifier.weight(if (showRibbon) 0.85f else 1.25f).fillMaxWidth(), contentAlignment = portraitAlignment) {
                         speed(Modifier.fillMaxWidth(if (speedPosition == HudPosition.CENTER) 1f else 0.86f).fillMaxHeight())
                     }
-                    if (showRibbon) ribbon(Modifier.weight(1.55f).fillMaxWidth())
+                    if (showRibbon) ribbon(Modifier.weight(if (isNavigating) 1.9f else 2.1f).fillMaxWidth())
                     if (isNavigating) guidance(Modifier.weight(1f).fillMaxWidth())
                 }
                 ProjectionJourney(telemetry, isNavigating, hudConfig.showEta, hudConfig.showJourneyProgress, hudAccent,

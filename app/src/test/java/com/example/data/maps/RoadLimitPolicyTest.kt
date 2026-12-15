@@ -29,4 +29,18 @@ class RoadLimitPolicyTest {
         assertTrue(RoadLimitPolicy.sameShape(a,a))
         assertFalse(RoadLimitPolicy.sameShape(a,a.reversed()))
     }
+    @Test fun transientFailureGetsOneDelayedRetry() {
+        assertFalse(RoadLimitPolicy.canRetryRegion(1,false,1000L,120999L))
+        assertTrue(RoadLimitPolicy.canRetryRegion(1,false,1000L,121000L))
+        assertFalse(RoadLimitPolicy.canRetryRegion(2,false,1000L,500000L))
+        assertFalse(RoadLimitPolicy.canRetryRegion(1,true,1000L,500000L))
+        assertFalse(RoadLimitPolicy.canRetryRegion(1,false,null,500000L))
+    }
+    @Test fun invalidMatchOrTurnNeverDisplaysLimit() {
+        val limits = listOf(80,80,80)
+        assertNull(RoadLimitPolicy.current(limits,RouteMatch(2.0,100.0,0.4,1),5f,false,Double.NaN))
+        assertNull(RoadLimitPolicy.current(limits,RouteMatch(2.0,100.0,Double.NaN,1),5f,false,100.0))
+        assertNull(RoadLimitPolicy.current(limits,RouteMatch(2.0,-1.0,0.4,1),5f,false,100.0))
+        assertFalse(RoadLimitPolicy.sameShape(listOf(91.0 to 0.0,91.0 to 1.0),listOf(91.0 to 0.0,91.0 to 1.0)))
+    }
 }

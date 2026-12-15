@@ -71,9 +71,11 @@ half4 main(float2 p) {
     float sheen = pow(clamp(1.0 - p.y / max(bounds.y, 1.0), 0.0, 1.0), 4.0);
     float innerCrest = exp(-abs(d + bevel * 0.42) / max(1.0, bevel * 0.16));
     float returnRim = exp(-abs(d + bevel * 0.74) / max(1.0, bevel * 0.11));
-    float a = clamp(0.025 + 0.035 * sheen + edge * (0.075 + lit * 0.18) +
-        crest * (0.07 + lit * 0.25 + opposite * 0.05) + innerCrest * lit * 0.10 +
-        returnRim * opposite * 0.065, 0.0, 0.55);
+    // Keep the centre quiet and concentrate the specular light at the curved rim.
+    float fresnel = edge * edge;
+    float a = clamp(0.018 + 0.026 * sheen + fresnel * (0.055 + lit * 0.19) +
+        crest * (0.065 + lit * 0.26 + opposite * 0.05) + innerCrest * lit * 0.085 +
+        returnRim * opposite * 0.055, 0.0, 0.50);
     float3 rgb = mix(float3(0.72, 0.76, 0.79), tint, 0.12);
     rgb = mix(rgb, float3(0.98, 1.0, 1.0), clamp(lit * edge + crest * 0.45, 0.0, 1.0));
     return half4(half3(rgb * a), half(a));
@@ -90,14 +92,16 @@ half4 main(float2 p) {
     if (edge <= 0.001) return half4(artwork.eval(p).rgb * 0.24, 1.0);
     float2 n = edgeNormal(p);
     float bend = edge * edge * (3.0 - 2.0 * edge) * bendLimit;
-    float2 warped = clamp(p - n * bend, float2(0.0), bounds);
-    float2 shift = n * chromaLimit * edge * edge;
+    float2 safeBounds = max(bounds - float2(1.0), float2(0.0));
+    float2 warped = clamp(p - n * bend, float2(0.0), safeBounds);
+    // Chromatic separation is strongest only at the rim, not across controls.
+    float2 shift = n * chromaLimit * edge * edge * edge;
     half4 g = artwork.eval(warped);
     half red = g.r;
     half blue = g.b;
     if (length(shift) > 0.25) {
-        red = artwork.eval(clamp(warped + shift, float2(0.0), bounds)).r;
-        blue = artwork.eval(clamp(warped - shift, float2(0.0), bounds)).b;
+        red = artwork.eval(clamp(warped + shift, float2(0.0), safeBounds)).r;
+        blue = artwork.eval(clamp(warped - shift, float2(0.0), safeBounds)).b;
     }
     half3 rgb = half3(red, g.g, blue) * (0.24 + 0.025 * edge);
     return half4(rgb, 1.0);
@@ -149,7 +153,7 @@ internal fun Modifier.opticalGlass(
             size.width <= 0f || size.height <= 0f) {
             return@drawWithCache onDrawBehind { }
         }
-        val corner = radius.toPx().coerceAtMost(size.minDimension / 2f).coerceAtLeast(0f)
+        val corner = radius.toPx().takeIf { it.isFinite() }?.coerceIn(0f, size.minDimension / 2f) ?: 0f
         val optical = allowOptical && quality == GlassQuality.OPTICAL && Build.VERSION.SDK_INT >= 33 &&
             opticalLensAllowed(size.width, size.height)
         val lens = if (optical && Build.VERSION.SDK_INT >= 33)
@@ -180,9 +184,15 @@ internal fun Modifier.opticalGlass(
             }
             if (!rendered && quality != GlassQuality.FLAT) {
                 drawRoundRect(fill, cornerRadius = CornerRadius(corner))
-            }
-            if (!rendered && quality != GlassQuality.FLAT) {
-                drawRoundRect(rim, cornerRadius = CornerRadius(corner), style = Stroke(1.dp.toPx()))
+                // Match the optical treatment without a runtime shader on lower
+                // performance devices. Keep the thin rim inside the clip.
+                val stroke = 1.dp.toPx().coerceAtMost(size.minDimension / 2f)
+                if (stroke > 0f) {
+                    val inset = stroke / 2f
+                    drawRoundRect(rim, topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+                        size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
+                        cornerRadius = CornerRadius((corner - inset).coerceAtLeast(0f)), style = Stroke(stroke))
+                }
             }
         }
     }

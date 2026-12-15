@@ -30,8 +30,16 @@ internal object RoadLimitPolicy {
     }
     fun sameShape(a: List<Pair<Double, Double>>, b: List<Pair<Double, Double>>): Boolean =
         a.size >= 2 && a.size == b.size && a.indices.all {
-            abs(a[it].first - b[it].first) <= 0.000002 && abs(a[it].second - b[it].second) <= 0.000002
+            a[it].first in -90.0..90.0 && b[it].first in -90.0..90.0 &&
+                a[it].second in -180.0..180.0 && b[it].second in -180.0..180.0 &&
+                abs(a[it].first - b[it].first) <= 0.000002 && abs(a[it].second - b[it].second) <= 0.000002
         }
+
+    /** Permit one delayed retry after transient failure, without repeatedly
+     * hammering the free road-data service while stopped in the same region. */
+    fun canRetryRegion(attempts: Int, succeeded: Boolean, lastAttemptAt: Long?, now: Long): Boolean =
+        attempts == 1 && !succeeded && lastAttemptAt != null &&
+            now >= lastAttemptAt && now - lastAttemptAt >= 120_000L
     fun segmentLimits(vertices: Int, spans: List<Span>): List<Int?>? {
         if (vertices !in 2..400) return null
         val limits = arrayOfNulls<Int>(vertices - 1)
@@ -51,7 +59,9 @@ internal object RoadLimitPolicy {
     fun current(limits: List<Int?>?, match: RouteMatch, accuracy: Float?, arrived: Boolean, turnMeters: Double?): Int? {
         if (arrived || accuracy == null || !accuracy.isFinite() || accuracy !in 0f..10f ||
             !match.distanceToRouteMeters.isFinite() || match.distanceToRouteMeters !in 0.0..8.0 ||
-            (turnMeters != null && turnMeters <= 50.0)) return null
+            (turnMeters != null && (!turnMeters.isFinite() || turnMeters <= 50.0)) ||
+            !match.progressFraction.isFinite() || match.progressFraction !in 0.0..1.0 ||
+            !match.remainingDistanceMeters.isFinite() || match.remainingDistanceMeters < 0.0) return null
         val i = match.segmentIndex
         val values = limits ?: return null
         val current = values.getOrNull(i) ?: return null

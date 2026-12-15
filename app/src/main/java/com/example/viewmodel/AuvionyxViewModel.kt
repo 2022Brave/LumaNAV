@@ -246,6 +246,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     private var roadLimitJob: Job? = null
     private var lastLimitRequestAt: Long? = null
     private var lastLimitAttempt: com.example.data.maps.RoadLimitPolicy.Window? = null
+    private var limitAttemptCount = 0
+    private var limitAttemptSucceeded = false
     private var limitRoute: com.example.data.maps.LiveDrivingRoute? = null
 
     private fun clearRoadLimits() {
@@ -254,6 +256,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         roadLimits = null
         limitRoute = null
         lastLimitAttempt = null
+        limitAttemptCount = 0
+        limitAttemptSucceeded = false
         _telemetry.update { it.copy(speedLimitKmh = null) }
     }
 
@@ -269,10 +273,16 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             roadLimitJob?.isActive == true || roadLimits?.window?.coversAhead(match.segmentIndex) == true) return
         if (lastLimitRequestAt?.let { now - it < 60_000L } == true) return
         val window = com.example.data.maps.RoadLimitPolicy.window(geometry, route.polylinePoints.size, match.segmentIndex) ?: return
-        if (lastLimitAttempt == window) return
-        // Avoid retrying an identical failed region until the journey advances materially.
-        if (lastLimitAttempt?.let { kotlin.math.abs(window.firstVertex - it.firstVertex) < 12 &&
-                window.lastVertex <= it.lastVertex + 12 } == true) return
+        if (!destinationSearchRepo.isNetworkOnline()) return
+        val sameRegion = lastLimitAttempt?.let {
+            kotlin.math.abs(window.firstVertex - it.firstVertex) < 12 &&
+                kotlin.math.abs(window.lastVertex - it.lastVertex) <= 12
+        } == true
+        if (sameRegion && !com.example.data.maps.RoadLimitPolicy.canRetryRegion(
+                limitAttemptCount, limitAttemptSucceeded, lastLimitRequestAt, now)) return
+        if (!sameRegion) limitAttemptCount = 0
+        limitAttemptCount++
+        limitAttemptSucceeded = false
         lastLimitAttempt = window
         lastLimitRequestAt = now
         roadLimitJob = viewModelScope.launch {
@@ -282,6 +292,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 _mapsPulse.value.isNavigating && !_mapsPulse.value.isExternalGoogleMapsSyncActive &&
                 limits != null && limits.size == window.lastVertex - window.firstVertex) {
                 roadLimits = com.example.data.maps.RoadLimitPolicy.Coverage(window, limits)
+                limitAttemptSucceeded = true
             }
         }
     }
@@ -332,6 +343,25 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         return com.example.core.cockpit.CarProjectionPolicy.snapshot(
             map.isNavigating, map.isExternalGoogleMapsSyncActive, map.navigationSourceLabel,
             map.currentLatLon, lastTrustedFixElapsed, nowElapsed, t, map.routePolylineGeo)
+            .copy(destinationName = map.confirmedDestination?.name?.takeIf {
+                map.isNavigating && !map.isExternalGoogleMapsSyncActive })
+    }
+
+    internal fun canSearchFromHost(): Boolean = stoppedWithTrustedFix(SystemClock.elapsedRealtime())
+
+    /** Separate read-only host lookup. Does not auto-confirm a single match or change phone route. */
+    internal suspend fun searchFromHost(query: String): List<DestinationCandidate> {
+        if (!canSearchFromHost() || query.isBlank() || query.length > 160) return emptyList()
+        val location = _mapsPulse.value.currentLatLon ?: return emptyList()
+        val outcome = destinationSearchRepo.searchDestination(query.trim(), location.first, location.second)
+        return if (canSearchFromHost() && outcome is DestinationSearchOutcome.Matches)
+            outcome.candidates.filter { JourneyCheckpoint.isValidDestination(it) }.take(5) else emptyList()
+    }
+
+    internal fun confirmFromHost(candidate: DestinationCandidate): Boolean {
+        if (!canSearchFromHost() || !JourneyCheckpoint.isValidDestination(candidate)) return false
+        confirmDestinationCandidate(candidate)
+        return true
     }
 
     private val _permissions = MutableStateFlow(
@@ -397,6 +427,9 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     )
 
     private var gpsJob: Job? = null
+    // Track permission precision as well as the job: upgrading from approximate
+    // to precise location must re-register providers, but ordinary resumes must not.
+    private var gpsPermissionMode = 0
     private var voiceJob: Job? = null
     private var routeJob: Job? = null
     private var suggestionJob: Job? = null
@@ -637,6 +670,25 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    internal fun suspendLocationWhenNotAuthorized() {
+        if (com.example.car.PhoneNavigationOwner.locationAuthorized()) return
+        gpsJob?.cancel()
+        gpsJob = null
+        gpsPermissionMode = 0
+        clearRouteOffer()
+        lastTrustedFixElapsed = null
+        lastReverseGeocodeLatLon = null
+        offRouteGuard.reset()
+        navigationProgress?.invalidateFix()
+        tripLogger.invalidateFix()
+        _telemetry.update { it.copy(isLiveGpsActive = false, isLocationFallback = true,
+            reliableSpeed = false, speedFixElapsedMillis = -1L, hasLiveTravelBearing = false,
+            speedKmh = 0, gpsAccuracyMeters = null, altitudeMeters = null,
+            speedLimitKmh = null, nextTurnLanes = emptyList(),
+            currentLocationLabel = "Open LumaNAV on phone to enable live GPS") }
+        _mapsPulse.update { it.copy(gpsServiceState = ServiceAvailabilityState.API_UNAVAILABLE) }
+    }
+
     fun refreshPermissionsAndGps() {
         val app = getApplication<Application>()
         val locGranted = telemetryProvider.hasLocationPermission()
@@ -705,7 +757,19 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             )
         }
 
+        val locationAuthorized = com.example.car.PhoneNavigationOwner.locationAuthorized()
+        val permissionMode = when {
+            app.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED -> 2
+            locGranted -> 1
+            else -> 0
+        }
+        // Permission/media refresh is also called on resume, from Settings, and by
+        // the host owner. Keep an already-authorized subscription and its watchdog.
+        if (locationAuthorized && permissionMode != 0 &&
+            gpsPermissionMode == permissionMode && gpsJob?.isActive == true) return
         gpsJob?.cancel()
+        gpsJob = null
+        gpsPermissionMode = 0
         clearRouteOffer()
         lastTrustedFixElapsed = null
         offRouteGuard.reset()
@@ -714,10 +778,15 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         lastReverseGeocodeLatLon = null
         _telemetry.update { it.copy(isLiveGpsActive = false, isLocationFallback = true, reliableSpeed = false,
             speedFixElapsedMillis = -1L, hasLiveTravelBearing = false, speedKmh = 0, gpsAccuracyMeters = null, altitudeMeters = null, nextTurnLanes = emptyList(),
-            currentLocationLabel = if (locGranted) "GPS pending" else "Location Permission Required") }
+            currentLocationLabel = when {
+                !locGranted -> "Location Permission Required"
+                !locationAuthorized -> "Open LumaNAV on phone to enable live GPS"
+                else -> "GPS pending"
+            }) }
         _mapsPulse.update { it.copy(gpsServiceState = if (locGranted) ServiceAvailabilityState.API_UNAVAILABLE
             else ServiceAvailabilityState.PERMISSION_DENIED) }
-        if (locGranted) {
+        if (locGranted && locationAuthorized) {
+            gpsPermissionMode = permissionMode
             gpsJob = viewModelScope.launch {
                 telemetryProvider.observeGpsLocation().collect { reading ->
                     if (reading != null) {
@@ -888,7 +957,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                     isLocationFallback = true,
                     speedKmh = 0,
                     gpsAccuracyMeters = null,
-                    currentLocationLabel = "Location Permission Required"
+                    currentLocationLabel = if (locGranted) "Open LumaNAV on phone to enable live GPS"
+                        else "Location Permission Required"
                 )
             }
         }
@@ -1072,7 +1142,10 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
 
     fun seekTo(seconds: Int) {
         val state = _mediaState.value
-        val clamped = seconds.coerceIn(0, state.currentTrack.durationSec)
+        val duration = if (state.isExternalSessionActive) state.externalDurationSec ?: 0
+            else if (state.userStartedLocalPlayback) state.currentTrack.durationSec else 0
+        if (duration <= 0) return
+        val clamped = seconds.coerceIn(0, duration)
         if (state.isExternalSessionActive) {
             mediaSessionBridge.dispatchSeek(clamped * 1000L)
             // Do not display a seek position until the external player reports it.

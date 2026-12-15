@@ -207,8 +207,13 @@ fun NativeMapLibreView(
                 runCatching { mapView.removeOnDidFinishRenderingFrameListener(frameListener) }
         }
     }
-    LaunchedEffect(mapView, lifecycleOwner, experimentalPreview, experimentalRefraction) {
-        if (experimentalPreview && experimentalRefraction && android.os.Build.VERSION.SDK_INT >= 33) {
+    // Keep optical experiments separate from navigation and release GPU effects
+    // immediately when the device enters an elevated thermal/power-saving state.
+    val refractionAllowed = experimentalPreview && experimentalRefraction &&
+        !performanceState.batterySaver && performanceState.thermalStatus in 0..1 &&
+        !reducedMotion && !workloadLimited
+    LaunchedEffect(mapView, lifecycleOwner, experimentalPreview, experimentalRefraction, refractionAllowed) {
+        if (refractionAllowed && android.os.Build.VERSION.SDK_INT >= 33) {
             lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 val cleanup = ExperimentalMapRefraction.attach(mapView) { previewStatus(it) }
                 try {
@@ -218,7 +223,11 @@ fun NativeMapLibreView(
                 }
             }
         } else if (experimentalPreview) {
-            previewStatus("Effect off · original map")
+            previewStatus(when {
+                !experimentalRefraction -> "Effect off · original map"
+                android.os.Build.VERSION.SDK_INT < 33 -> "Shader requires Android 13 · original map"
+                else -> "Optical budget limited · original map"
+            })
         }
     }
 
@@ -252,6 +261,10 @@ fun NativeMapLibreView(
                 if (!styleLoaded && !routeOnly && styleError != null && hasValidatedInternet(context)) {
                     currentRecovery.reset(); retryToken += 1
                 }
+                // A prior frame does not prove that the resumed texture is drawing.
+                // Re-arm readiness so a lost GL surface cannot stay silently black.
+                receivedFrame = false
+                mapView.invalidate()
                 cameraPolicy.reset()
                 cameraPacing.reset()
                 resumeEpoch++
@@ -426,24 +439,31 @@ fun NativeMapLibreView(
     }
 
     // Style readiness does not establish that the native surface rendered a frame.
-    LaunchedEffect(styleLoaded, receivedFrame, online, resumeEpoch, routeOnlyReady) {
-        if (styleLoaded && !receivedFrame && online && !routeOnlyReady) {
+    LaunchedEffect(styleLoaded, receivedFrame, online, resumeEpoch, routeOnlyReady, retryToken) {
+        if (styleLoaded && !receivedFrame) {
             lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 delay(6_000L)
                 if (!mapLifecycle.isDestroyed && !receivedFrame && styleLoaded) {
-                    if (recovery.tryConsume()) {
+                    // A route-only style needs a rendered frame too. Even offline,
+                    // report a failed surface rather than spinning forever.
+                    if (recovery.tryConsume() && (online || routeOnlyReady)) {
                         MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.AUTO_RETRY)
                         retryToken += 1
-                    } else styleError = "Map rendering delayed · retry"
+                    } else {
+                        MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.TIMEOUT)
+                        styleError = if (routeOnlyReady) "Route display rendering delayed" else "Map rendering delayed · retry"
+                    }
                 }
             }
         }
     }
 
     fun retryRemoteStyle() {
-        if (mapLifecycle.isDestroyed || !hasValidatedInternet(context)) return
+        if (mapLifecycle.isDestroyed) return
+        val connected = hasValidatedInternet(context)
+        if (!connected && !routeOnlyReady) return
         recovery.reset()
-        routeOnly = false
+        routeOnly = !connected
         hasCenteredOnFix = false
         retryToken += 1
     }
@@ -479,36 +499,36 @@ fun NativeMapLibreView(
             FeatureCollection.fromFeatures(arrayOf(feature))
         } ?: emptyFeatureCollection())
     }
+    // Update volume geometry and fallback visibility in the same effect. Never
+    // hide the 2D marker merely because a volume layer exists: its source must
+    // actually contain valid geometry and accept the current update.
     LaunchedEffect(loadedStyle, currentLocation, travelBearing, livePosition, vehicle3D, framing.zoom) {
         val style = loadedStyle ?: return@LaunchedEffect
         if (mapLifecycle.isDestroyed) return@LaunchedEffect
-        val source = style.getSourceAs<GeoJsonSource>("lumanav-car-volume") ?: return@LaunchedEffect
+        val source = style.getSourceAs<GeoJsonSource>("lumanav-car-volume")
+        val volume = style.getLayerAs<FillExtrusionLayer>("lumanav-car-volume-layer")
+        val arrow = style.getLayerAs<SymbolLayer>("lumanav-bearing-layer")
         val location = currentLocation
         val bearing = travelBearing
-        val parts = if (vehicle3D && livePosition && location != null && bearing != null)
+        val parts = if (vehicle3D && livePosition && location != null && bearing != null &&
+            source != null && volume != null)
             VehicleVolumeGeometry.parts(location.first, location.second, bearing, framing.zoom) else emptyList()
-        source.setGeoJson(FeatureCollection.fromFeatures(parts.map { part ->
-            Feature.fromGeometry(org.maplibre.geojson.Polygon.fromLngLats(listOf(part.ring.map { (lat, lon) ->
-                Point.fromLngLat(lon, lat)
-            }))).apply {
-                addStringProperty("color", part.color)
-                addNumberProperty("height", part.height)
-                addNumberProperty("base", part.base)
-            }
-        }.toTypedArray()))
-    }
-    val volumeLocationValid = currentLocation?.let { (lat,lon) ->
-        lat.isFinite() && lon.isFinite() && kotlin.math.abs(lat) <= 85 && kotlin.math.abs(lon) < 179.99
-    } == true
-    LaunchedEffect(loadedStyle, livePosition, travelBearing != null, vehicle3D, volumeLocationValid) {
-        val style = loadedStyle ?: return@LaunchedEffect
-        if (mapLifecycle.isDestroyed) return@LaunchedEffect
-        val arrow = style.getLayerAs<SymbolLayer>("lumanav-bearing-layer")
-        val volume = style.getLayerAs<FillExtrusionLayer>("lumanav-car-volume-layer")
-        val showVolume = vehicle3D && livePosition && travelBearing != null && volumeLocationValid &&
-            volume != null && style.getSource("lumanav-car-volume") != null
+        val showVolume = source != null && volume != null && parts.isNotEmpty() && runCatching {
+            source.setGeoJson(FeatureCollection.fromFeatures(parts.map { part ->
+                Feature.fromGeometry(org.maplibre.geojson.Polygon.fromLngLats(listOf(part.ring.map { (lat, lon) ->
+                    Point.fromLngLat(lon, lat)
+                }))).apply {
+                    addStringProperty("color", part.color)
+                    addNumberProperty("height", part.height)
+                    addNumberProperty("base", part.base)
+                }
+            }.toTypedArray()))
+        }.isSuccess
         volume?.setProperties(visibility(if (showVolume) Property.VISIBLE else Property.NONE))
-        val showArrow = livePosition && travelBearing != null && arrow != null && !showVolume
+        if (!showVolume) source?.let { runCatching {
+            it.setGeoJson(FeatureCollection.fromFeatures(emptyArray<Feature>()))
+        } }
+        val showArrow = livePosition && bearing != null && arrow != null && !showVolume
         arrow?.setProperties(visibility(if (showArrow) Property.VISIBLE else Property.NONE))
         style.getLayerAs<CircleLayer>(POSITION_LAYER_ID)?.setProperties(
             visibility(if (showArrow || showVolume) Property.NONE else Property.VISIBLE),
@@ -647,7 +667,7 @@ fun NativeMapLibreView(
                     }
                 }
             }
-            if (styleError != null && online) {
+            if (styleError != null && (online || routeOnlyReady)) {
                 Surface(
                     modifier = Modifier.align(Alignment.Center).padding(top = 76.dp).clickable { retryRemoteStyle() },
                     color = accent.copy(alpha = 0.18f),

@@ -16,9 +16,20 @@ internal class MapWorkloadGuard {
         }
         lastSampleAt = now
         val target = if (limited) minOf(60, requested) else requested
-        val slow = sample.p95Ms > 2.2 * 1000.0 / target &&
-            sample.callbacksPerSecond < target * 0.70
-        if (slow) { poor++; good = 0 } else { good++; poor = 0 }
+        val frameBudgetMs = 1000.0 / target
+        // Low throughput with regular callback spacing can still indicate a
+        // throttled renderer. Severe tail latency alone can also cause stutter.
+        val slow = (sample.p95Ms > 2.2 * frameBudgetMs &&
+            sample.callbacksPerSecond < target * 0.70) ||
+            sample.callbacksPerSecond < target * 0.45 ||
+            sample.p95Ms > 4.0 * frameBudgetMs
+        val healthy = sample.callbacksPerSecond >= target * 0.85 &&
+            sample.p95Ms <= 1.5 * frameBudgetMs
+        when {
+            slow -> { poor++; good = 0 }
+            healthy -> { good++; poor = 0 }
+            else -> { poor = 0; good = 0 }
+        }
         if (!limited && poor >= 3) {
             limited = true; changedAt = now; poor = 0
         } else if (limited && good >= 5 && now - changedAt >= 30_000L) {

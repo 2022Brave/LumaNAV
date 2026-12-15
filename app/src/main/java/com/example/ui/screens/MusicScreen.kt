@@ -122,7 +122,8 @@ fun MusicScreen(
 ) {
     val reducedMotion = LocalAuvionyxMotion.current.reducedMotion
     val track = mediaState.currentTrack
-    val duration = track.durationSec.coerceAtLeast(1)
+    val duration = if (mediaState.isExternalSessionActive) mediaState.externalDurationSec ?: 0
+        else if (mediaState.userStartedLocalPlayback) track.durationSec else 0
     val artwork = mediaState.externalArtwork
     val paletteColors by produceState(
         initialValue = ObsidianPaletteColors(),
@@ -240,24 +241,27 @@ private fun MusicProgress(
 ) {
     val track = state.currentTrack
     var draft by remember(track.title, track.artist, duration, state.externalAppLabel) { mutableStateOf<Float?>(null) }
-    val displayed = draft ?: state.effectivePositionSec.toFloat().coerceIn(0f, duration.toFloat())
+    val hasDuration = duration > 0
+    val sliderMax = duration.coerceAtLeast(1)
+    val elapsed = state.effectivePositionSec.coerceAtLeast(0)
+    val displayed = if (hasDuration) draft ?: elapsed.toFloat().coerceIn(0f, sliderMax.toFloat()) else 0f
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         GlassRangeSlider(
             value = displayed,
-            onValueChange = { draft = it },
+            onValueChange = { if (hasDuration) draft = it },
             onValueChangeFinished = {
-                draft?.let { onSeek(it.toInt().coerceIn(0, duration)) }
+                if (hasDuration) draft?.let { onSeek(it.toInt().coerceIn(0, duration)) }
                 draft = null
             },
-            valueRange = 0f..duration.toFloat(),
+            valueRange = 0f..sliderMax.toFloat(),
             accent = accent,
             modifier = Modifier.fillMaxWidth(),
             enabled = state.hasCockpitMedia && duration > 1,
             prominent = true
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(formatDuration(displayed.toInt()), style = MaterialTheme.typography.labelMedium, color = GlassWhite)
-            Text(formatDuration(duration), style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+            Text(if (state.hasCockpitMedia) formatDuration(if (hasDuration) displayed.toInt() else elapsed) else "—:—", style = MaterialTheme.typography.labelMedium, color = GlassWhite)
+            Text(if (hasDuration) formatDuration(duration) else "—:—", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
         }
     }
 }
