@@ -6,7 +6,7 @@ import com.example.data.maps.GuidanceText
  * primary collapsed maneuver. Summary distances never become turn distances. */
 internal object ExternalTurnFields {
     data class Turn(val instruction: String?, val distance: String?)
-    private val maneuver = Regex("""^(?:turn|slight|sharp|keep|bear|merge|exit|continue|head|roundabout|u-turn|make a|arrive|take|at the roundabout)\b""", RegexOption.IGNORE_CASE)
+    private val maneuver = Regex("""^(?:turn|slight|sharp|keep|bear|merge|exit|continue|head|roundabout|u-turn|make a|arrive|take|at the roundabout|go straight|stay on|follow|left turn|right turn|turning left|turning right|use the ramp|enter)\b""", RegexOption.IGNORE_CASE)
     private val secondary = Regex("""^(?:then|after that|next step)\b""", RegexOption.IGNORE_CASE)
     private val generic = Regex("""^head\s+""", RegexOption.IGNORE_CASE)
     private val summary = Regex("""\b(?:remaining|ETA|arrival)\b|\bleft\s*(?:[·,;]|$)""", RegexOption.IGNORE_CASE)
