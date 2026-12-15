@@ -5,6 +5,16 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ExternalTurnDistanceRecoveryTest {
+    @Test fun expandedRepeatCanSupplyMissingPrimaryDistance() {
+        val turn = ExternalTurnFields.resolve("Turn left", "", "Turn left in 80 m", emptyList())
+        assertEquals("Turn left", turn.instruction)
+        assertEquals("80 m", turn.distance)
+    }
+    @Test fun differentExpandedTurnCannotSupplyPrimaryDistance() {
+        val turn = ExternalTurnFields.resolve("Turn left", "", "Turn right in 80 m", emptyList())
+        assertEquals("Turn left", turn.instruction)
+        assertNull(turn.distance)
+    }
     @Test fun explicitTrailingDistanceIsParsed() {
         val turn = ExternalTurnFields.resolve("Turn right in 200 m", "", "", emptyList())
         assertEquals("Turn right", turn.instruction)
