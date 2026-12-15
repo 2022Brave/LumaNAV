@@ -252,6 +252,10 @@ fun NativeMapLibreView(
                 if (!styleLoaded && !routeOnly && styleError != null && hasValidatedInternet(context)) {
                     currentRecovery.reset(); retryToken += 1
                 }
+                // A prior frame does not prove that the resumed texture is drawing.
+                // Re-arm readiness so a lost GL surface cannot stay silently black.
+                receivedFrame = false
+                mapView.invalidate()
                 cameraPolicy.reset()
                 cameraPacing.reset()
                 resumeEpoch++
@@ -426,24 +430,31 @@ fun NativeMapLibreView(
     }
 
     // Style readiness does not establish that the native surface rendered a frame.
-    LaunchedEffect(styleLoaded, receivedFrame, online, resumeEpoch, routeOnlyReady) {
-        if (styleLoaded && !receivedFrame && online && !routeOnlyReady) {
+    LaunchedEffect(styleLoaded, receivedFrame, online, resumeEpoch, routeOnlyReady, retryToken) {
+        if (styleLoaded && !receivedFrame) {
             lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 delay(6_000L)
                 if (!mapLifecycle.isDestroyed && !receivedFrame && styleLoaded) {
-                    if (recovery.tryConsume()) {
+                    // A route-only style needs a rendered frame too. Even offline,
+                    // report a failed surface rather than spinning forever.
+                    if (recovery.tryConsume() && (online || routeOnlyReady)) {
                         MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.AUTO_RETRY)
                         retryToken += 1
-                    } else styleError = "Map rendering delayed · retry"
+                    } else {
+                        MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.TIMEOUT)
+                        styleError = if (routeOnlyReady) "Route display rendering delayed" else "Map rendering delayed · retry"
+                    }
                 }
             }
         }
     }
 
     fun retryRemoteStyle() {
-        if (mapLifecycle.isDestroyed || !hasValidatedInternet(context)) return
+        if (mapLifecycle.isDestroyed) return
+        val connected = hasValidatedInternet(context)
+        if (!connected && !routeOnlyReady) return
         recovery.reset()
-        routeOnly = false
+        routeOnly = !connected
         hasCenteredOnFix = false
         retryToken += 1
     }
@@ -647,7 +658,7 @@ fun NativeMapLibreView(
                     }
                 }
             }
-            if (styleError != null && online) {
+            if (styleError != null && (online || routeOnlyReady)) {
                 Surface(
                     modifier = Modifier.align(Alignment.Center).padding(top = 76.dp).clickable { retryRemoteStyle() },
                     color = accent.copy(alpha = 0.18f),
