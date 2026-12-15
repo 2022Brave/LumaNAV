@@ -499,36 +499,36 @@ fun NativeMapLibreView(
             FeatureCollection.fromFeatures(arrayOf(feature))
         } ?: emptyFeatureCollection())
     }
+    // Update volume geometry and fallback visibility in the same effect. Never
+    // hide the 2D marker merely because a volume layer exists: its source must
+    // actually contain valid geometry and accept the current update.
     LaunchedEffect(loadedStyle, currentLocation, travelBearing, livePosition, vehicle3D, framing.zoom) {
         val style = loadedStyle ?: return@LaunchedEffect
         if (mapLifecycle.isDestroyed) return@LaunchedEffect
-        val source = style.getSourceAs<GeoJsonSource>("lumanav-car-volume") ?: return@LaunchedEffect
+        val source = style.getSourceAs<GeoJsonSource>("lumanav-car-volume")
+        val volume = style.getLayerAs<FillExtrusionLayer>("lumanav-car-volume-layer")
+        val arrow = style.getLayerAs<SymbolLayer>("lumanav-bearing-layer")
         val location = currentLocation
         val bearing = travelBearing
-        val parts = if (vehicle3D && livePosition && location != null && bearing != null)
+        val parts = if (vehicle3D && livePosition && location != null && bearing != null &&
+            source != null && volume != null)
             VehicleVolumeGeometry.parts(location.first, location.second, bearing, framing.zoom) else emptyList()
-        source.setGeoJson(FeatureCollection.fromFeatures(parts.map { part ->
-            Feature.fromGeometry(org.maplibre.geojson.Polygon.fromLngLats(listOf(part.ring.map { (lat, lon) ->
-                Point.fromLngLat(lon, lat)
-            }))).apply {
-                addStringProperty("color", part.color)
-                addNumberProperty("height", part.height)
-                addNumberProperty("base", part.base)
-            }
-        }.toTypedArray()))
-    }
-    val volumeLocationValid = currentLocation?.let { (lat,lon) ->
-        lat.isFinite() && lon.isFinite() && kotlin.math.abs(lat) <= 85 && kotlin.math.abs(lon) < 179.99
-    } == true
-    LaunchedEffect(loadedStyle, livePosition, travelBearing != null, vehicle3D, volumeLocationValid) {
-        val style = loadedStyle ?: return@LaunchedEffect
-        if (mapLifecycle.isDestroyed) return@LaunchedEffect
-        val arrow = style.getLayerAs<SymbolLayer>("lumanav-bearing-layer")
-        val volume = style.getLayerAs<FillExtrusionLayer>("lumanav-car-volume-layer")
-        val showVolume = vehicle3D && livePosition && travelBearing != null && volumeLocationValid &&
-            volume != null && style.getSource("lumanav-car-volume") != null
+        val showVolume = source != null && volume != null && parts.isNotEmpty() && runCatching {
+            source.setGeoJson(FeatureCollection.fromFeatures(parts.map { part ->
+                Feature.fromGeometry(org.maplibre.geojson.Polygon.fromLngLats(listOf(part.ring.map { (lat, lon) ->
+                    Point.fromLngLat(lon, lat)
+                }))).apply {
+                    addStringProperty("color", part.color)
+                    addNumberProperty("height", part.height)
+                    addNumberProperty("base", part.base)
+                }
+            }.toTypedArray()))
+        }.isSuccess
         volume?.setProperties(visibility(if (showVolume) Property.VISIBLE else Property.NONE))
-        val showArrow = livePosition && travelBearing != null && arrow != null && !showVolume
+        if (!showVolume) source?.let { runCatching {
+            it.setGeoJson(FeatureCollection.fromFeatures(emptyArray<Feature>()))
+        } }
+        val showArrow = livePosition && bearing != null && arrow != null && !showVolume
         arrow?.setProperties(visibility(if (showArrow) Property.VISIBLE else Property.NONE))
         style.getLayerAs<CircleLayer>(POSITION_LAYER_ID)?.setProperties(
             visibility(if (showArrow || showVolume) Property.NONE else Property.VISIBLE),
