@@ -289,6 +289,25 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         return com.example.core.cockpit.CarProjectionPolicy.snapshot(
             map.isNavigating, map.isExternalGoogleMapsSyncActive, map.navigationSourceLabel,
             map.currentLatLon, lastTrustedFixElapsed, nowElapsed, t, map.routePolylineGeo)
+            .copy(destinationName = map.confirmedDestination?.name?.takeIf {
+                map.isNavigating && !map.isExternalGoogleMapsSyncActive })
+    }
+
+    internal fun canSearchFromHost(): Boolean = stoppedWithTrustedFix(SystemClock.elapsedRealtime())
+
+    /** Separate read-only host lookup. Does not auto-confirm a single match or change phone route. */
+    internal suspend fun searchFromHost(query: String): List<DestinationCandidate> {
+        if (!canSearchFromHost() || query.isBlank() || query.length > 160) return emptyList()
+        val location = _mapsPulse.value.currentLatLon ?: return emptyList()
+        val outcome = destinationSearchRepo.searchDestination(query.trim(), location.first, location.second)
+        return if (canSearchFromHost() && outcome is DestinationSearchOutcome.Matches)
+            outcome.candidates.filter { JourneyCheckpoint.isValidDestination(it) }.take(5) else emptyList()
+    }
+
+    internal fun confirmFromHost(candidate: DestinationCandidate): Boolean {
+        if (!canSearchFromHost() || !JourneyCheckpoint.isValidDestination(candidate)) return false
+        confirmDestinationCandidate(candidate)
+        return true
     }
 
     private val _permissions = MutableStateFlow(

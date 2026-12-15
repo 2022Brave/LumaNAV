@@ -12,7 +12,9 @@ internal data class CarProjectionSnapshot(
     val turnDistance: String?,
     val eta: String?,
     val remainingKm: Float?,
-    val route: List<Pair<Double, Double>>
+    val route: List<Pair<Double, Double>>,
+    val remainingMinutes: Int? = null,
+    val destinationName: String? = null
 )
 
 /** Read-only host contract. Never synthesize geometry or publish an untrusted position. */
@@ -40,6 +42,7 @@ internal object CarProjectionPolicy {
             speed, telemetry.nextTurnInstruction.takeIf { show }, guidance.distance.takeIf { show },
             telemetry.etaTimeLabel.takeIf { journey && it.isNotBlank() && it != "--:--" },
             telemetry.remainingDistanceKm.takeIf { journey && it.isFinite() && it > 0f },
-            if (navigating && !external && route.size >= 2 && route.all(::valid)) route.toList() else emptyList())
+            if (navigating && !external && route.size >= 2 && route.all(::valid)) route.toList() else emptyList(),
+            telemetry.remainingMinutes.takeIf { journey && it > 0 })
     }
 }

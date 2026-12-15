@@ -44,6 +44,7 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
     private var previousPosition: Pair<Double, Double>? = null
     private var previousBearing: Int? = null
     private var centered = false
+    private var following = true
     private var generation = 0L
     private var width = 0
     private var height = 0
@@ -66,8 +67,11 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         owner.lifecycle.removeObserver(this)
     }
     override fun onSurfaceAvailable(container: SurfaceContainer) {
-        release()
         val supplied = container.surface ?: return
+        if (supplied == surface && width == container.width && height == container.height && display != null) return
+        // A resized callback can reuse the same Surface. Release only our display, not that Surface.
+        if (supplied == surface) surface = null
+        release()
         if (!supplied.isValid || container.width <= 0 || container.height <= 0 || container.dpi <= 0) {
             supplied.release()
             return
@@ -127,7 +131,21 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
     }
     fun configurationChanged() { map?.let(::loadStyle) }
     fun update(snapshot: CarProjectionSnapshot?) { latest = snapshot; render() }
-    fun recenter() { centered = false; previousPosition = null; render() }
+    fun recenter() { following = true; centered = false; previousPosition = null; render() }
+    override fun onScroll(distanceX: Float, distanceY: Float) {
+        if (!distanceX.isFinite() || !distanceY.isFinite()) return
+        val active = map ?: return
+        following = false
+        active.scrollBy(-distanceX, -distanceY, 0)
+    }
+    override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) {
+        if (!focusX.isFinite() || !focusY.isFinite() || !scaleFactor.isFinite() || scaleFactor <= 0f) return
+        val active = map ?: return
+        following = false
+        val zoom = (active.cameraPosition.zoom + kotlin.math.ln(scaleFactor.toDouble()) / kotlin.math.ln(2.0))
+            .coerceIn(3.0,19.0)
+        active.setZoom(zoom, android.graphics.PointF(focusX,focusY), 0)
+    }
 
     private fun render() {
         val active = map ?: return
@@ -150,6 +168,7 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
                 position?.let { FeatureCollection.fromFeatures(arrayOf(
                     Feature.fromGeometry(Point.fromLngLat(it.second, it.first)))) } ?: empty())
             if (position == null) { centered = false; return }
+            if (!following) return
             val camera = CameraPosition.Builder().target(LatLng(position.first, position.second))
                 .zoom(16.0).bearing(bearing?.toDouble() ?: 0.0).tilt(0.0).build()
             val update = CameraUpdateFactory.newCameraPosition(camera)
@@ -169,7 +188,7 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
     }
     private fun release() {
         generation++
-        map = null; style = null; centered = false
+        map = null; style = null; centered = false; following = true
         previousRoute = null; previousPosition = null; previousBearing = null
         view?.let { native ->
             runCatching { native.onPause() }
