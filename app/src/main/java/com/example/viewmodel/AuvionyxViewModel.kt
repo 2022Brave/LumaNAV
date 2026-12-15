@@ -246,6 +246,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     private var roadLimitJob: Job? = null
     private var lastLimitRequestAt: Long? = null
     private var lastLimitAttempt: com.example.data.maps.RoadLimitPolicy.Window? = null
+    private var limitAttemptCount = 0
+    private var limitAttemptSucceeded = false
     private var limitRoute: com.example.data.maps.LiveDrivingRoute? = null
 
     private fun clearRoadLimits() {
@@ -254,6 +256,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         roadLimits = null
         limitRoute = null
         lastLimitAttempt = null
+        limitAttemptCount = 0
+        limitAttemptSucceeded = false
         _telemetry.update { it.copy(speedLimitKmh = null) }
     }
 
@@ -269,10 +273,16 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             roadLimitJob?.isActive == true || roadLimits?.window?.coversAhead(match.segmentIndex) == true) return
         if (lastLimitRequestAt?.let { now - it < 60_000L } == true) return
         val window = com.example.data.maps.RoadLimitPolicy.window(geometry, route.polylinePoints.size, match.segmentIndex) ?: return
-        if (lastLimitAttempt == window) return
-        // Avoid retrying an identical failed region until the journey advances materially.
-        if (lastLimitAttempt?.let { kotlin.math.abs(window.firstVertex - it.firstVertex) < 12 &&
-                window.lastVertex <= it.lastVertex + 12 } == true) return
+        if (!destinationSearchRepo.isNetworkOnline()) return
+        val sameRegion = lastLimitAttempt?.let {
+            kotlin.math.abs(window.firstVertex - it.firstVertex) < 12 &&
+                kotlin.math.abs(window.lastVertex - it.lastVertex) <= 12
+        } == true
+        if (sameRegion && !com.example.data.maps.RoadLimitPolicy.canRetryRegion(
+                limitAttemptCount, limitAttemptSucceeded, lastLimitRequestAt, now)) return
+        if (!sameRegion) limitAttemptCount = 0
+        limitAttemptCount++
+        limitAttemptSucceeded = false
         lastLimitAttempt = window
         lastLimitRequestAt = now
         roadLimitJob = viewModelScope.launch {
@@ -282,6 +292,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 _mapsPulse.value.isNavigating && !_mapsPulse.value.isExternalGoogleMapsSyncActive &&
                 limits != null && limits.size == window.lastVertex - window.firstVertex) {
                 roadLimits = com.example.data.maps.RoadLimitPolicy.Coverage(window, limits)
+                limitAttemptSucceeded = true
             }
         }
     }
