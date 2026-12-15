@@ -4,7 +4,9 @@ import kotlin.math.*
 internal object VehicleVolumeGeometry {
     data class Part(val ring: List<Pair<Double, Double>>, val color: String, val base: Double, val height: Double)
     fun parts(lat: Double, lon: Double, bearing: Int, zoom: Double): List<Part> {
-        if (!lat.isFinite() || !lon.isFinite() || !zoom.isFinite() || abs(lat) > 85 || abs(lon) > 180) return emptyList()
+        // Do not emit world-spanning polygons across the antimeridian. The
+        // native bearing symbol remains the safe fallback near world boundaries.
+        if (!lat.isFinite() || !lon.isFinite() || !zoom.isFinite() || abs(lat) >= 84.99 || abs(lon) >= 179.99) return emptyList()
         val scale = (2.0.pow(16.0 - zoom) * cos(Math.toRadians(lat))).coerceIn(0.35, 3.5)
         val angle = Math.toRadians(bearing.toDouble())
         fun point(x: Double, y: Double): Pair<Double, Double> {
