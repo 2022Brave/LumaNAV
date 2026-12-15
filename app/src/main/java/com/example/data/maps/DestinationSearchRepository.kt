@@ -378,14 +378,17 @@ class DestinationSearchRepository(private val context: Context) {
         }.getOrNull().orEmpty()
     }
 
-    suspend fun fetchExplicitRoadLimits(points: List<Pair<Double, Double>>): List<Int?>? = withContext(Dispatchers.IO) {
+    suspend fun fetchExplicitRoadLimits(points: List<Pair<Double, Double>>): List<Int?>? = fetchRoadAttributes(points)?.limits
+
+    internal suspend fun fetchRoadAttributes(points: List<Pair<Double, Double>>): RoadStructurePolicy.Attributes? = withContext(Dispatchers.IO) {
         if (points.size !in 2..400 || !isNetworkOnline() ||
             (RouteMatcher.prepare(points)?.lengthMeters ?: Double.MAX_VALUE) > 25_000.0) return@withContext null
         val request = JSONObject().put("shape_match", "edge_walk").put("costing", "auto")
             .put("units", "kilometers").put("shape", org.json.JSONArray().apply {
                 points.forEach { (lat, lon) -> put(JSONObject().put("lat", lat).put("lon", lon)) }
             }).put("filters", JSONObject().put("action", "include").put("attributes", org.json.JSONArray()
-                .put("shape").put("edge.begin_shape_index").put("edge.end_shape_index").put("edge.speed_limit")))
+                .put("shape").put("edge.begin_shape_index").put("edge.end_shape_index").put("edge.speed_limit")
+                .put("edge.bridge").put("edge.use")))
         runCatching {
             val connection = (URL("https://valhalla1.openstreetmap.de/trace_attributes").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
@@ -407,7 +410,14 @@ class DestinationSearchRepository(private val context: Context) {
                     RoadLimitPolicy.Span(edge.optInt("begin_shape_index", -1),
                         edge.optInt("end_shape_index", -1), edge.opt("speed_limit"))
                 }
-                RoadLimitPolicy.segmentLimits(points.size, spans)
+                val structureSpans = (0 until edges.length()).mapNotNull { index ->
+                    val edge = edges.optJSONObject(index) ?: return@mapNotNull null
+                    RoadStructurePolicy.Edge(edge.optInt("begin_shape_index", -1),
+                        edge.optInt("end_shape_index", -1), edge.opt("bridge"), edge.opt("use"))
+                }
+                val limits = RoadLimitPolicy.segmentLimits(points.size, spans)
+                val structures = RoadStructurePolicy.segments(points.size, structureSpans)
+                if (limits == null && structures == null) null else RoadStructurePolicy.Attributes(limits, structures)
             } finally { connection.disconnect() }
         }.getOrNull()
     }
