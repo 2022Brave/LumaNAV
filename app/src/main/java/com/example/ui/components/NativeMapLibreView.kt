@@ -449,6 +449,24 @@ fun NativeMapLibreView(
         }
     }
 
+    // getMapAsync can fail to deliver a map on older GL drivers. Bound the
+    // initial wait as well as the style/frame wait, and expose a retry action.
+    LaunchedEffect(mapView, mapLibreMap, lifecycleOwner) {
+        if (mapLibreMap == null) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            delay(8_000L)
+            if (!mapLifecycle.isDestroyed && mapLibreMap == null) {
+                if (!automaticSurfaceRecoveryUsed) {
+                    automaticSurfaceRecoveryUsed = true
+                    MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.AUTO_RETRY)
+                    surfaceGeneration += 1
+                } else {
+                    MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.TIMEOUT)
+                    styleError = "Map renderer unavailable · retry"
+                }
+            }
+        }
+    }
+
     // Style readiness does not establish that the native surface rendered a frame.
     LaunchedEffect(styleLoaded, receivedFrame, online, resumeEpoch, routeOnlyReady, retryToken) {
         if (styleLoaded && !receivedFrame) {
@@ -476,7 +494,7 @@ fun NativeMapLibreView(
     fun retryRemoteStyle() {
         if (mapLifecycle.isDestroyed) return
         val connected = hasValidatedInternet(context)
-        if (styleLoaded && !receivedFrame) {
+        if (mapLibreMap == null || (styleLoaded && !receivedFrame)) {
             automaticSurfaceRecoveryUsed = true
             surfaceGeneration += 1
             return
@@ -687,7 +705,7 @@ fun NativeMapLibreView(
                     }
                 }
             }
-            if (styleError != null && (online || routeOnlyReady)) {
+            if (styleError != null && (online || routeOnlyReady || mapLibreMap == null || styleLoaded)) {
                 Surface(
                     modifier = Modifier.align(Alignment.Center).padding(top = 76.dp).clickable { retryRemoteStyle() },
                     color = accent.copy(alpha = 0.18f),
