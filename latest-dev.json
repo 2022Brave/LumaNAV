@@ -1,9 +1,9 @@
 {
-  "versionCode": 179735477,
+  "versionCode": 179735729,
   "versionName": "3.3.0",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49599259560/LumaNAV-dev-3.3.0.apk",
-  "notes": "# What's New in This Update\n\n- Test bridge-ramp guidance against ordinary bridges, unknown segments and weak GPS\n\n- Show corroborated upcoming bridge-ramp hint without replacing native turn direction\n\n- Maintain matched road-structure coverage using the existing navigation road-data window\n\n- Retrieve route bridge and ramp attributes alongside speed limits in existing bounded requests\n\n- Define conservative route-matched bridge and ramp evidence policy\n\n- Document navigation field regression gates and Android 11 head-unit checks\n\n- Expose disconnected navigation notification listener and reconnect control rather than false live status\n\n- Regression tests for earlier wrong-turn rerouting and GPS drift\n\n- Prevent keyboard-resized portrait screens from switching to landscape cockpit layout\n\n- Preserve explicit flyover names and translate OSRM ramp and fork maneuvers into clear driving guidance",
-  "commit": "2f417b8cccdef22bac5940b70fb3045b536db07d",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49608219758/LumaNAV-dev-3.3.0.apk",
+  "notes": "# What's New in This Update\n\n- Bound native map initialization timeout and expose renderer retry on older devices\n\n- Test provider-style turn distance suffix and separate journey summaries\n\n- Recognize explicit trailing in-distance on external navigation maneuvers\n\n- Recover lost native map surface once and cap legacy low-memory rendering workload\n\n- Make HUD Arc/Map switching and return to normal display independent of parked GPS lock\n\n- Cover moderate position error and precise measured low speed\n\n- Accept independently precise GNSS speed at moderate position accuracy without inventing stationary readings\n\n- Test bridge-ramp guidance against ordinary bridges, unknown segments and weak GPS\n\n- Show corroborated upcoming bridge-ramp hint without replacing native turn direction\n\n- Maintain matched road-structure coverage using the existing navigation road-data window",
+  "commit": "2e5e34a47933ad73b8660196b55f2683a8cfc01a",
   "channel": "development",
-  "buildNumber": "701"
+  "buildNumber": "709"
 }
