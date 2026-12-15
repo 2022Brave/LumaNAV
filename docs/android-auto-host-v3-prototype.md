@@ -11,3 +11,6 @@ navigation ownership, host intent routing, full NavigationManager trip updates, 
 support, reliable surface sizing and host identity compatibility remain development gates.
 Test Desktop Head Unit and then Blaupunkt Palm Bay 1000 while parked. Keep draft isolated.
 Do not merge or publish to phone OTA until CI, host lifecycle and physical validation pass.
+
+## Ownership update
+The draft now uses a single process-local ViewModelStore leased by the phone activity, validated host session and native location foreground service. Host-only cold start can initialize the owner but cannot bypass while-in-use location restrictions. A visible phone with location permission and an explicit native journey request initiates the non-sticky location foreground service. Its notification has a stop command; arrival, cancellation and external takeover stop the service. Physical Android 14+ FGS restrictions, host reconnection, process loss and GPS lifetime still require real validation. The draft remains separate from the OTA branch.

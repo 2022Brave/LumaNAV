@@ -380,7 +380,6 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     private var lastWeatherFetchMs: Long = 0L
 
     init {
-        com.example.car.PhoneNavigationOwner.attach(this)
         restoreJourneyOffer()
         observeLiveGoogleMapsNotifications()
         startMediaTicker()
@@ -612,6 +611,20 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    internal fun suspendLocationWhenNotAuthorized() {
+        if (com.example.car.PhoneNavigationOwner.locationAuthorized()) return
+        gpsJob?.cancel()
+        gpsJob = null
+        lastTrustedFixElapsed = null
+        offRouteGuard.reset()
+        navigationProgress?.invalidateFix()
+        tripLogger.invalidateFix()
+        _telemetry.update { it.copy(isLiveGpsActive = false, isLocationFallback = true,
+            reliableSpeed = false, speedFixElapsedMillis = -1L, hasLiveTravelBearing = false,
+            speedKmh = 0, gpsAccuracyMeters = null, nextTurnLanes = emptyList(),
+            currentLocationLabel = "Open LumaNAV on phone to enable live GPS") }
+    }
+
     fun refreshPermissionsAndGps() {
         val app = getApplication<Application>()
         val locGranted = telemetryProvider.hasLocationPermission()
@@ -692,7 +705,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             currentLocationLabel = if (locGranted) "GPS pending" else "Location Permission Required") }
         _mapsPulse.update { it.copy(gpsServiceState = if (locGranted) ServiceAvailabilityState.API_UNAVAILABLE
             else ServiceAvailabilityState.PERMISSION_DENIED) }
-        if (locGranted) {
+        if (locGranted && com.example.car.PhoneNavigationOwner.locationAuthorized()) {
             gpsJob = viewModelScope.launch {
                 telemetryProvider.observeGpsLocation().collect { reading ->
                     if (reading != null) {
@@ -2230,7 +2243,6 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     }
 
     override fun onCleared() {
-        com.example.car.PhoneNavigationOwner.detach(this)
         tripLogger.finalizeActiveTrip()
         _tripHistory.value = tripLogger.snapshot().history
         super.onCleared()

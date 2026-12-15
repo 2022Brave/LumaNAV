@@ -44,8 +44,17 @@ class LumaNavCarAppService : CarAppService() {
         HostValidator.Builder(this).addAllowedHosts(androidx.car.app.R.array.hosts_allowlist_sample).build()
     override fun onCreateSession(sessionInfo: SessionInfo): Session = object : Session() {
         private var screen: ProjectionScreen? = null
-        override fun onCreateScreen(intent: Intent): Screen =
-            ProjectionScreen(carContext).also { screen = it }
+        private val lease = Any()
+        override fun onCreateScreen(intent: Intent): Screen {
+            PhoneNavigationOwner.acquire(carContext.applicationContext as android.app.Application, lease)
+            lifecycle.addObserver(object : DefaultLifecycleObserver {
+                override fun onDestroy(owner: LifecycleOwner) {
+                    PhoneNavigationOwner.release(lease)
+                    owner.lifecycle.removeObserver(this)
+                }
+            })
+            return ProjectionScreen(carContext).also { screen = it }
+        }
         override fun onCarConfigurationChanged(newConfiguration: Configuration) {
             super.onCarConfigurationChanged(newConfiguration)
             screen?.configurationChanged()
@@ -103,7 +112,8 @@ private class ProjectionScreen(context: CarContext) : Screen(context) {
                     }
                     val key = listOf(snapshot != null, native, snapshot?.instruction, snapshot?.turnDistance,
                         snapshot?.position != null, snapshot?.source, snapshot?.remainingKm,
-                        snapshot?.remainingMinutes, snapshot?.destinationName, parked, searchOpen)
+                        snapshot?.remainingMinutes, snapshot?.destinationName, parked, searchOpen,
+                        PhoneNavigationOwner.locationAuthorized())
                     if (key != templateKey) {
                         templateKey = key
                         invalidate()
@@ -195,7 +205,7 @@ private class ProjectionScreen(context: CarContext) : Screen(context) {
 
     override fun onGetTemplate(): Template {
         val snapshot = latest
-        if (snapshot == null) return MessageTemplate.Builder(
+        if (snapshot == null || !PhoneNavigationOwner.locationAuthorized()) return MessageTemplate.Builder(
             "Open LumaNAV on the phone while parked, then start a route. The phone owns navigation.")
             .setTitle("LumaNAV").setHeaderAction(Action.APP_ICON).build()
         if (searchOpen && PhoneNavigationOwner.canSearch()) return searchTemplate()

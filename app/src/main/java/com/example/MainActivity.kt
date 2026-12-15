@@ -90,6 +90,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -126,6 +127,8 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private var appViewModel: AuvionyxViewModel? = null
+    private val navigationLease = Any()
+    private var phoneForeground = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -143,15 +146,44 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
 
+        val viewModel = com.example.car.PhoneNavigationOwner.acquire(application, navigationLease)
+        appViewModel = viewModel
+        lifecycleScope.launch {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                viewModel.mapsPulse.collect { state ->
+                    if (state.routeRequested && !state.isExternalGoogleMapsSyncActive && !state.hasArrived) {
+                        com.example.car.NavigationForegroundService.requestFromVisiblePhone(this@MainActivity)
+                    }
+                }
+            }
+        }
         setContent {
-            val viewModel: AuvionyxViewModel = viewModel()
-            appViewModel = viewModel
             LaunchedEffect(Unit) {
                 handleWidgetIntent(intent, viewModel)
                 viewModel.handleExternalMapsIntent(intent)
             }
             AuvionyxRootApp(viewModel = viewModel)
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        phoneForeground = true
+        com.example.car.PhoneNavigationOwner.setPhoneVisible(navigationLease, true)
+    }
+
+    override fun onStop() {
+        if (phoneForeground) {
+            phoneForeground = false
+            com.example.car.PhoneNavigationOwner.setPhoneVisible(navigationLease, false)
+        }
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        com.example.car.PhoneNavigationOwner.release(navigationLease)
+        appViewModel = null
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
