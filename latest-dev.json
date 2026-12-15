@@ -1,9 +1,9 @@
 {
-  "versionCode": 179731802,
+  "versionCode": 179733113,
   "versionName": "3.3.0",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49484024391/LumaNAV-dev-3.3.0.apk",
-  "notes": "# What's New in This Update\n\n- v3.3.0: Luma Continuity Motion, movable live map, close junctions and optical efficiency\n\n- v3.2.0: highway road-limit windows, detailed volumes and cadence-aware rendering\n\n- v3.1.0: explicit road limits, native vehicle volumes and route-matching fast path\n\n- v3.0.0: speed recovery, map first-frame safeguards, compact guidance and cockpit refinements\n\n- v2.9.0: navigation field reliability, background OTA safeguards and projection snapshot foundation\n\n- Fix non-null accessibility description in update panel logo\n\n- v2.8.0: restrained launch, persistent background OTA, immersive music and edge-to-edge projection\n\n- Fix HUD GPS status Compose constraint scope in v2.7.1\n\n- Prevent weak-position crawl rounding into stationary evidence\n\n- v2.7.1: truthful GPS status, idle HUD/AOD layout, frosted cockpit and adaptive Music glass",
-  "commit": "eb1b06c52d26e809a4c55e2113fa702d9755e25e",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49520656565/LumaNAV-dev-3.3.0.apk",
+  "notes": "# What's New in This Update\n\n- Refresh v3.4.0 release gates with verified build 673 and outstanding device checks\n\n- Refine restrained optical rim, artwork dispersion and inset fallback glass edges\n\n- Test speed-limit lookup recovery and invalid route-match suppression\n\n- Recover road-limit lookups after transient outage without unbounded retries\n\n- Reject invalid road-limit evidence and define bounded retry for transient lookup failures\n\n- Cover 3D vehicle geometry fallback and zoom/heading regression cases\n\n- Keep bearing marker visible when native 3D geometry is unavailable or rejected\n\n- Reject unsafe world-boundary geometry for the 3D vehicle marker\n\n- Test throttled cadence and prevent marginal-performance profile oscillation\n\n- Require genuinely healthy frame cadence before restoring full map workload",
+  "commit": "e1e568ebbbdfb087b9c188d67bc813c73774f35f",
   "channel": "development",
-  "buildNumber": "654"
+  "buildNumber": "675"
 }
