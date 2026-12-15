@@ -876,7 +876,17 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             } ?: Double.POSITIVE_INFINITY
                             val guidance = tracker?.update(match, reading.accuracyMeters, distanceToEnd, now)
                             if (guidance != null) {
-                                if (!guidance.arrived) maybeLoadRoadLimits(match, reading.accuracyMeters, SystemClock.elapsedRealtime())
+                                if (!guidance.arrived) {
+                                    // If a failed reroute is no longer necessary, stop retrying.
+                                    if (retryExistingRoute && routeJob?.isActive != true) {
+                                        retryExistingRoute = false
+                                        routeRetry.reset()
+                                        _mapsPulse.update { it.copy(routeOffline = false,
+                                            navigationSourceLabel = "LumaNAV · Route recovered",
+                                            destinationSearchMessage = "Back on route") }
+                                    }
+                                    maybeLoadRoadLimits(match, reading.accuracyMeters, SystemClock.elapsedRealtime())
+                                }
                                 val minutes = guidance.remainingMinutes
                                 _telemetry.update { t -> t.copy(
                                     speedLimitKmh = roadLimits?.current(
@@ -907,21 +917,28 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                         journeyProgress = 1f, nextTurnDistanceLabel = "--", nextTurnInstruction = "Destination reached") }
                                 }
                             }
-                            if (guidance == null) _telemetry.update { it.copy(speedLimitKmh = null) }
-                            if (guidance == null && match.distanceToRouteMeters > maxOf(30.0, (reading.accuracyMeters ?: 35f) * 1.5)) {
-                                _telemetry.update { it.copy(nextTurnLanes = emptyList(), nextTurnDistanceLabel = "--",
-                                    nextTurnInstruction = "Rechecking route position", nextTurnRoad = "") }
-                            } else if (guidance == null) _telemetry.update { it.copy(nextTurnLanes = emptyList()) }
-                            if (_mapsPulse.value.isNavigating && routeJob?.isActive != true &&
-                                offRouteGuard.shouldReroute(match.distanceToRouteMeters, reading.accuracyMeters, now,
-                                    progressMismatch = tracker != null && guidance == null && match.distanceToRouteMeters <= 25.0)) {
+                            // Any rejected native guidance is uncertain, including a close
+                            // match with implausible progress. Never retain an old turn arrow.
+                            if (guidance == null) _telemetry.update { it.copy(
+                                speedLimitKmh = null, nextTurnLanes = emptyList(), nextTurnDistanceLabel = "--",
+                                nextTurnInstruction = "Rechecking route position", nextTurnRoad = "") }
+                            // The old 25 m mismatch cutoff left a gap: guidance could reject
+                            // a fix at 31–75 m while the off-route guard accepted it forever.
+                            if (_mapsPulse.value.isNavigating && routeJob?.isActive != true && tracker != null &&
+                                offRouteGuard.shouldRerouteForGuidance(match, reading.accuracyMeters, now,
+                                    guidanceAccepted = guidance != null)) {
                                 retryExistingRoute = true
                                 routeState.confirmedDestination?.let { computeOsrmRouteToDestination(it) }
                             }
                         } else {
                             offRouteGuard.reset()
                             navigationProgress?.invalidateFix()
-                            _telemetry.update { it.copy(nextTurnLanes = emptyList(), speedLimitKmh = null) }
+                            _telemetry.update { t ->
+                                val cleared = t.copy(nextTurnLanes = emptyList(), speedLimitKmh = null)
+                                if (routeState.isNavigating && !routeState.isExternalGoogleMapsSyncActive)
+                                    cleared.copy(nextTurnDistanceLabel = "--", nextTurnInstruction = "Waiting for accurate GPS", nextTurnRoad = "")
+                                else cleared
+                            }
                         }
                         if (isFreshLiveFix) {
                             val pendingDestination = _mapsPulse.value.confirmedDestination
