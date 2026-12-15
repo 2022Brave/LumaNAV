@@ -890,6 +890,20 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             if (guidance != null) {
                                 if (!guidance.arrived) maybeLoadRoadLimits(match, reading.accuracyMeters, SystemClock.elapsedRealtime())
                                 val minutes = guidance.remainingMinutes
+                                val instruction = guidance.maneuver?.instruction ?: "Continue to destination"
+                                val structureHint = if (!guidance.arrived && guidance.maneuver != null &&
+                                    !instruction.contains("flyover", true) && !instruction.contains("bridge", true)) {
+                                    val window = roadStructureWindow
+                                    val structures = roadStructures
+                                    val geometry = preparedRoute
+                                    val providerMeters = limitRoute?.distanceKm?.toDouble()?.times(1000.0)
+                                    if (window != null && structures != null && geometry != null &&
+                                        providerMeters != null && providerMeters > 0.0)
+                                        com.example.data.maps.RoadStructurePolicy.hint(window, structures, geometry,
+                                            match, reading.accuracyMeters,
+                                            guidance.distanceToManeuver * geometry.lengthMeters / providerMeters)
+                                    else null
+                                } else null
                                 _telemetry.update { t -> t.copy(
                                     speedLimitKmh = roadLimits?.current(
                                         match, reading.accuracyMeters, guidance.arrived,
@@ -899,7 +913,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                     remainingMinutes = minutes,
                                     etaTimeLabel = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(System.currentTimeMillis() + minutes * 60_000L)),
                                     nextTurnDistanceLabel = guidance.maneuver?.let { DestinationSearchRepository.formatDistanceMeters(guidance.distanceToManeuver) } ?: "--",
-                                    nextTurnInstruction = guidance.maneuver?.instruction ?: "Continue to destination",
+                                    nextTurnInstruction = if (structureHint == null) instruction else "$instruction · $structureHint",
                                     nextTurnLanes = guidance.maneuver?.lanes.orEmpty().takeIf {
                                         !guidance.arrived && guidance.distanceToManeuver in 0.0..300.0
                                     }.orEmpty(),
