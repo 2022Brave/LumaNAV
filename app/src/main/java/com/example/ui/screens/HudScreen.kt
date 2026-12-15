@@ -256,7 +256,7 @@ fun HudScreen(
             }
     ) {
         // The toolbar has its own layout space: it can never cover live guidance.
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth().graphicsLayer {
             val g = HudProjectionPolicy.geometry(size.width, size.height, projectedConfig.projectionScale,
                 projectedConfig.projectionTilt, projectedConfig.projectionX, projectedConfig.projectionY)
@@ -266,7 +266,7 @@ fun HudScreen(
             translationX = g.x
             translationY = g.y
         }) {
-        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 2.dp)) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 3.dp)) {
             val wide = maxWidth > maxHeight
             val compact = maxHeight < 230.dp || maxWidth < 320.dp
             val showContext = !instruments.focus && !compact && !showDisplayControls
@@ -330,9 +330,9 @@ fun HudScreen(
                             } else speed(Modifier.fillMaxSize())
                         } else if (showRibbon) {
                             when (speedPosition) {
-                                HudPosition.LEFT -> { speed(Modifier.weight(1.1f).fillMaxHeight()); guidance(Modifier.weight(1.0f).fillMaxHeight()); ribbon(Modifier.weight(1.25f).fillMaxHeight()) }
-                                HudPosition.RIGHT -> { ribbon(Modifier.weight(1.25f).fillMaxHeight()); guidance(Modifier.weight(1.0f).fillMaxHeight()); speed(Modifier.weight(1.1f).fillMaxHeight()) }
-                                HudPosition.CENTER -> { guidance(Modifier.weight(1.0f).fillMaxHeight()); speed(Modifier.weight(1.1f).fillMaxHeight()); ribbon(Modifier.weight(1.25f).fillMaxHeight()) }
+                                HudPosition.LEFT -> { speed(Modifier.weight(1.1f).fillMaxHeight()); guidance(Modifier.weight(1.0f).fillMaxHeight()); ribbon(Modifier.weight(1.55f).fillMaxHeight()) }
+                                HudPosition.RIGHT -> { ribbon(Modifier.weight(1.55f).fillMaxHeight()); guidance(Modifier.weight(1.0f).fillMaxHeight()); speed(Modifier.weight(1.1f).fillMaxHeight()) }
+                                HudPosition.CENTER -> { guidance(Modifier.weight(1.0f).fillMaxHeight()); speed(Modifier.weight(1.1f).fillMaxHeight()); ribbon(Modifier.weight(1.55f).fillMaxHeight()) }
                             }
                         } else if (speedPosition == HudPosition.RIGHT) {
                             guidance(Modifier.weight(1f).fillMaxHeight()); speed(Modifier.weight(1.25f).fillMaxHeight())
@@ -369,8 +369,8 @@ fun HudScreen(
             }
         }
         }
-        // Reserve the compact toolbar footprint so hiding it never rescales projected instruments.
-        Box(Modifier.fillMaxWidth().then(if (showDisplayControls && canAdjust) Modifier else Modifier.height(60.dp))) {
+        // Reclaim the entire hidden toolbar area; no permanent black footer.
+        Box(Modifier.fillMaxWidth().then(if (toolbarVisible && !(showDisplayControls && canAdjust)) Modifier.height(60.dp) else Modifier)) {
         androidx.compose.animation.AnimatedVisibility(
             modifier = Modifier.fillMaxWidth(),
             visible = toolbarVisible,

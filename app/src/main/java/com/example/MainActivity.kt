@@ -91,6 +91,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -212,7 +213,7 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
             val controller = WindowCompat.getInsetsController(window, window.decorView)
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             when {
-                isHudMode || showBootSplash -> controller.hide(WindowInsetsCompat.Type.systemBars())
+                isHudMode || activeModule == AuvionyxModule.AOD || showBootSplash -> controller.hide(WindowInsetsCompat.Type.systemBars())
                 isLandscape -> {
                     controller.hide(WindowInsetsCompat.Type.statusBars())
                     controller.show(WindowInsetsCompat.Type.navigationBars())
@@ -223,6 +224,14 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                UpdateManager.refreshDownload(context.applicationContext)
+                kotlinx.coroutines.delay(1000L)
+            }
+        }
+    }
     com.example.core.cockpit.AutoHudActivation(
         enabled = settings.hudConfig.layFlatToStartHud && !showBootSplash && activeModule == AuvionyxModule.DRIVE,
         telemetry = telemetry, onActivate = { if (viewModel.activeModule.value == AuvionyxModule.DRIVE) viewModel.navigateTo(AuvionyxModule.HUD) })
@@ -295,37 +304,10 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
         }
 
         if (!cockpit.drivingRestricted && updateState.updateAvailable && dismissedUpdateVersion != updateState.latestVersion) {
-            AlertDialog(
-                onDismissRequest = { dismissedUpdateVersion = updateState.latestVersion },
-                containerColor = Color(0xFF0A0D12),
-                titleContentColor = GlassWhite,
-                textContentColor = TextSecondary,
-                title = { Text("LumaNAV update available · ${updateState.latestVersion}") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(updateState.releaseNotes, style = MaterialTheme.typography.bodySmall)
-                        if (updateState.downloading) {
-                            LinearProgressIndicator(
-                                progress = { updateState.downloadProgress / 100f },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Text("${updateState.downloadProgress}% downloaded")
-                        }
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        onClick = { UpdateManager.downloadAndInstall(context.applicationContext) },
-                        enabled = !updateState.downloading
-                    ) {
-                        Text(if (updateState.downloading) "Downloading…" else "Download & Install")
-                    }
-                },
-                dismissButton = {
-                    Button(onClick = { dismissedUpdateVersion = updateState.latestVersion }) {
-                        Text("Later")
-                    }
-                }
+            com.example.ui.components.UpdateReleaseDialog(
+                state = updateState,
+                onDismiss = { dismissedUpdateVersion = updateState.latestVersion },
+                onAction = { UpdateManager.downloadAndInstall(context.applicationContext) }
             )
         }
 

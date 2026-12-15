@@ -435,6 +435,9 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun applyGoogleMapsLiveNavigation(liveNav: GoogleMapsLiveNavigation?) {
+        val currentRoute = _mapsPulse.value
+        if (liveNav != null && !currentRoute.isExternalGoogleMapsSyncActive &&
+            currentRoute.routeRequested && currentRoute.confirmedDestination != null && !currentRoute.hasArrived) return
         if (liveNav != null) {
             clearRouteOffer()
             externalSyncLossJob?.cancel()
@@ -774,7 +777,10 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                         journeyProgress = 1f, nextTurnDistanceLabel = "--", nextTurnInstruction = "Destination reached") }
                                 }
                             }
-                            if (guidance == null) _telemetry.update { it.copy(nextTurnLanes = emptyList()) }
+                            if (guidance == null && match.distanceToRouteMeters > maxOf(30.0, (reading.accuracyMeters ?: 35f) * 1.5)) {
+                                _telemetry.update { it.copy(nextTurnLanes = emptyList(), nextTurnDistanceLabel = "--",
+                                    nextTurnInstruction = "Rechecking route position", nextTurnRoad = "") }
+                            } else if (guidance == null) _telemetry.update { it.copy(nextTurnLanes = emptyList()) }
                             if (_mapsPulse.value.isNavigating && routeJob?.isActive != true &&
                                 offRouteGuard.shouldReroute(match.distanceToRouteMeters, reading.accuracyMeters, now,
                                     progressMismatch = tracker != null && guidance == null && match.distanceToRouteMeters <= 25.0)) {

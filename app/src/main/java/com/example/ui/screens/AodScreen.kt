@@ -135,9 +135,9 @@ fun AodScreen(
     val warning = HudProjectionPolicy.isOverspeed(telemetry, overspeedThresholdKmh)
     val warningLabel = if (warning) "SET ALERT · ${if (useMetricUnits) overspeedThresholdKmh else (overspeedThresholdKmh * 0.621371f).toInt()} $unit" else ""
 
-    Column(modifier.fillMaxSize().background(Color.Black).systemBarsPadding()
+    Column(modifier.fillMaxSize().background(Color.Black)
         .pointerInput(Unit) { detectTapGestures { controlsVisible = true; touchEpoch++ } }
-        .padding(horizontal = 8.dp, vertical = 4.dp)) {
+        .padding(horizontal = 3.dp)) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val wide = maxWidth > maxHeight
             val compact = maxHeight < 230.dp || maxWidth < 320.dp
@@ -180,7 +180,7 @@ fun AodScreen(
                 if (wide) Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     speed(Modifier.weight(0.9f).fillMaxHeight())
-                    map(Modifier.weight(1.5f).fillMaxHeight())
+                    map(Modifier.weight(1.8f).fillMaxHeight())
                     if (isNavigating) guidance(Modifier.weight(1.1f).fillMaxHeight())
                 } else Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     speed(Modifier.weight(0.85f).fillMaxWidth())
@@ -193,7 +193,7 @@ fun AodScreen(
         }
 
         // Controls fade away after four seconds to keep the AOD canvas quiet.
-        Box(Modifier.fillMaxWidth().height(52.dp)) {
+        Box(Modifier.fillMaxWidth().then(if (controlsVisible) Modifier.height(52.dp) else Modifier)) {
         androidx.compose.animation.AnimatedVisibility(
             visible = controlsVisible,
             enter = fadeIn(tween(if (reducedMotion) 0 else 220)),

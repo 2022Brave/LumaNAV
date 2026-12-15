@@ -404,7 +404,7 @@ class DestinationSearchRepository(private val context: Context) {
         val leg = legs.optJSONObject(0) ?: return null
         val shape = leg.optString("shape").takeIf { it.isNotBlank() } ?: return null
         val points = decodePolyline6(shape)
-        if (RouteMatcher.prepare(points) == null) return null
+        val geometry = RouteMatcher.prepare(points) ?: return null
 
         val distanceKm = summary.optDouble("length", 0.0).toFloat()
         val seconds = summary.optDouble("time", Double.NaN)
@@ -421,14 +421,16 @@ class DestinationSearchRepository(private val context: Context) {
         val instruction = next?.optString("instruction")?.takeIf { it.isNotBlank() }
             ?: "Continue to $destinationFallbackName"
         // The first maneuver describes the distance from the current position to the next turn.
-        val turnDistance = (maneuvers?.optJSONObject(0)?.optDouble("length", 0.0) ?: 0.0) * 1000.0
+        val turnDistance = ManeuverAnchorPolicy.distance(geometry, next?.optInt("begin_shape_index", -1) ?: -1,
+            distanceKm * 1000.0, (maneuvers?.optJSONObject(0)?.optDouble("length", 0.0) ?: 0.0) * 1000.0)
         var along = 0.0
         val fullManeuvers = buildList {
             for (i in 0 until (maneuvers?.length() ?: 0)) {
                 val item = maneuvers?.optJSONObject(i) ?: continue
                 if (i > 0) {
                     val text = item.optString("instruction").takeIf { it.isNotBlank() }
-                    if (text != null) add(RouteManeuver(along, item.optJSONArray("street_names")?.optString(0)
+                    if (text != null) add(RouteManeuver(ManeuverAnchorPolicy.distance(geometry,
+                        item.optInt("begin_shape_index", -1), distanceKm * 1000.0, along), item.optJSONArray("street_names")?.optString(0)
                         ?.takeIf { it.isNotBlank() } ?: destinationFallbackName, text,
                         parseValhallaLanes(item.optJSONArray("lanes"))))
                 }

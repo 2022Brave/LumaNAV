@@ -35,6 +35,7 @@ class PreparedRoute internal constructor(private val route: List<Pair<Double, Do
         }
     }
     val lengthMeters: Double get() = cumulative.last()
+    internal fun distanceAtVertex(index: Int): Double? = cumulative.getOrNull(index)
 
     /** Interpolate by physical distance, independent of vertex density. */
     fun pointAtFraction(fraction: Double): Pair<Double, Double> {
