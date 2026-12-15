@@ -18,6 +18,7 @@ internal object ExperimentalMapRefraction {
         uniform shader scene;
         uniform float2 bounds;
         uniform float maxDisplacement;
+        uniform float dispersion;
         half4 main(float2 p) {
             float2 center = bounds * float2(0.5, 0.50);
             float2 extent = bounds * float2(0.34, 0.24);
@@ -38,10 +39,14 @@ internal object ExperimentalMapRefraction {
             float2 hi = max(bounds-float2(1.0),float2(0.0));
             float shift = min(bevel * 0.75, maxDisplacement) * edge * edge;
             float2 samplePoint = clamp(p - normal * shift, float2(0.0), hi);
-            float split = min(shift * 0.075, 1.5);
+            float split = min(shift * 0.075, dispersion);
             half4 color = scene.eval(samplePoint);
-            half red = scene.eval(clamp(samplePoint + normal * split,float2(0.0),hi)).r;
-            half blue = scene.eval(clamp(samplePoint - normal * split,float2(0.0),hi)).b;
+            half red = color.r;
+            half blue = color.b;
+            if (split > 0.25) {
+                red = scene.eval(clamp(samplePoint + normal * split,float2(0.0),hi)).r;
+                blue = scene.eval(clamp(samplePoint - normal * split,float2(0.0),hi)).b;
+            }
             half3 refracted = min(half3(red,color.g,blue),half3(color.a));
             float light = clamp(dot(normal,float2(-0.6,-0.8)),0.0,1.0);
             float rim = exp(-abs(d+1.5)/max(1.0,bevel*0.12));
@@ -91,7 +96,11 @@ internal object ExperimentalMapRefraction {
             val ok = runCatching {
                 val shader = RuntimeShader(SOURCE)
                 shader.setFloatUniform("bounds", texture.width.toFloat(), texture.height.toFloat())
-                shader.setFloatUniform("maxDisplacement", (12f * texture.resources.displayMetrics.density).coerceIn(1f, 32f))
+                val pixels = texture.width.toLong() * texture.height.toLong()
+                val dense = pixels > 1_250_000L
+                shader.setFloatUniform("maxDisplacement", ((if (dense) 7f else 12f) *
+                    texture.resources.displayMetrics.density).coerceIn(1f, 32f))
+                shader.setFloatUniform("dispersion", if (dense) 0f else 1.5f)
                 texture.setRenderEffect(RenderEffect.createRuntimeShaderEffect(shader, "scene"))
             }.isSuccess
             if (!ok) texture.setRenderEffect(null)

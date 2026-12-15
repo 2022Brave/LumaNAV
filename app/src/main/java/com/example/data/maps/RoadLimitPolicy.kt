@@ -3,6 +3,31 @@ import kotlin.math.abs
 
 internal object RoadLimitPolicy {
     data class Span(val begin: Int, val end: Int, val limit: Any?)
+    data class Window(val firstVertex: Int, val lastVertex: Int) {
+        fun contains(segment: Int) = segment >= firstVertex && segment < lastVertex
+        fun coversAhead(segment: Int) = contains(segment) && lastVertex - segment > 12
+    }
+    data class Coverage(val window: Window, val limits: List<Int?>) {
+        fun current(match: RouteMatch, accuracy: Float?, arrived: Boolean, turnMeters: Double?): Int? {
+            val local = match.segmentIndex - window.firstVertex
+            // Window endpoints are not evidence about adjacent road segments.
+            if (local <= 0 || local >= limits.lastIndex) return null
+            return RoadLimitPolicy.current(limits, match.copy(segmentIndex = local), accuracy, arrived, turnMeters)
+        }
+    }
+    /** Contiguous original geometry; no resampling or fabricated connecting segments. */
+    fun window(geometry: PreparedRoute, vertexCount: Int, segment: Int): Window? {
+        if (vertexCount < 2 || segment !in 0 until vertexCount - 1) return null
+        val first = (segment - 8).coerceAtLeast(0)
+        val start = geometry.distanceAtVertex(first) ?: return null
+        var end = first
+        for (i in first + 1..minOf(vertexCount - 1, first + 399)) {
+            val distance = geometry.distanceAtVertex(i) ?: break
+            if (distance - start > 25_000.0) break
+            end = i
+        }
+        return Window(first, end).takeIf { it.contains(segment) }
+    }
     fun sameShape(a: List<Pair<Double, Double>>, b: List<Pair<Double, Double>>): Boolean =
         a.size >= 2 && a.size == b.size && a.indices.all {
             abs(a[it].first - b[it].first) <= 0.000002 && abs(a[it].second - b[it].second) <= 0.000002

@@ -1,0 +1,23 @@
+package com.example.ui.components
+
+/** Uses measured render callback cadence, not panel FPS. Hysteresis avoids profile flapping. */
+internal class MapWorkloadGuard {
+    private var poor = 0
+    private var good = 0
+    private var limited = false
+    private var changedAt = 0L
+    fun observe(sample: MapCadenceSummary, requested: Int, now: Long): Boolean {
+        if (sample.intervals < 8 || requested < 60 || !sample.p95Ms.isFinite() ||
+            !sample.callbacksPerSecond.isFinite()) return limited
+        val target = if (limited) minOf(60, requested) else requested
+        val slow = sample.p95Ms > 2.2 * 1000.0 / target &&
+            sample.callbacksPerSecond < target * 0.70
+        if (slow) { poor++; good = 0 } else { good++; poor = 0 }
+        if (!limited && poor >= 3) {
+            limited = true; changedAt = now; poor = 0
+        } else if (limited && good >= 5 && now - changedAt >= 30_000L) {
+            limited = false; changedAt = now; good = 0
+        }
+        return limited
+    }
+}
