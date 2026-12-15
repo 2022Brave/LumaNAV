@@ -5,6 +5,20 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ExternalJourneySummaryTest {
+    @Test fun compactHoursAndMinutesAndDistance() {
+        val g = LiveGoogleMapsSyncBridge.parseNavigationNotification("com.google.android.apps.maps",
+            "Head northeast", "Continue on Main Road", "1h 05m · 59 km · 11:32 AM")!!
+        assertEquals(65, g.remainingMinutes)
+        assertEquals(59f, g.remainingDistanceKm!!, 0.001f)
+        assertEquals("11:32 AM", g.etaTimeLabel)
+    }
+
+    @Test fun invalidEtaIsNotPresented() {
+        val g = LiveGoogleMapsSyncBridge.parseNavigationNotification("com.waze",
+            "Turn left", "250 m", "ETA 25:99")!!
+        assertNull(g.etaTimeLabel)
+    }
+
     @Test fun multilineCurrentInstructionAndSummaryStaySeparate() {
         val g = LiveGoogleMapsSyncBridge.parseNavigationNotification("com.google.android.apps.maps",
             "Navigation", "250 m\nTurn left onto NH 19\n12 km left · ETA 14:25")!!

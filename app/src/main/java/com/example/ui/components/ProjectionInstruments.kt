@@ -159,13 +159,18 @@ internal fun ProjectionJourney(telemetry: VehicleTelemetry, navigating: Boolean,
     val remaining = telemetry.remainingDistanceKm.takeIf { showRemaining && it.isFinite() && it > 0f }?.let {
         if (useMetricUnits) formatNavigationDistance(it) else String.format(Locale.getDefault(), "%.1f mi", it * 0.621371f)
     }
-    if (eta == null && remaining == null) return
+    if (eta == null && remaining == null && (!showRemaining || telemetry.remainingMinutes <= 0)) return
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically) {
         if (eta != null) Text("ETA $eta", color = accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (remaining != null) Text("$remaining LEFT", color = accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (telemetry.remainingMinutes > 0 && showRemaining) {
+            val minutes = telemetry.remainingMinutes
+            Text(if (minutes >= 60) "${minutes / 60}h ${minutes % 60}m" else "$minutes min",
+                color = accent, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

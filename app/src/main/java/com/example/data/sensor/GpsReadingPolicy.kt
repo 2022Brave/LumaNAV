@@ -38,7 +38,9 @@ object GpsReadingPolicy {
                 (accuracy in 20f..100f && speedKmh >= 1f &&
                     speedAccuracy != null && speedAccuracy.isFinite() && speedAccuracy in 0f..1.5f &&
                     speedKmh > speedAccuracy * 3.6f * 2f)) &&
-            (speedAccuracy == null || (speedAccuracy.isFinite() && speedAccuracy in 0f..2.5f)) &&
+            (speedAccuracy == null || (speedAccuracy.isFinite() && speedAccuracy >= 0f &&
+                (speedAccuracy <= 2.5f || (accuracy in 0f..20f && speedAccuracy <= 4f &&
+                    speedKmh > speedAccuracy * 3.6f * 3f)))) &&
             // An uncertain crawl reading is not evidence of motion or a confirmed stop.
             // Preserve exact measured zero and slow movement backed by precise speed accuracy.
             (speedKmh == 0f || speedKmh > 3f ||
@@ -48,6 +50,14 @@ object GpsReadingPolicy {
     fun shouldRequestRecovery(now: Long, lastTrusted: Long?, lastRequest: Long?): Boolean =
         now >= 0L && (lastTrusted == null || now - lastTrusted >= 20_000L) &&
             (lastRequest == null || now - lastRequest >= 30_000L)
+
+    fun needsRecovery(now: Long, lastTrustedPosition: Long?, lastReliableSpeed: Long?, lastRequest: Long?): Boolean =
+        shouldRequestRecovery(now, lastTrustedPosition, lastRequest) ||
+            shouldRequestRecovery(now, lastReliableSpeed, lastRequest)
+
+    /** An accepted positive reading must never round into parked evidence. */
+    fun displaySpeed(measuredKmh: Float): Int =
+        if (!measuredKmh.isFinite() || measuredKmh <= 0f) 0 else measuredKmh.roundToInt().coerceAtLeast(1)
 
     /** Network positions must not interrupt a recent satellite fix. */
     fun shouldAcceptNetworkFallback(lastSatelliteFix: Long?, now: Long): Boolean =

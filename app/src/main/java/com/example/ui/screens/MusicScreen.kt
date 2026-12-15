@@ -166,13 +166,13 @@ fun MusicScreen(
                     contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-                0f to Color.Black.copy(alpha = 0.28f), 0.40f to Color.Black.copy(alpha = 0.70f),
-                0.68f to Color.Black.copy(alpha = 0.89f), 1f to Color.Black.copy(alpha = 0.94f))))
+                0f to Color.Black.copy(alpha = 0.18f), 0.40f to Color.Black.copy(alpha = 0.60f),
+                0.68f to Color.Black.copy(alpha = 0.84f), 1f to Color.Black.copy(alpha = 0.92f))))
         }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact = maxHeight < 360.dp || maxWidth < 340.dp
             val sideBySide = isLandscapeWide && maxWidth >= 420.dp
-            val artSize = if (sideBySide) minOf(maxWidth * 0.46f, maxWidth - 238.dp, maxHeight - 8.dp, 520.dp)
+            val artSize = if (sideBySide) minOf(maxWidth * 0.46f, maxWidth - 238.dp, maxHeight - 4.dp, 520.dp)
                 else minOf(maxWidth * 0.94f, maxHeight * if (compact) 0.27f else 0.49f, 420.dp)
             val art: @Composable () -> Unit = {
                 com.example.ui.components.MediaArtworkTile(
@@ -182,7 +182,7 @@ fun MusicScreen(
             val details: @Composable () -> Unit = {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     MediaSourcePill(mediaState, if (mediaState.userStartedLocalPlayback) "LumaNAV player" else "No active player", mediaAccent)
-                    Text(track.title, color = GlassWhite, fontSize = if (compact) 22.sp else 28.sp,
+                    Text(track.title, color = GlassWhite, fontSize = if (compact) 23.sp else 30.sp,
                         fontWeight = FontWeight.SemiBold, maxLines = if (compact) 1 else 2,
                         overflow = TextOverflow.Ellipsis)
                     Text(track.artist, color = Color.White.copy(alpha = 0.90f),
@@ -199,8 +199,8 @@ fun MusicScreen(
                     large = largeControls, adaptiveArtwork = artwork.takeIf { settings.useAdaptiveAlbumColors })
             }
             if (sideBySide) {
-                Row(Modifier.fillMaxSize().padding(horizontal = if (compact) 5.dp else 12.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 22.dp),
+                Row(Modifier.fillMaxSize().padding(horizontal = if (compact) 5.dp else 12.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 20.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(artSize.coerceAtLeast(1.dp)).clip(RoundedCornerShape(14.dp))) { art() }
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
