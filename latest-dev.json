@@ -1,9 +1,9 @@
 {
-  "versionCode": 179731189,
-  "versionName": "3.0.0",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49469851172/LumaNAV-dev-3.0.0.apk",
-  "notes": "# What's New in This Update\n\n- v3.0.0: speed recovery, map first-frame safeguards, compact guidance and cockpit refinements\n\n- v2.9.0: navigation field reliability, background OTA safeguards and projection snapshot foundation\n\n- Fix non-null accessibility description in update panel logo\n\n- v2.8.0: restrained launch, persistent background OTA, immersive music and edge-to-edge projection\n\n- Fix HUD GPS status Compose constraint scope in v2.7.1\n\n- Prevent weak-position crawl rounding into stationary evidence\n\n- v2.7.1: truthful GPS status, idle HUD/AOD layout, frosted cockpit and adaptive Music glass\n\n- Recover precise GNSS speed and fresh fixes; prioritize current external maneuver fields\n\n- v2.7.0: trusted GPS position, sustained reroute evidence and Android Auto integration checkpoint\n\n- Measure map callback cadence, refine camera pacing and bounded glass rendering",
-  "commit": "99134fe265287ea08ce915f49834f42ea885475f",
+  "versionCode": 179731372,
+  "versionName": "3.1.0",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49473937870/LumaNAV-dev-3.1.0.apk",
+  "notes": "# What's New in This Update\n\n- v3.1.0: explicit road limits, native vehicle volumes and route-matching fast path\n\n- v3.0.0: speed recovery, map first-frame safeguards, compact guidance and cockpit refinements\n\n- v2.9.0: navigation field reliability, background OTA safeguards and projection snapshot foundation\n\n- Fix non-null accessibility description in update panel logo\n\n- v2.8.0: restrained launch, persistent background OTA, immersive music and edge-to-edge projection\n\n- Fix HUD GPS status Compose constraint scope in v2.7.1\n\n- Prevent weak-position crawl rounding into stationary evidence\n\n- v2.7.1: truthful GPS status, idle HUD/AOD layout, frosted cockpit and adaptive Music glass\n\n- Recover precise GNSS speed and fresh fixes; prioritize current external maneuver fields\n\n- v2.7.0: trusted GPS position, sustained reroute evidence and Android Auto integration checkpoint",
+  "commit": "d22dbf900a67c777de4481c25a1c6a114efdeb79",
   "channel": "development",
-  "buildNumber": "644"
+  "buildNumber": "647"
 }
