@@ -954,10 +954,13 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                         navigationProgress?.invalidateFix()
                         tripLogger.invalidateFix()
                         lastReverseGeocodeLatLon = null
+                        val nativeNavigation = _mapsPulse.value.let { it.isNavigating && !it.isExternalGoogleMapsSyncActive }
                         _telemetry.update {
-                            it.copy(isLiveGpsActive = false, isLocationFallback = true, speedKmh = 0,
+                            val cleared = it.copy(isLiveGpsActive = false, isLocationFallback = true, speedKmh = 0,
                                 reliableSpeed = false, speedFixElapsedMillis = -1L, hasLiveTravelBearing = false, nextTurnLanes = emptyList(), speedLimitKmh = null,
                                 gpsAccuracyMeters = null, altitudeMeters = null, currentLocationLabel = "GPS signal lost")
+                            if (nativeNavigation) cleared.copy(nextTurnDistanceLabel = "--",
+                                nextTurnInstruction = "Waiting for accurate GPS", nextTurnRoad = "") else cleared
                         }
                         _mapsPulse.update {
                             it.copy(
