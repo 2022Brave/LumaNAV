@@ -67,7 +67,13 @@ class NavigationProgressTracker(
         if (previous != null && now - previous > 10_000L) invalidateFix()
         lastAcceptedAt = now
         along = maxOf(along, projected)
-        while (stepIndex < steps.size && along > steps[stepIndex].distanceFromStartMeters + 15.0) stepIndex++
+        while (stepIndex < steps.size) {
+            val step = steps[stepIndex]
+            val gap = steps.getOrNull(stepIndex + 1)?.let { it.distanceFromStartMeters - step.distanceFromStartMeters }
+            val margin = gap?.let { (it * 0.35).coerceIn(4.0, 15.0) } ?: 15.0
+            if (along <= step.distanceFromStartMeters + margin) break
+            stepIndex++
+        }
         val remaining = (routeMeters - along).coerceAtLeast(0.0)
         val nearEnd = remaining <= 35.0 && routeMeters - projected <= 35.0 && distanceToEndpoint.isFinite() && distanceToEndpoint in 0.0..35.0 && accuracy <= 20f
         if (nearEnd) {

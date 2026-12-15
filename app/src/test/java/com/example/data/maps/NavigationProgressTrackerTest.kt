@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NavigationProgressTrackerTest {
+    @Test fun closelySpacedTurnsDoNotWaitPastNextJunction() {
+        val tracker = NavigationProgressTracker(1000.0, 10, listOf(
+            RouteManeuver(100.0, "A", "Turn left"), RouteManeuver(112.0, "B", "Turn right")))
+        val result = tracker.update(RouteMatch(1.0, 894.0, 0.106, 1), 5f, 894.0, 1000L)
+        assertEquals("Turn right", result?.maneuver?.instruction)
+    }
+
     private fun match(f: Double, offset: Double = 0.0) = RouteMatch(offset, 1000.0 * (1 - f), f, 0)
     @Test fun advancesManeuversAndRejectsLoopJump() {
         val tracker = NavigationProgressTracker(1000.0, 10, listOf(RouteManeuver(100.0,"A","Turn left"), RouteManeuver(400.0,"B","Turn right")))

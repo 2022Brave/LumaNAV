@@ -6,9 +6,15 @@ internal class MapWorkloadGuard {
     private var good = 0
     private var limited = false
     private var changedAt = 0L
+    private var lastSampleAt: Long? = null
     fun observe(sample: MapCadenceSummary, requested: Int, now: Long): Boolean {
         if (sample.intervals < 8 || requested < 60 || !sample.p95Ms.isFinite() ||
             !sample.callbacksPerSecond.isFinite()) return limited
+        if (lastSampleAt?.let { now <= it || now - it > 15_000L } == true) {
+            poor = 0
+            good = 0
+        }
+        lastSampleAt = now
         val target = if (limited) minOf(60, requested) else requested
         val slow = sample.p95Ms > 2.2 * 1000.0 / target &&
             sample.callbacksPerSecond < target * 0.70

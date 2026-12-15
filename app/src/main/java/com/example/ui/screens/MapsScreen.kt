@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.rememberMovableSlot
 import android.Manifest
 import android.content.Intent
 import android.provider.Settings
@@ -692,23 +693,25 @@ fun MapsScreen(
         )
     }
 
+    val mapSlot = rememberMovableSlot<Unit> {
+        NativeMapLibreView(
+            currentLocation = mapsPulse.currentLatLon,
+            routePoints = mapsPulse.routePolylineGeo,
+            headingDegrees = telemetry.headingDegrees,
+            travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing },
+            livePosition = telemetry.hasTrustedMapPosition,
+            navigating = mapsPulse.isNavigating,
+            trustedSpeedKmh = telemetry.speedKmh.takeIf { telemetry.reliableSpeed },
+            nextTurnDistance = telemetry.nextTurnDistanceLabel,
+            accent = accent, modifier = Modifier.fillMaxSize(),
+            styleUri = activeMapStyle.second,
+            show3DBuildings = activeMapStyle.first == "STREETS",
+            wireframeMode = activeMapStyle.first == "WIREFRAME"
+        )
+    }
     if (isLandscapeWide && mapFullscreen) {
         Box(modifier = modifier.fillMaxSize()) {
-            NativeMapLibreView(
-                currentLocation = mapsPulse.currentLatLon,
-                routePoints = mapsPulse.routePolylineGeo,
-                headingDegrees = telemetry.headingDegrees,
-                travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing },
-                livePosition = telemetry.hasTrustedMapPosition,
-                navigating = mapsPulse.isNavigating,
-                trustedSpeedKmh = telemetry.speedKmh.takeIf { telemetry.reliableSpeed },
-                nextTurnDistance = telemetry.nextTurnDistanceLabel,
-                accent = accent,
-                modifier = Modifier.fillMaxSize(),
-                styleUri = activeMapStyle.second,
-                    show3DBuildings = activeMapStyle.first == "STREETS",
-                wireframeMode = activeMapStyle.first == "WIREFRAME"
-            )
+            mapSlot(Unit)
             if (!drivingRestricted) GlassChoicePopover(
                 title = "MAP",
                 labels = mapStyles.map { it.first },
@@ -740,21 +743,7 @@ fun MapsScreen(
                 routeContent(Modifier.fillMaxSize())
             }
             Box(modifier = Modifier.weight(1f).fillMaxHeight().zIndex(0f)) {
-                NativeMapLibreView(
-                    currentLocation = mapsPulse.currentLatLon,
-                    routePoints = mapsPulse.routePolylineGeo,
-                    headingDegrees = telemetry.headingDegrees,
-                    travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing },
-                    livePosition = telemetry.hasTrustedMapPosition,
-                    navigating = mapsPulse.isNavigating,
-                    trustedSpeedKmh = telemetry.speedKmh.takeIf { telemetry.reliableSpeed },
-                    nextTurnDistance = telemetry.nextTurnDistanceLabel,
-                    accent = accent,
-                    modifier = Modifier.fillMaxSize(),
-                    styleUri = activeMapStyle.second,
-                    show3DBuildings = activeMapStyle.first == "STREETS",
-                    wireframeMode = activeMapStyle.first == "WIREFRAME"
-                )
+                mapSlot(Unit)
                 if (!drivingRestricted) GlassChoicePopover(
                 title = "MAP",
                 labels = mapStyles.map { it.first },
@@ -775,21 +764,7 @@ fun MapsScreen(
     } else {
         // Smartphone Portrait: Full-bleed interactive map beneath a velocity-responsive Draggable Laminar Sheet
         Box(modifier = modifier.fillMaxSize()) {
-            NativeMapLibreView(
-                currentLocation = mapsPulse.currentLatLon,
-                routePoints = mapsPulse.routePolylineGeo,
-                headingDegrees = telemetry.headingDegrees,
-                travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing },
-                livePosition = telemetry.hasTrustedMapPosition,
-                navigating = mapsPulse.isNavigating,
-                trustedSpeedKmh = telemetry.speedKmh.takeIf { telemetry.reliableSpeed },
-                nextTurnDistance = telemetry.nextTurnDistanceLabel,
-                accent = accent,
-                modifier = Modifier.fillMaxSize().zIndex(0f),
-                styleUri = activeMapStyle.second,
-                show3DBuildings = activeMapStyle.first == "STREETS",
-                wireframeMode = activeMapStyle.first == "WIREFRAME"
-            )
+            mapSlot(Unit)
             if (!isLandscapeWide && !drivingRestricted) {
             BoxWithConstraints(
                 modifier = Modifier.fillMaxSize().zIndex(4f)

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.rememberMovableSlot
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -149,7 +150,7 @@ fun AodScreen(
                 ProjectionGuidance(telemetry, isNavigating, accent, true, !compact,
                     slot.offset { IntOffset(-shiftX, -shiftY) }, externalGuidance, navigationSourceLabel)
             }
-            val map: @Composable (Modifier) -> Unit = { slot ->
+            val map = rememberMovableSlot<Modifier> { slot ->
                 Box(slot) {
                     if (aodStyle == AodStyle.MAP) NativeMapLibreView(
                         currentLocation = currentLocation,
