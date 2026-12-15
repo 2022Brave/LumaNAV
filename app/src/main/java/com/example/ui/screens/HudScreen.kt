@@ -396,7 +396,7 @@ fun HudScreen(
                         verticalAlignment = Alignment.CenterVertically) {
                         Surface(
                             onClick = {
-                                if (parkedForAdjustment()) {
+                                // Single-tap display mode is not a calibration editor.
                                 val nextStyle = when (hudConfig.cockpitStyle) {
                                     com.example.data.model.HudCockpitStyle.ARC_GAUGE -> com.example.data.model.HudCockpitStyle.WIREFRAME_MAP
                                     com.example.data.model.HudCockpitStyle.WIREFRAME_MAP -> com.example.data.model.HudCockpitStyle.ARC_GAUGE
@@ -407,21 +407,20 @@ fun HudScreen(
                                 }
                                 onUpdateHudConfig(hudConfig.copy(cockpitStyle = nextStyle, layoutMode = nextLayout))
                                 toolbarInteraction += 1
-                                } else { explainAdjustmentLock(); toolbarInteraction += 1 }
                             },
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             color = Color(0x44202A30), shape = RoundedCornerShape(50)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text(if (isArcGauge) "Arc" else "Map", color = if (canAdjust) hudAccent else hudAccent.copy(alpha = 0.55f), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                Text(if (isArcGauge) "Arc" else "Map", color = hudAccent, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                             }
                         }
-                        Surface(onClick = { if (parkedForAdjustment()) { onUpdateHudConfig(hudConfig.copy(mirrorFlipForWindshield = !mirrorForWindshield)); toolbarInteraction += 1 } else { explainAdjustmentLock(); toolbarInteraction += 1 } },
+                        Surface(onClick = { if (mirrorForWindshield || parkedForAdjustment()) { onUpdateHudConfig(hudConfig.copy(mirrorFlipForWindshield = !mirrorForWindshield)); toolbarInteraction += 1 } else { explainAdjustmentLock(); toolbarInteraction += 1 } },
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             color = if (mirrorForWindshield) hudAccent.copy(alpha = 0.22f) else Color(0x66101722),
                             shape = RoundedCornerShape(50)) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text(if (mirrorForWindshield) "Mirrored" else "Mirror", color = if (canAdjust) GlassWhite else GlassWhite.copy(alpha = 0.55f), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(if (mirrorForWindshield) "Mirrored" else "Mirror", color = if (canAdjust || mirrorForWindshield) GlassWhite else GlassWhite.copy(alpha = 0.55f), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                         Surface(onClick = { if (parkedForAdjustment()) {
