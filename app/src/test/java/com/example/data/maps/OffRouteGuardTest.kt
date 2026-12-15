@@ -67,4 +67,35 @@ class OffRouteGuardTest {
         assertFalse(guard.shouldReroute(200.0, 15f, 51_000L))
         assertTrue(guard.shouldReroute(200.0, 15f, 52_000L))
     }
+
+    @Test fun sustainedRejectedGuidanceInThresholdGapTriggersReroute() {
+        val guard = OffRouteGuard()
+        val match = RouteMatch(40.0, 1000.0, 0.4, 2)
+        assertFalse(guard.shouldRerouteForGuidance(match, 8f, 1000L, false))
+        assertFalse(guard.shouldRerouteForGuidance(match, 8f, 2000L, false))
+        assertTrue(guard.shouldRerouteForGuidance(match, 8f, 3000L, false))
+    }
+
+    @Test fun successfulGuidanceClearsMismatchEvidence() {
+        val guard = OffRouteGuard()
+        val match = RouteMatch(40.0, 1000.0, 0.4, 2)
+        val recovered = RouteMatch(4.0, 990.0, 0.41, 2)
+        assertFalse(guard.shouldRerouteForGuidance(match, 8f, 1000L, false))
+        assertFalse(guard.shouldRerouteForGuidance(match, 8f, 2000L, false))
+        assertFalse(guard.shouldRerouteForGuidance(recovered, 8f, 3000L, true))
+        assertFalse(guard.shouldRerouteForGuidance(match, 8f, 4000L, false))
+        assertFalse(guard.shouldRerouteForGuidance(match, 8f, 5000L, false))
+        assertTrue(guard.shouldRerouteForGuidance(match, 8f, 6000L, false))
+    }
+
+    @Test fun rejectedGuidanceDoesNotBypassAccuracyOrTimestampChecks() {
+        val guard = OffRouteGuard()
+        val match = RouteMatch(40.0, 1000.0, 0.4, 2)
+        assertFalse(guard.shouldRerouteForGuidance(match, 8f, 1000L, false))
+        assertFalse(guard.shouldRerouteForGuidance(match, 8f, 1000L, false))
+        assertFalse(guard.shouldRerouteForGuidance(match, 150f, 2000L, false))
+        assertFalse(guard.shouldRerouteForGuidance(match, 8f, 3000L, false))
+        assertFalse(guard.shouldRerouteForGuidance(match, 8f, 4000L, false))
+        assertTrue(guard.shouldRerouteForGuidance(match, 8f, 5000L, false))
+    }
 }
