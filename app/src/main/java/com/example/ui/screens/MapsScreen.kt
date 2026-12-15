@@ -74,6 +74,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -147,6 +148,7 @@ fun MapsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val listenerConnected by com.example.core.LiveGoogleMapsSyncBridge.isListenerConnected.collectAsState()
     val drivingRestricted = com.example.core.cockpit.LocalCockpitAdaptation.current.drivingRestricted
     var mapFullscreen by remember { mutableStateOf(false) }
     var showSavedPlaces by remember { mutableStateOf(false) }
@@ -337,7 +339,11 @@ fun MapsScreen(
                         labelPrefix = if (locationGranted) telemetry.gpsQualityLabel else "GPS"
                     )
                     ServiceStateBadge(
-                        state = if (notificationAccessGranted) ServiceAvailabilityState.LIVE else ServiceAvailabilityState.PERMISSION_DENIED,
+                        state = when {
+                            !notificationAccessGranted -> ServiceAvailabilityState.PERMISSION_DENIED
+                            !listenerConnected -> ServiceAvailabilityState.API_UNAVAILABLE
+                            else -> ServiceAvailabilityState.LIVE
+                        },
                         labelPrefix = "Nav Sync"
                     )
                 }
@@ -364,7 +370,7 @@ fun MapsScreen(
                         )
                         Text("Enable GPS", style = MaterialTheme.typography.labelSmall, color = IceBlue)
                     }
-                } else if (!notificationAccessGranted) {
+                } else if (!notificationAccessGranted || !listenerConnected) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -374,7 +380,8 @@ fun MapsScreen(
                             .photonLuminousTouch(
                                 pressScale = 0.94f,
                                 onClick = {
-                                    runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                                    if (notificationAccessGranted) com.example.core.AuvionyxNotificationListener.requestReconnectIfNeeded(context)
+                                    else runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
                                 }
                             )
                             .padding(horizontal = 6.dp, vertical = 4.dp)
@@ -385,7 +392,7 @@ fun MapsScreen(
                             tint = accent,
                             modifier = Modifier.size(13.dp)
                         )
-                        Text("Sync Nav", style = MaterialTheme.typography.labelSmall, color = IceBlue)
+                        Text(if (notificationAccessGranted) "Reconnect" else "Sync Nav", style = MaterialTheme.typography.labelSmall, color = IceBlue)
                     }
                 }
             }
