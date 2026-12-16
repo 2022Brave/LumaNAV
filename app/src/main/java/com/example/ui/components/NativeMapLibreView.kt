@@ -136,7 +136,8 @@ fun NativeMapLibreView(
     }
     val performanceState = LocalDisplayPerformance.current
     val performance = performanceState.decision
-    val displayBudget = performanceState.activeHz.takeIf { it.isFinite() && it > 0f }?.toInt()?.coerceAtLeast(1)
+    val displayBudget = performanceState.activeHz.takeIf { it.isFinite() && it > 0f }
+        ?.let { kotlin.math.round(it).toInt().coerceAtLeast(1) }
     val mapBudget = minOf(performance.mapFps, displayBudget ?: performance.mapFps)
     // Older, memory-constrained head units benefit from a predictable map budget.
     // Detect capabilities instead of relying on a vendor/model string.

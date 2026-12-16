@@ -159,7 +159,8 @@ fun MusicScreen(
     val backdrop = artwork?.takeUnless { it.isRecycled }
     val panelTop by animateColorAsState(if (settings.useAdaptiveAlbumColors) paletteColors.dominant.copy(alpha = 0.22f) else Color.Black, tween(colorDuration, easing = LumaMotion.LaminarEasing), label = "obsidianPanelTop")
     val panelBottom by animateColorAsState(if (settings.useAdaptiveAlbumColors) paletteColors.secondary.copy(alpha = 0.12f) else Color.Black, tween(colorDuration, easing = LumaMotion.LaminarEasing), label = "obsidianPanelBottom")
-    val mediaAccent by animateColorAsState(readableCockpitAccent(if (settings.useAdaptiveAlbumColors) paletteColors.accent else LocalAuvionyxPalette.current.accentPrimary, settings.daylightHighContrast), tween(colorDuration, easing = LumaMotion.LaminarEasing), label = "obsidianMediaAccent")
+    val targetAccent = readableCockpitAccent(if (settings.useAdaptiveAlbumColors) paletteColors.accent else LocalAuvionyxPalette.current.accentPrimary, settings.daylightHighContrast)
+    val mediaAccent by animateColorAsState(targetAccent, tween(colorDuration, easing = LumaMotion.LaminarEasing), label = "obsidianMediaAccent")
 
     Box(
         modifier = modifier.fillMaxSize()
@@ -219,7 +220,8 @@ fun MusicScreen(
             val largeControls = if (sideBySide) maxWidth - artSize >= 260.dp else maxWidth >= 320.dp
             val controls = rememberMovableSlot<Unit> {
                 MusicProgress(mediaState, duration, mediaAccent, onSeek, animatedWave = false)
-                MusicTransport(mediaState, mediaAccent, onToggleShuffle, onPrevTrack, onPlayPause, onNextTrack, onToggleRepeat,
+                // Stable optical tint prevents rebuilding the runtime shader on every color-animation frame.
+                MusicTransport(mediaState, targetAccent, onToggleShuffle, onPrevTrack, onPlayPause, onNextTrack, onToggleRepeat,
                     large = largeControls, adaptiveArtwork = backdrop.takeIf { settings.useAdaptiveAlbumColors && !constrained },
                     sourceBounds = sourceBounds)
             }
