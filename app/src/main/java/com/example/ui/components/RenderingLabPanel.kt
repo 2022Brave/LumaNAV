@@ -81,13 +81,14 @@ internal fun RenderingLabPanel(parked: Boolean, accent: Color) {
     var effect by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Effect off") }
     var sampling by remember { mutableStateOf(false) }
+    var sampleSeconds by remember { mutableStateOf(10) }
     var report by remember { mutableStateOf("") }
     var timing by remember { mutableStateOf("No frame sample yet") }
     LaunchedEffect(eligible, expanded, parked) {
         if (!eligible || !expanded) { preview = false; effect = false; meshPreview = false; glassPreview = false; glassEnabled = false }
         if (!parked || !expanded) sampling = false
     }
-    LaunchedEffect(sampling, parked, expanded, owner) {
+    LaunchedEffect(sampling, parked, expanded, owner, sampleSeconds) {
         if (!sampling || !parked || !expanded) return@LaunchedEffect
         val window = findActivity(context)?.window
         if (window == null || !view.isHardwareAccelerated) {
@@ -97,7 +98,24 @@ internal fun RenderingLabPanel(parked: Boolean, accent: Color) {
         }
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             val accumulator = FrameTimingAccumulator()
+            val manager = context.getSystemService(BatteryManager::class.java)
+            val power = context.getSystemService(android.os.PowerManager::class.java)
+            fun chargeCounter(): Int? = runCatching {
+                manager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)?.takeIf { it > 0 }
+            }.getOrNull()
+            fun unplugged(): Boolean = runCatching {
+                context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                    ?.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1) == 0
+            }.getOrDefault(false)
+            fun thermal(): Int? = if (Build.VERSION.SDK_INT >= 29)
+                runCatching { power?.currentThermalStatus }.getOrNull() else null
+            val startCharge = chargeCounter()
+            var stayedUnplugged = unplugged()
+            var peakThermal = thermal()
+            val started = android.os.SystemClock.elapsedRealtime()
+            var reports = 0L
             val listener = Window.OnFrameMetricsAvailableListener { _, metrics, dropped ->
+                reports++
                 val deadline = if (Build.VERSION.SDK_INT >= 31) metrics.getMetric(FrameMetrics.DEADLINE) else -1L
                 accumulator.record(metrics.getMetric(FrameMetrics.TOTAL_DURATION), deadline, dropped)
             }
@@ -108,11 +126,23 @@ internal fun RenderingLabPanel(parked: Boolean, accent: Color) {
                 return@repeatOnLifecycle
             }
             try {
-                delay(10_000L)
+                repeat(sampleSeconds) {
+                    delay(1000L)
+                    stayedUnplugged = stayedUnplugged && unplugged()
+                    thermal()?.let { peakThermal = maxOf(peakThermal ?: it, it) }
+                }
+                val elapsed = (android.os.SystemClock.elapsedRealtime() - started).coerceAtLeast(1L) / 1000.0
                 val result = accumulator.summary()
-                timing = if (result.samples == 0) "No rendered frames sampled" else String.format(Locale.US,
-                    "Window frames: %d · mean %.1f ms · p95 %.1f ms · missed reported deadlines %d · dropped reports %d",
+                val drain = com.example.core.performance.DeviceMeasurement.netDischargeMah(
+                    startCharge, chargeCounter(), stayedUnplugged)
+                val frames = if (result.samples == 0) "No rendered frames sampled" else String.format(Locale.US,
+                    "Frame samples: %d · mean %.1f ms · p95 %.1f ms · missed reported deadlines %d · dropped reports %d",
                     result.samples, result.meanMs, result.p95Ms, result.overBudget, result.droppedReports)
+                timing = frames + String.format(Locale.US,
+                    "\nForeground sample %.1f s · window callbacks %.1f/s · peak thermal %s",
+                    elapsed, reports/elapsed, peakThermal?.toString() ?: "unavailable") +
+                    (drain?.let { String.format(Locale.US,"\nWhole-device net discharge %.2f mAh (not app-only)",it) }
+                        ?: "\nNet discharge unavailable or device plugged in")
                 sampling = false
             } finally {
                 runCatching { window.removeOnFrameMetricsAvailableListener(listener) }
@@ -129,7 +159,9 @@ internal fun RenderingLabPanel(parked: Boolean, accent: Color) {
                 report = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}\n" +
                     "Display: ${perf.activeWidth} × ${perf.activeHeight} @ ${perf.activeHz} Hz · map cap ${perf.decision.mapFps} FPS\n" +
                     "Thermal policy: ${perf.thermalStatus} · battery saver: ${perf.batterySaver}\n" +
-                    batteryReport(context) + "\n" + com.example.data.maps.MapCacheConfiguration.status + "\n" + timing + "\n" + MapRenderDiagnostics.describe()
+                    batteryReport(context) + "\n" + "Native window backdrop API: " +
+                    (if (Build.VERSION.SDK_INT >= 37 && NativeBackdropGlass.available()) "available (device validation required)" else "not available · layered fallback") +
+                    "\n" + com.example.data.maps.MapCacheConfiguration.status + "\n" + timing + "\n" + MapRenderDiagnostics.describe()
             }) { Text("Collect diagnostics", color = accent) }
             if (report.isNotBlank()) {
                 Text(report, color = GlassWhite, style = MaterialTheme.typography.bodySmall)
@@ -138,9 +170,17 @@ internal fun RenderingLabPanel(parked: Boolean, accent: Color) {
                     clipboard?.setPrimaryClip(ClipData.newPlainText("LumaNAV diagnostics", report))
                 }) { Text("Copy diagnostics", color = accent) }
             }
-            TextButton(enabled = parked && !sampling, onClick = { sampling = true }) {
-                Text(if (sampling) "Sampling for 10 seconds…" else "Sample window frame timing")
+            Row(Modifier.fillMaxWidth()) {
+                TextButton(enabled = parked && !sampling, onClick = { sampleSeconds = 10; sampling = true }) {
+                    Text("10 s sample")
+                }
+                TextButton(enabled = parked && !sampling, onClick = { sampleSeconds = 60; sampling = true }) {
+                    Text("60 s sample")
+                }
+                if (sampling) TextButton(onClick = { sampling = false; timing = "Sample stopped" }) { Text("Stop") }
             }
+            if (sampling) Text("Sampling for $sampleSeconds seconds in foreground…", color = TextSecondary,
+                style = MaterialTheme.typography.bodySmall)
             Text(timing, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
             Text("Live Blender mesh", color = GlassWhite, style = MaterialTheme.typography.titleSmall)
             Text("Actual model geometry with a depth buffer. Foreground preview only; no extra renderer in driving mode.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)

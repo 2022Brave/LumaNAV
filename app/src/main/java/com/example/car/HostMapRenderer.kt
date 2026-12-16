@@ -65,6 +65,12 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
     private var styleFallback = false
     private var lastCameraBearing: Double? = null
     private val cameraPacing = com.example.ui.components.CameraPacingPolicy()
+    private val cadence = com.example.ui.components.MapFrameCadence()
+    private val frameListener = MapView.OnDidFinishRenderingFrameListener { _, _, _ ->
+        cadence.record(android.os.SystemClock.elapsedRealtimeNanos())?.let {
+            com.example.ui.components.MapRenderDiagnostics.recordCadence(com.example.ui.components.MapDiagnosticKind.HOST, it)
+        }
+    }
     init { lifecycle.addObserver(this) }
 
     override fun onStart(owner: LifecycleOwner) {
@@ -114,6 +120,9 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
             output.show()
             native.onStart()
             native.onResume()
+            native.addOnDidFinishRenderingFrameListener(frameListener)
+            com.example.ui.components.MapRenderDiagnostics.record(com.example.ui.components.MapDiagnosticKind.HOST,
+                com.example.ui.components.MapDiagnosticEvent.CREATED)
             refreshFrameBudget(force = true)
             native.getMapAsync { active ->
                 if (request != generation || view !== native) return@getMapAsync
@@ -254,7 +263,10 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
                 .zoom(16.0).bearing(lastCameraBearing ?: active.cameraPosition.bearing).tilt(0.0).build()
             val update = CameraUpdateFactory.newCameraPosition(camera)
             val duration = cameraPacing.duration(android.os.SystemClock.elapsedRealtime(), bearing != null)
-            if (centered && !outside) active.easeCamera(update, duration, false) else active.moveCamera(update)
+            if (centered && !outside) {
+                cadence.open(android.os.SystemClock.elapsedRealtimeNanos(), duration)
+                active.easeCamera(update, duration, false)
+            } else active.moveCamera(update)
             centered = true
         }
     }
@@ -279,7 +291,13 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         styleTimeout = null; styleFallback = false; lastCameraBearing = null; cameraPacing.reset()
         map = null; style = null; centered = false; following = true
         previousRoute = null; previousPosition = null; previousBearing = null
+        cadence.stop()?.let {
+            com.example.ui.components.MapRenderDiagnostics.recordCadence(com.example.ui.components.MapDiagnosticKind.HOST, it)
+        }
         view?.let { native ->
+            runCatching { native.removeOnDidFinishRenderingFrameListener(frameListener) }
+            com.example.ui.components.MapRenderDiagnostics.record(com.example.ui.components.MapDiagnosticKind.HOST,
+                com.example.ui.components.MapDiagnosticEvent.DISPOSED)
             runCatching { native.onPause() }
             runCatching { native.onStop() }
             runCatching { native.onDestroy() }

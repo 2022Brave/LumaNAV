@@ -707,13 +707,17 @@ private fun MusicAwareBottomDock(
     modifier: Modifier = Modifier
 ) {
     val reduced = LocalAuvionyxMotion.current.reducedMotion
+    val perf = com.example.core.performance.LocalDisplayPerformance.current
+    val constrained = perf.batterySaver || perf.thermalStatus >= 2 || perf.decision.mapFps <= 30
+    val enterMs = com.example.ui.components.LumaMotionTiming.duration(com.example.ui.components.LumaMotionTiming.STANDARD, reduced, constrained)
+    val exitMs = com.example.ui.components.LumaMotionTiming.duration(com.example.ui.components.LumaMotionTiming.EXIT, reduced, constrained)
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = if (reduced) EnterTransition.None else fadeIn(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) +
-            slideInVertically(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) { it / 2 },
-        exit = if (reduced) ExitTransition.None else fadeOut(tween(LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing)) +
-            slideOutVertically(tween(LumaMotion.CompactDurationMs, easing = LumaMotion.LaminarEasing)) { it / 2 }
+        enter = if (reduced) EnterTransition.None else fadeIn(tween(enterMs, easing = LumaMotion.LaminarEasing)) +
+            slideInVertically(tween(enterMs, easing = LumaMotion.LaminarEasing)) { it / 4 },
+        exit = if (reduced) ExitTransition.None else fadeOut(tween(exitMs, easing = LumaMotion.LaminarEasing)) +
+            slideOutVertically(tween(exitMs, easing = LumaMotion.LaminarEasing)) { it / 4 }
     ) {
         SmartphoneBottomNavBar(activeModule = activeModule, onSelectModule = onSelectModule)
     }
@@ -745,7 +749,7 @@ private fun SmartphoneBottomNavBar(
         border = BorderStroke(0.7.dp, GlassWhite.copy(alpha = 0.27f))
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-            .opticalGlass(28.dp, GlassWhite).padding(horizontal = 4.dp, vertical = 3.dp)) {
+            .opticalGlass(28.dp, GlassWhite, allowNativeBackdrop = true).padding(horizontal = 4.dp, vertical = 3.dp)) {
             val compact = maxWidth < 340.dp
             val gap = if (compact) 1.dp else 3.dp
             val cell = ((maxWidth - gap * 5) / 6).coerceAtLeast(0.dp)

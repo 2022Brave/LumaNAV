@@ -85,6 +85,8 @@ import org.maplibre.geojson.Point
 private const val AUVIONYX_DARK_STYLE = "https://tiles.openfreemap.org/styles/dark"
 private const val ROUTE_SOURCE_ID = "auvionyx-live-route"
 private const val ROUTE_LAYER_ID = "auvionyx-live-route-line"
+private const val REFERENCE_SOURCE_ID = "lumanav-imported-reference"
+private const val REFERENCE_LAYER_ID = "lumanav-imported-reference-line"
 private const val POSITION_SOURCE_ID = "auvionyx-live-position"
 private const val POSITION_LAYER_ID = "auvionyx-live-position-dot"
 
@@ -115,7 +117,8 @@ fun NativeMapLibreView(
     nextTurnDistance: String? = null,
     forwardLook: Boolean = false,
     projectionMode: Boolean = false,
-    depthVehicle: Boolean = false
+    depthVehicle: Boolean = false,
+    referenceTracks: List<List<Pair<Double, Double>>> = emptyList()
 ) {
     val context = LocalContext.current
     val facing = LocalMapFacing.current ?: rememberMapFacing(travelBearing.takeIf { livePosition }, currentLocation,
@@ -392,6 +395,13 @@ fun NativeMapLibreView(
             map.setStyle(builder) { style ->
                 if (mapLifecycle.isDestroyed || !styleRequests.isCurrent(request)) return@setStyle
                 if (!loadingFallback && show3DBuildings && !legacyConstrained) addLumaNav3DBuildings(style)
+                if (!ambientMode && !projectionMode && !experimentalPreview) runCatching {
+                    style.addSource(GeoJsonSource(REFERENCE_SOURCE_ID, emptyFeatureCollection()))
+                    style.addLayer(LineLayer(REFERENCE_LAYER_ID, REFERENCE_SOURCE_ID).withProperties(
+                        lineColor("#E9AE63"), lineWidth(3.5f), lineOpacity(.8f),
+                        org.maplibre.android.style.layers.PropertyFactory.lineDasharray(arrayOf(2f, 2f)),
+                        lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)))
+                }
                 if (style.getSource(ROUTE_SOURCE_ID) == null) {
                     style.addSource(GeoJsonSource(ROUTE_SOURCE_ID, emptyFeatureCollection()))
                     style.addLayer(
@@ -568,6 +578,36 @@ fun NativeMapLibreView(
         }
         if (!mapLifecycle.isDestroyed && loadedStyle === style) routeSource?.setGeoJson(features)
 
+    }
+
+    LaunchedEffect(loadedStyle, referenceTracks) {
+        val style = loadedStyle ?: return@LaunchedEffect
+        val source = style.getSourceAs<GeoJsonSource>(REFERENCE_SOURCE_ID) ?: return@LaunchedEffect
+        val features = withContext(Dispatchers.Default) {
+            val valid = referenceTracks.take(256).filter { segment ->
+                segment.size >= 2 && segment.all { (lat, lon) ->
+                    lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0
+                }
+            }
+            FeatureCollection.fromFeatures(valid.map { segment ->
+                Feature.fromGeometry(LineString.fromLngLats(segment.map { (lat,lon) -> Point.fromLngLat(lon,lat) }))
+            }.toTypedArray())
+        }
+        if (!mapLifecycle.isDestroyed && loadedStyle === style) source.setGeoJson(features)
+    }
+    // Import does not interrupt active guidance. Explicit reference overview only
+    // when no journey is active; re-center remains available afterwards.
+    LaunchedEffect(referenceTracks, loadedStyle) {
+        if (referenceTracks.isEmpty() || navigating || routePoints.isNotEmpty() || loadedStyle == null || mapLifecycle.isDestroyed) return@LaunchedEffect
+        val active = mapLibreMap ?: return@LaunchedEffect
+        val points = referenceTracks.flatten()
+        if (points.size < 2) return@LaunchedEffect
+        runCatching {
+            val bounds = org.maplibre.android.geometry.LatLngBounds.Builder()
+            points.forEach { (lat,lon) -> bounds.include(LatLng(lat,lon)) }
+            active.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds.build(), 64))
+            cameraFollowEnabled = false
+        }
     }
 
     LaunchedEffect(loadedStyle, currentLocation, travelBearing, livePosition) {
@@ -831,7 +871,7 @@ private fun applyLumaNavWireframe(style: Style, ambient: Boolean) {
             is FillLayer -> layer.setProperties(fillOpacity(0f))
             is RasterLayer -> layer.setProperties(visibility(Property.NONE))
             is SymbolLayer -> if (layer.id != "lumanav-bearing-layer") layer.setProperties(visibility(Property.NONE))
-            is LineLayer -> if (layer.id != ROUTE_LAYER_ID) {
+            is LineLayer -> if (layer.id != ROUTE_LAYER_ID && layer.id != REFERENCE_LAYER_ID) {
                 val road = RoadDisplayPolicy.wireframe(layer.id, ambient)
                 if (road == null) layer.setProperties(visibility(Property.NONE))
                 else layer.setProperties(

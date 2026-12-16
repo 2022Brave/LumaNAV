@@ -43,12 +43,20 @@ class NavigationProgressTracker(
         return ((along - 80.0) / routeMeters).coerceIn(0.0, 1.0)..((along + allowedAdvance(now)) / routeMeters).coerceIn(0.0, 1.0)
     }
 
+    /** Evaluate direction against the current unadvanced maneuver, not a turn
+     * already skipped by a questionable position. */
+    fun distanceToCurrentManeuver(): Double? = steps.getOrNull(stepIndex)?.let {
+        (it.distanceFromStartMeters - along).coerceAtLeast(0.0)
+    }
+
     fun invalidateFix() {
         nearEndSince = null
         arrivalFixes = 0
     }
 
-    fun update(match: RouteMatch, accuracy: Float?, distanceToEndpoint: Double, now: Long): NavigationProgress? {
+    fun update(match: RouteMatch, accuracy: Float?, distanceToEndpoint: Double, now: Long,
+        directionConflict: Boolean = false): NavigationProgress? {
+        if (directionConflict) { invalidateFix(); return null }
         if (!isTrustedNavigationFix(true, 0L, accuracy) || !routeMeters.isFinite() || routeMeters <= 0.0 ||
             !match.progressFraction.isFinite() || match.progressFraction !in 0.0..1.0 ||
             !match.distanceToRouteMeters.isFinite() || match.distanceToRouteMeters < 0.0 ||

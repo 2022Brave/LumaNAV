@@ -152,7 +152,8 @@ private object OpticalShaders {
 @Composable
 internal fun Modifier.opticalGlass(
     radius: Dp, accent: Color, enabled: Boolean = true, artwork: Bitmap? = null,
-    allowOptical: Boolean = true, backdrop: GlassBackdropAlignment? = null
+    allowOptical: Boolean = true, backdrop: GlassBackdropAlignment? = null,
+    allowNativeBackdrop: Boolean = false
 ): Modifier {
     if (!enabled) return this
     val quality = currentGlassQuality()
@@ -171,6 +172,10 @@ internal fun Modifier.opticalGlass(
         val art = if (optical && Build.VERSION.SDK_INT >= 33 && artwork != null &&
             artworkLensAllowed(size.width, size.height))
             OpticalShaders.artwork(artwork, size.width, size.height, corner, backdrop) else null
+        // Only explicitly selected small translucent panels may sample their
+        // actual platform backdrop. Never capture map pixels or blur content.
+        val nativeBackdrop = if (allowNativeBackdrop && artwork == null && optical && Build.VERSION.SDK_INT >= 37)
+            NativeBackdropGlass.create(size.width, size.height, corner) else null
         val rim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.32f),
             Color.White.copy(alpha = 0.045f), Color.White.copy(alpha = 0.11f)))
         val fill = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f),
@@ -178,7 +183,13 @@ internal fun Modifier.opticalGlass(
         // A failed native draw is not retried on every animation frame. A new
         // cache (size, artwork or quality change) can attempt the shader again.
         var nativeDrawFailed = false
+        var backdropDrawFailed = false
         onDrawBehind {
+            if (nativeBackdrop != null && !backdropDrawFailed && Build.VERSION.SDK_INT >= 37) {
+                drawIntoCanvas { canvas ->
+                    if (!NativeBackdropGlass.draw(canvas.nativeCanvas,nativeBackdrop)) backdropDrawFailed = true
+                }
+            }
             var rendered = false
             if (lens != null && !nativeDrawFailed) {
                 drawIntoCanvas { canvas ->
