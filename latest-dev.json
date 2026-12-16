@@ -1,9 +1,9 @@
 {
-  "versionCode": 179741775,
+  "versionCode": 179742983,
   "versionName": "3.3.0",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49777691408/LumaNAV-dev-3.3.0.apk",
-  "notes": "# What's New in This Update\n\n- Add sustained frame and battery measurements, Android Auto cadence and renderer integration gates\n\n- Add guarded public Android 37.2 native backdrop optics to floating dock and adaptive dock motion\n\n- Import explicit GPX route geometry as a distinct map reference without fabricated guidance\n\n- Prevent contrary-heading progress jumps before guidance update and cache segment geometry\n\n- Polish instrument typography and reduce shader churn and fractional refresh caps\n\n- Reject stale route responses and align media snapshot and Android Auto camera pacing\n\n- Align production music glass optics to the actual scene crop and adapt artwork workload\n\n- Generate Blender-derived native map depth volumes with adaptive screen-marker fallback\n\n- Cancel queued reroute on sustained verified route rejoin and document rendering gates\n\n- Add real controlled live-source AGSL refraction preview with drag and A/B toggle",
-  "commit": "030c09976d78ca81adb855fa8f729728c4dd7cc8",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49814693173/LumaNAV-dev-3.3.0.apk",
+  "notes": "# What's New in This Update\n\n- Restore driving camera follow, stabilize marker and refine compact instrument layouts\n\n- Close reroute evidence gap, reject duplicate fix evidence and hide stale guidance estimates\n\n- Add sustained frame and battery measurements, Android Auto cadence and renderer integration gates\n\n- Add guarded public Android 37.2 native backdrop optics to floating dock and adaptive dock motion\n\n- Import explicit GPX route geometry as a distinct map reference without fabricated guidance\n\n- Prevent contrary-heading progress jumps before guidance update and cache segment geometry\n\n- Polish instrument typography and reduce shader churn and fractional refresh caps\n\n- Reject stale route responses and align media snapshot and Android Auto camera pacing\n\n- Align production music glass optics to the actual scene crop and adapt artwork workload\n\n- Generate Blender-derived native map depth volumes with adaptive screen-marker fallback",
+  "commit": "a48c57cf9fbb55aa25fa9968270eaa737c42ae07",
   "channel": "development",
-  "buildNumber": "829"
+  "buildNumber": "832"
 }
