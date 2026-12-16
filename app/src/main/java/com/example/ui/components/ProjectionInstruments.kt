@@ -104,7 +104,11 @@ internal fun ProjectionGuidance(telemetry: VehicleTelemetry, navigating: Boolean
             else minOf(availableWidth * 0.68f, availableHeight * (if (compact) 0.36f else 0.40f),
                 if (large) 126.dp else 106.dp)
         val distance = telemetry.nextTurnDistanceLabel.takeUnless { it.isBlank() || it == "--" }
-        val instruction = telemetry.nextTurnInstruction.ifBlank { telemetry.nextTurnRoad }
+        val fullInstruction = telemetry.nextTurnInstruction.ifBlank { telemetry.nextTurnRoad }
+        // Native lookahead is appended by the route engine. Keep the immediate
+        // maneuver visually primary; never split third-party notification text.
+        val instruction = if (externalGuidance) fullInstruction else fullInstruction.substringBefore(" · then ")
+        val following = if (externalGuidance) "" else fullInstruction.substringAfter(" · then ", "")
         val presentation = ProjectionGuidancePolicy.resolve(navigating, externalGuidance, sourceLabel, instruction, distance)
         val live = telemetry.hasTrustedMapPosition
         val arrow: @Composable () -> Unit = {
@@ -134,7 +138,13 @@ internal fun ProjectionGuidance(telemetry: VehicleTelemetry, navigating: Boolean
                     fontSize = if (compact) 12.sp else if (label.isBlank()) 20.sp else 16.sp,
                     maxLines = if (availableHeight < 82.dp) 1 else 2, overflow = TextOverflow.Ellipsis,
                     textAlign = if (horizontal) TextAlign.Start else TextAlign.Center)
-                if (!compact && live && availableHeight >= 220.dp) {
+                if (following.isNotBlank() && live && availableHeight >= (if (horizontal) 110.dp else 190.dp)) {
+                    Text("THEN  $following", color = accent.copy(alpha = .85f),
+                        fontWeight = FontWeight.Medium, fontSize = 12.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        textAlign = if (horizontal) TextAlign.Start else TextAlign.Center)
+                }
+                if (following.isBlank() && !compact && live && availableHeight >= 220.dp) {
                     com.example.data.maps.RoadIdentityPolicy.shield(instruction)?.let { shield ->
                         Text(shield, color = accent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
                     }
