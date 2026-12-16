@@ -1,9 +1,9 @@
 {
-  "versionCode": 179739062,
+  "versionCode": 179739877,
   "versionName": "3.3.0",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49707645214/LumaNAV-dev-3.3.0.apk",
-  "notes": "# What's New in This Update\n\n- Test shared marker transform at cardinal bearings\n\n- Document resource adaptations and multi-device visual validation gates\n\n- Render the horizontal elastic lens in a fixed canvas while preserving RTL and rail behavior\n\n- Reuse progress brush across frames and label the known release accurately\n\n- Reuse vehicle coordinate transform across all native marker vertices\n\n- Polish actual OTA progress with fixed-size drawing, accessible state and build-aware notes\n\n- Stage the legacy splash mark and wordmark with one bounded native timeline\n\n- Refine floating dock with capped width and stable icon motion; distinguish OTA dismissals by build code\n\n- Record reviewed creative vault resources and implementation limits\n\n- Retarget interrupted orientation chrome with a damped native spring",
-  "commit": "295316a8f626339d60ad428cc9ee17d3f2c9ab6b",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49726358385/LumaNAV-dev-3.3.0.apk",
+  "notes": "# What's New in This Update\n\n- Preserve provider low-zoom highway layers in wireframe\n\n- Preserve provider low-zoom highway layers in wireframe\n\n- Reduce harsh glass outlines and preserve directional specular edge\n\n- Rebalance portrait ambient map and guidance without raising frame budget\n\n- Rebalance portrait HUD speed map and guidance panels\n\n- Improve instrument sizing and arc contrast within existing fit limits\n\n- Increase native vehicle volume footprint without increasing part count\n\n- Test road hierarchy, ambient budget and non-road exclusion\n\n- Define restrained cyan road hierarchy for projection and ambient maps\n\n- Increase road label legibility and vehicle marker size; classify wireframe road hierarchy",
+  "commit": "18e7e94fefe8f88e16513ee9467c4dbee9f7ee10",
   "channel": "development",
-  "buildNumber": "753"
+  "buildNumber": "764"
 }
