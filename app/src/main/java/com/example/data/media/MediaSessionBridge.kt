@@ -94,8 +94,8 @@ class MediaSessionBridge(private val context: Context) {
             )?.filter { it.packageName != context.packageName }.orEmpty()
 
             val owner = mediaKeyOwner(manager)
-            val playing = controllers.filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-            val buffering = controllers.filter { it.playbackState?.state == PlaybackState.STATE_BUFFERING }
+            val playing = controllers.filter { playbackStateCode(it) == PlaybackState.STATE_PLAYING }
+            val buffering = controllers.filter { playbackStateCode(it) == PlaybackState.STATE_BUFFERING }
             // A buffering player must not steal the displayed session from a
             // genuinely playing player, even when it last held the system key.
             fun preferred(candidates: List<MediaController>): MediaController? =
@@ -118,9 +118,14 @@ class MediaSessionBridge(private val context: Context) {
         }.getOrNull()
     }
 
-    private fun hasTitle(controller: MediaController): Boolean =
-        !controller.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank() ||
-            !controller.metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE).isNullOrBlank()
+    private fun hasTitle(controller: MediaController): Boolean = runCatching {
+        val metadata = controller.metadata
+        !metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank() ||
+            !metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE).isNullOrBlank()
+    }.getOrDefault(false)
+
+    private fun playbackStateCode(controller: MediaController): Int? =
+        runCatching { controller.playbackState?.state }.getOrNull()
 
     private fun mediaKeyOwner(manager: MediaSessionManager?): MediaSession.Token? =
         if (Build.VERSION.SDK_INT >= 33) runCatching { manager?.mediaKeyEventSession }.getOrNull() else null
@@ -193,7 +198,7 @@ class MediaSessionBridge(private val context: Context) {
             cachedArtworkGeneration = -1
             return null
         }
-        val metadata = controller.metadata
+        val metadata = runCatching { controller.metadata }.getOrNull()
         val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)?.trim().takeUnless { it.isNullOrBlank() }
             ?: metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)?.trim().takeUnless { it.isNullOrBlank() }
             ?: "Media session"
@@ -208,7 +213,7 @@ class MediaSessionBridge(private val context: Context) {
         // Zero means unknown; never manufacture a one-second duration.
         val durationSec = if (durationMs > 0L) (durationMs / 1000L).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt() else 0
 
-        val pb = controller.playbackState
+        val pb = runCatching { controller.playbackState }.getOrNull()
         val isPlaying = pb?.state == PlaybackState.STATE_PLAYING ||
             pb?.state == PlaybackState.STATE_BUFFERING
         val basePosMs = pb?.position ?: PlaybackState.PLAYBACK_POSITION_UNKNOWN

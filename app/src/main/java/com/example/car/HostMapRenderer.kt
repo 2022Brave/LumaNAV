@@ -179,7 +179,10 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         lastBudgetCheck = now
         val power = context.getSystemService(PowerManager::class.java)
         val constrained = power?.isPowerSaveMode == true || (android.os.Build.VERSION.SDK_INT >= 29 && (power?.currentThermalStatus ?: 0) >= 2)
-        val target = if (constrained) 30 else 60
+        val memory = context.getSystemService(android.app.ActivityManager::class.java)
+        val lowRam = memory?.isLowRamDevice == true
+        val hostHz = display?.display?.refreshRate?.takeIf { it.isFinite() && it >= 1f }?.toInt() ?: 60
+        val target = minOf(hostHz, if (constrained || lowRam) 30 else 60).coerceAtLeast(1)
         if (target != appliedFps) {
             native.setMaximumFps(target)
             appliedFps = target

@@ -112,8 +112,14 @@ class PreparedRoute internal constructor(private val route: List<Pair<Double, Do
             if (allowedFraction != null && candidate.progressFraction in allowedFraction && better(candidate, local)) local = candidate
         }
         val global = best ?: return null
-        return local?.takeIf { it.distanceToRouteMeters <= 25.0 &&
-            it.distanceToRouteMeters <= global.distanceToRouteMeters + 8.0 } ?: global
+        return local?.takeIf {
+            val directionContradicts = (it.headingErrorDegrees ?: 0.0) >= 135.0 &&
+                (global.headingErrorDegrees ?: 180.0) <= 60.0 &&
+                global.distanceToRouteMeters <= 25.0 &&
+                global.distanceToRouteMeters <= it.distanceToRouteMeters + 8.0
+            it.distanceToRouteMeters <= 25.0 &&
+                it.distanceToRouteMeters <= global.distanceToRouteMeters + 8.0 && !directionContradicts
+        } ?: global
     }
 }
 

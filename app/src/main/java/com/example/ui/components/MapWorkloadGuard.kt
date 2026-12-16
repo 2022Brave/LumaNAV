@@ -11,8 +11,14 @@ internal class MapWorkloadGuard {
         fun limitedFps(requested: Int): Int = if (requested > 60) 60 else minOf(45, requested)
     }
     fun observe(sample: MapCadenceSummary, requested: Int, now: Long): Boolean {
-        if (sample.intervals < 8 || requested < 60 || !sample.p95Ms.isFinite() ||
-            !sample.callbacksPerSecond.isFinite()) return limited
+        if (requested < 60) {
+            // A thermal/power cap already sheds work. Do not accumulate stale
+            // evidence from a previous higher refresh profile.
+            poor = 0; good = 0; lastSampleAt = null
+            return limited
+        }
+        if (sample.intervals < 8 || !sample.p95Ms.isFinite() ||
+            !sample.callbacksPerSecond.isFinite() || sample.callbacksPerSecond < 0.0 || sample.p95Ms < 0.0) return limited
         if (lastSampleAt?.let { now <= it || now - it > 15_000L } == true) {
             poor = 0
             good = 0

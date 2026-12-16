@@ -14,6 +14,17 @@ class MapWorkloadGuardTest {
         repeat(3) { assertTrue(guard.observe(fast,120,35000L+it*1000L)) }
         assertFalse(guard.observe(fast,120,38000))
     }
+    @Test fun lowPowerProfileBreaksPoorCadenceSequence() {
+        val guard = MapWorkloadGuard()
+        val slow = MapCadenceSummary(30, 25.0, 40.0)
+        assertFalse(guard.observe(slow, 120, 1000L))
+        assertFalse(guard.observe(slow, 120, 2000L))
+        assertFalse(guard.observe(slow, 30, 3000L))
+        assertFalse(guard.observe(slow, 120, 4000L))
+        assertFalse(guard.observe(slow, 120, 5000L))
+        assertTrue(guard.observe(slow, 120, 6000L))
+    }
+
     @Test fun limitedBudgetMatchesDeviceCapacity() {
         assertEquals(60, MapWorkloadGuard.limitedFps(120))
         assertEquals(45, MapWorkloadGuard.limitedFps(60))

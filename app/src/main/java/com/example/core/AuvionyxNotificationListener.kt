@@ -72,8 +72,12 @@ object LiveGoogleMapsSyncBridge {
             .filter { sbn -> PROVIDERS.containsKey(sbn.packageName) &&
                 isNavigationCandidate(sbn.isOngoing, sbn.notification.category) }
             .mapNotNull { sbn ->
-                parseNotification(sbn.packageName, sbn.notification)?.copy(updatedAtMs = sbn.postTime)
-                    ?.let { ExternalNavigationCandidate(sbn.key, it) }
+                // One malformed vendor notification must not discard valid
+                // guidance from a different provider in the same snapshot.
+                runCatching {
+                    parseNotification(sbn.packageName, sbn.notification)?.copy(updatedAtMs = sbn.postTime)
+                        ?.let { ExternalNavigationCandidate(sbn.key, it) }
+                }.getOrNull()
             }.toList()
         val selected = ExternalNavigationSelection.select(candidates, selectedNavigationKey, postedKey)
         selectedNavigationKey = selected?.key
