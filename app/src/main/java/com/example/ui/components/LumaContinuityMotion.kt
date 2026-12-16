@@ -41,7 +41,12 @@ internal fun rememberLumaContinuityMotion(wide: Boolean, allowed: Boolean): Stat
             // Continue the interrupted animation from its existing visual progress.
             if (progress.value >= 0.999f) progress.snapTo(0f)
             val duration = (LumaContinuityPolicy.durationMs * (1f - progress.value)).toInt().coerceIn(80, LumaContinuityPolicy.durationMs)
-            progress.animateTo(1f, tween(duration, easing = LumaMotion.LaminarEasing))
+            // Keep the brand easing on the first transition. An interrupted
+            // transition settles with a critically damped spring instead.
+            val interrupted = progress.value > 0.001f
+            progress.animateTo(1f, if (interrupted)
+                androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 420f)
+            else tween(duration, easing = LumaMotion.LaminarEasing))
         } else progress.snapTo(1f)
     }
     return progress.asState()
