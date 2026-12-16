@@ -39,8 +39,8 @@ internal fun ProjectionSpeed(speed: Int, unit: String, accent: Color, warning: S
     BoxWithConstraints(modifier.testTag("hud_speedometer"), contentAlignment = Alignment.Center) {
         val digits = if (speed >= 0) speed.toString() else "—"
         val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-        val fit = minOf(maxWidth.value * 0.96f / (3f * 0.60f),
-            maxHeight.value * (if (warning.isBlank() && speed >= 0) 0.73f else 0.56f), 200f)
+        val fit = ProjectionGaugeFit.maximumFont(maxWidth.value, maxHeight.value, arcMaximum != null,
+            warning.isNotBlank() || speed < 0)
         val textSize = minOf(fit, fit * 0.95f * scale.coerceIn(0.85f, 1.2f)) / fontScale
         val numberSize = textSize.coerceAtLeast(12f).sp
         val arcDiameter = minOf(maxWidth, maxHeight)
@@ -80,7 +80,8 @@ internal fun ProjectionSpeed(speed: Int, unit: String, accent: Color, warning: S
                 fontSize = numberSize, lineHeight = numberSize, maxLines = 1, softWrap = false,
                 style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum", shadow = if (glow > 0f)
                     Shadow(accent.copy(alpha = 0.5f * glow), Offset.Zero, 9f * glow) else null))
-            Text(unit, color = accent, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            Text(unit, color = accent, style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold, maxLines = 1)
             if (warning.isBlank() && speed < 0 && status != null && showSpeedStatus)
                 Text(status, color = accent.copy(alpha = 0.82f), fontSize = 10.sp, maxLines = 1)
             if (warning.isNotBlank()) Text(warning, color = accent, fontSize = 10.sp,

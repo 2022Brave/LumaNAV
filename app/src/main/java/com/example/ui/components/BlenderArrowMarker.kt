@@ -16,10 +16,10 @@ import kotlin.math.roundToInt
  * Not a world-depth-integrated 3D layer: the map still owns location and rotation.
  * No additional GL context, model animation loop or per-GPS-tick mesh rendering.
  */
-internal object BlenderVehicleMarker {
+internal object BlenderArrowMarker {
     private data class V(val x: Float, val y: Float, val z: Float)
     private data class Triangle(val a: V, val b: V, val c: V, val color: Int) {
-        val depth = (-.55f * (a.y+b.y+c.y) + .835f * (a.z+b.z+c.z)) / 3f
+        val depth = (a.z+b.z+c.z) / 3f
     }
 
     @Volatile private var cached: Bitmap? = null
@@ -28,14 +28,14 @@ internal object BlenderVehicleMarker {
         cached?.takeUnless { it.isRecycled }?.let { return it }
         if (unavailable) return null
         val bitmap = runCatching {
-            val raw = context.assets.open("luma_vehicle.json").use {
+            val raw = context.assets.open("luma_arrow.json").use {
                 require(it.available() in 1..400_000)
                 it.bufferedReader().readText()
             }
             val obj = JSONObject(raw)
-            require(obj.getInt("version") == 1)
+            require(obj.getInt("version") == 1 && obj.getString("kind") == "navigation-arrow")
             val source = obj.getJSONArray("triangles")
-            require(source.length() in 1..1200)
+            require(source.length() in 1..64)
             fun vertex(a: JSONArray): V {
                 require(a.length() == 3)
                 val x = a.getDouble(0).toFloat()
@@ -65,15 +65,24 @@ internal object BlenderVehicleMarker {
                 }
                 Triangle(a,b,c,Color.rgb(component(0),component(1),component(2)))
             }.sortedBy { it.depth }
-            val width=88; val height=104
-            val hi = Bitmap.createBitmap(width*2,height*2,Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(hi).apply { scale(2f,2f) }
+            val width=64; val height=72
+            val hi = Bitmap.createBitmap(width*3,height*3,Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(hi).apply { scale(3f,3f) }
             val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-            canvas.drawOval(18f,17f,70f,94f,paint.apply { color=Color.argb(85,0,0,0) })
-            canvas.drawOval(18f,13f,70f,90f,paint.apply { color=Color.argb(68,0,217,245) })
             val path=Path()
-            fun px(v: V)=44f+v.x*25f
-            fun py(v: V)=57f-v.y*18f-v.z*12f
+            fun px(v: V)=32f+v.x*23f
+            fun py(v: V)=39f-v.y*19f
+            // Thin dark separation rim, not a large glow or a car silhouette.
+            val outline = Path().apply {
+                moveTo(32f,7.65f); lineTo(8.54f,58.38f)
+                lineTo(32f,48.88f); lineTo(55.46f,58.38f); close()
+            }
+            paint.color=Color.rgb(5,22,29)
+            paint.style=Paint.Style.STROKE
+            paint.strokeWidth=3.5f
+            paint.strokeJoin=Paint.Join.ROUND
+            canvas.drawPath(outline,paint)
+            paint.style=Paint.Style.FILL
             for (triangle in triangles) {
                 path.reset()
                 path.moveTo(px(triangle.a),py(triangle.a))

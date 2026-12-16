@@ -21,7 +21,9 @@ internal class NavigationFramingPolicy {
 
     fun profile(active: Boolean, speedKmh: Int?, turnMeters: Double?, hasTravelBearing: Boolean,
         ambient: Boolean, buildings: Boolean, wireframe: Boolean, forward: Boolean): Profile {
-        val moving = active && speedKmh != null && speedKmh in 5..300 && hasTravelBearing
+        // Speed controls zoom even if a valid course briefly disappears.
+        // Course is still required for directional camera offset.
+        val moving = active && speedKmh != null && speedKmh in 5..300
         if (!active || !moving) {
             highway = false; junction = false
             return Profile(if (ambient) 15.6 else if (wireframe) 15.8 else 16.2,
@@ -31,12 +33,14 @@ internal class NavigationFramingPolicy {
         junction = turnMeters != null && turnMeters.isFinite() && turnMeters >= 0 &&
             turnMeters <= if (junction) 260.0 else 180.0
         val zoom = when {
+            junction && fast -> 15.8
             junction -> 17.1
-            fast -> 14.8
+            fast -> 14.1
             else -> 16.0
         }
         val tilt = if (ambient || wireframe) 0.0 else if (junction) 30.0 else if (fast) 42.0 else 36.0
-        val ahead = if (!forward || ambient) 0.0 else if (junction) 18.0 else if (fast) 85.0 else 35.0
+        val ahead = if (!forward || ambient || !hasTravelBearing) 0.0
+            else if (junction) 18.0 else if (fast) 100.0 else 35.0
         return Profile(zoom, tilt, ahead)
     }
 

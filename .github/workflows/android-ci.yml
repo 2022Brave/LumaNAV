@@ -124,17 +124,17 @@ jobs:
             } >> "$GITHUB_ENV"
           fi
 
-      - name: Cache generated Blender vehicle assets
-        id: vehicle-cache
+      - name: Cache generated Blender arrow assets
+        id: arrow-cache
         uses: actions/cache@v4
         with:
           path: |
-            app/src/main/assets/luma_vehicle.glb
-            app/src/main/assets/luma_vehicle.json
-          key: lumanav-blender-vehicle-v1-${{ runner.os }}-${{ hashFiles('tools/blender/generate_luma_vehicle.py') }}
+            app/src/main/assets/luma_arrow.glb
+            app/src/main/assets/luma_arrow.json
+          key: lumanav-blender-arrow-v1-${{ runner.os }}-${{ hashFiles('tools/blender/generate_luma_arrow.py') }}
 
-      - name: Generate original vehicle mesh
-        if: steps.vehicle-cache.outputs.cache-hit != 'true'
+      - name: Generate original arrow mesh
+        if: steps.arrow-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -142,28 +142,24 @@ jobs:
           sudo apt-get install -y --no-install-recommends blender python3-numpy
           blender --background --factory-startup --python-exit-code 1 --python-expr 'import numpy; print("Blender NumPy:", numpy.__version__)'
           mkdir -p app/src/main/assets
-          blender --background --factory-startup --python-exit-code 1 --python tools/blender/generate_luma_vehicle.py -- app/src/main/assets/luma_vehicle.glb
+          blender --background --factory-startup --python-exit-code 1 --python tools/blender/generate_luma_arrow.py -- app/src/main/assets/luma_arrow.glb
 
-      - name: Validate vehicle assets
+      - name: Validate arrow assets
         shell: bash
         run: |
           python3 - <<'PY'
           import json, pathlib, math, struct
           root = pathlib.Path("app/src/main/assets")
-          data = (root / "luma_vehicle.json").read_bytes()
+          data = (root / "luma_arrow.json").read_bytes()
           assert 0 < len(data) <= 400_000
           mesh = json.loads(data)
-          assert mesh["version"] == 1 and 0 < len(mesh["triangles"]) <= 1200
-          assert 0 < len(mesh["volumes"]) <= 24
-          for v in mesh["volumes"]:
-              assert 3 <= len(v["ring"]) <= 32 and 0 <= v["base"] < v["height"] <= 3
-              assert all(len(p) == 2 and all(math.isfinite(x) and abs(x) <= 4 for x in p) for p in v["ring"])
-              assert len(v["color"]) == 7 and v["color"][0] == "#" 
+          assert mesh["version"] == 1 and mesh["kind"] == "navigation-arrow"
+          assert 0 < len(mesh["triangles"]) <= 64
           for points, color in mesh["triangles"]:
               assert len(points) == 3 and all(len(p) == 3 for p in points)
               assert all(math.isfinite(v) and -10 <= v <= 10 for p in points for v in p)
               assert len(color) == 3 and all(math.isfinite(v) and 0 <= v <= 1 for v in color)
-          glb = (root / "luma_vehicle.glb").read_bytes()
+          glb = (root / "luma_arrow.glb").read_bytes()
           assert len(glb) >= 12 and glb[:4] == b"glTF"
           assert struct.unpack_from("<II", glb, 4) == (2, len(glb))
           print(f"Validated {len(mesh['triangles'])} Blender triangles and GLB 2.0")
@@ -201,9 +197,10 @@ jobs:
           python3 - "$APK" <<'PY'
           import sys, zipfile
           with zipfile.ZipFile(sys.argv[1]) as apk:
-              required = {"assets/luma_vehicle.glb", "assets/luma_vehicle.json",
+              required = {"assets/luma_arrow.glb", "assets/luma_arrow.json",
                           "assets/licenses/manrope-OFL.txt"}
-              assert required <= set(apk.namelist()), "Generated vehicle or license missing from APK"
+              assert required <= set(apk.namelist()), "Generated arrow or license missing from APK"
+              assert not {"assets/luma_vehicle.glb", "assets/luma_vehicle.json"} & set(apk.namelist()), "Retired car model must not be packaged"
           PY
           APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           "$APKSIGNER" verify --verbose --print-certs "$APK"

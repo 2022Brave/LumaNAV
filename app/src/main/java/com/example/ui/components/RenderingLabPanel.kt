@@ -182,12 +182,12 @@ internal fun RenderingLabPanel(parked: Boolean, accent: Color) {
             if (sampling) Text("Sampling for $sampleSeconds seconds in foreground…", color = TextSecondary,
                 style = MaterialTheme.typography.bodySmall)
             Text(timing, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-            Text("Live Blender mesh", color = GlassWhite, style = MaterialTheme.typography.titleSmall)
+            Text("Live Blender arrow", color = GlassWhite, style = MaterialTheme.typography.titleSmall)
             Text("Actual model geometry with a depth buffer. Foreground preview only; no extra renderer in driving mode.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
             TextButton(enabled = eligible, onClick = { meshPreview = !meshPreview; preview = false; effect = false; glassPreview = false }) {
-                Text(if (meshPreview) "Close 3D model" else "Open interactive 3D model", color = accent)
+                Text(if (meshPreview) "Close 3D arrow" else "Open interactive 3D arrow", color = accent)
             }
-            if (eligible && meshPreview) LiveVehicleMeshPreview(Modifier.fillMaxWidth().height(220.dp))
+            if (eligible && meshPreview) LiveArrowMeshPreview(Modifier.fillMaxWidth().height(220.dp))
             Text("Live background refraction", color = GlassWhite, style = MaterialTheme.typography.titleSmall)
             Text("Drag the actual GPU source underneath the fixed lens. No screenshots or blurred foreground controls.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
             TextButton(enabled = eligible, onClick = { glassPreview = !glassPreview; glassEnabled = false; meshPreview = false; preview = false; effect = false }) {
