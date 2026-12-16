@@ -350,11 +350,11 @@ fun HudScreen(
                         }
                     }
                 } else {
-                    Box(Modifier.weight(if (showRibbon) 0.85f else 1.25f).fillMaxWidth(), contentAlignment = portraitAlignment) {
+                    Box(Modifier.weight(if (showRibbon) 1.05f else 1.35f).fillMaxWidth(), contentAlignment = portraitAlignment) {
                         speed(Modifier.fillMaxWidth(if (speedPosition == HudPosition.CENTER) 1f else 0.86f).fillMaxHeight())
                     }
-                    if (showRibbon) ribbon(Modifier.weight(if (isNavigating) 1.9f else 2.1f).fillMaxWidth())
-                    if (isNavigating) guidance(Modifier.weight(1f).fillMaxWidth())
+                    if (showRibbon) ribbon(Modifier.weight(if (isNavigating) 2.15f else 2.35f).fillMaxWidth())
+                    if (isNavigating) guidance(Modifier.weight(1.15f).fillMaxWidth())
                 }
                 ProjectionJourney(telemetry, isNavigating, hudConfig.showEta, hudConfig.showJourneyProgress, hudAccent,
                     useMetricUnits = settings.useMetricUnits)
