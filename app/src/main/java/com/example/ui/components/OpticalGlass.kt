@@ -74,8 +74,8 @@ half4 main(float2 p) {
     // Keep the centre quiet and concentrate the specular light at the curved rim.
     float fresnel = edge * edge;
     float a = clamp(0.018 + 0.026 * sheen + fresnel * (0.055 + lit * 0.19) +
-        crest * (0.065 + lit * 0.26 + opposite * 0.05) + innerCrest * lit * 0.085 +
-        returnRim * opposite * 0.055, 0.0, 0.50);
+        crest * (0.035 + lit * 0.18 + opposite * 0.025) + innerCrest * lit * 0.085 +
+        returnRim * opposite * 0.035, 0.0, 0.42);
     float3 rgb = mix(float3(0.72, 0.76, 0.79), tint, 0.12);
     rgb = mix(rgb, float3(0.98, 1.0, 1.0), clamp(lit * edge + crest * 0.45, 0.0, 1.0));
     return half4(half3(rgb * a), half(a));
@@ -163,8 +163,8 @@ internal fun Modifier.opticalGlass(
         val art = if (optical && Build.VERSION.SDK_INT >= 33 && artwork != null &&
             artworkLensAllowed(size.width, size.height))
             OpticalShaders.artwork(artwork, size.width, size.height, corner) else null
-        val rim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.48f),
-            Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.18f)))
+        val rim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.32f),
+            Color.White.copy(alpha = 0.045f), Color.White.copy(alpha = 0.11f)))
         val fill = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f),
             Color.White.copy(alpha = 0.035f), Color.Transparent))
         // A failed native draw is not retried on every animation frame. A new
@@ -188,7 +188,7 @@ internal fun Modifier.opticalGlass(
                 drawRoundRect(fill, cornerRadius = CornerRadius(corner))
                 // Match the optical treatment without a runtime shader on lower
                 // performance devices. Keep the thin rim inside the clip.
-                val stroke = 1.dp.toPx().coerceAtMost(size.minDimension / 2f)
+                val stroke = 0.7.dp.toPx().coerceAtMost(size.minDimension / 2f)
                 if (stroke > 0f) {
                     val inset = stroke / 2f
                     drawRoundRect(rim, topLeft = androidx.compose.ui.geometry.Offset(inset, inset),

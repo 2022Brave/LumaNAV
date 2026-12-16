@@ -40,14 +40,14 @@ internal fun ProjectionSpeed(speed: Int, unit: String, accent: Color, warning: S
         val digits = if (speed >= 0) speed.toString() else "—"
         val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
         val fit = minOf(maxWidth.value * 0.96f / (3f * 0.60f),
-            maxHeight.value * (if (warning.isBlank() && speed >= 0) 0.73f else 0.56f), 180f)
+            maxHeight.value * (if (warning.isBlank() && speed >= 0) 0.73f else 0.56f), 200f)
         val textSize = minOf(fit, fit * 0.95f * scale.coerceIn(0.85f, 1.2f)) / fontScale
         val numberSize = textSize.coerceAtLeast(12f).sp
         val arcDiameter = minOf(maxWidth, maxHeight)
         // Capture the constraints in the Box scope before entering ColumnScope.
         val showSpeedStatus = maxHeight >= 100.dp
         if (arcMaximum != null && arcDiameter >= 64.dp) Canvas(Modifier.size(arcDiameter)) {
-            val stroke = (arcDiameter.value * 0.028f).coerceIn(4f, 9f).dp.toPx()
+            val stroke = (arcDiameter.value * 0.032f).coerceIn(4.5f, 10f).dp.toPx()
             val inset = stroke * 1.7f
             val diameter = size.width - 2 * inset
             if (diameter <= 0f) return@Canvas
@@ -100,9 +100,9 @@ internal fun ProjectionGuidance(telemetry: VehicleTelemetry, navigating: Boolean
         // Landscape/short portrait panels need a horizontal instruction strip rather
         // than stacking a tall arrow above text. Reserve width for two readable lines.
         val horizontal = availableWidth >= 220.dp && availableHeight < 180.dp
-        val arrowSize = if (horizontal) minOf(availableWidth * 0.24f, availableHeight * 0.75f, 72.dp)
+        val arrowSize = if (horizontal) minOf(availableWidth * 0.24f, availableHeight * 0.75f, 84.dp)
             else minOf(availableWidth * 0.68f, availableHeight * (if (compact) 0.36f else 0.40f),
-                if (large) 126.dp else 106.dp)
+                if (large) 148.dp else 120.dp)
         val distance = telemetry.nextTurnDistanceLabel.takeUnless { it.isBlank() || it == "--" }
         val fullInstruction = telemetry.nextTurnInstruction.ifBlank { telemetry.nextTurnRoad }
         // Native lookahead is appended by the route engine. Keep the immediate

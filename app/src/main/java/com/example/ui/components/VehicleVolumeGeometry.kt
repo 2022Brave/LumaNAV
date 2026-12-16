@@ -10,7 +10,7 @@ internal object VehicleVolumeGeometry {
         // One transform per vehicle update instead of repeating trigonometry
         // for every polygon vertex. Preserve the same closed native volumes.
         val latitudeCos = cos(Math.toRadians(lat))
-        val scale = (2.0.pow(16.0 - zoom) * latitudeCos).coerceIn(0.35, 3.5)
+        val scale = (1.30 * 2.0.pow(16.0 - zoom) * latitudeCos).coerceIn(0.35, 3.5)
         val angle = Math.toRadians(bearing.toDouble())
         val courseCos = cos(angle)
         val courseSin = sin(angle)
