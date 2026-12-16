@@ -98,7 +98,8 @@ fun AodScreen(
     modifier: Modifier = Modifier,
     overspeedThresholdKmh: Int = 0,
     externalGuidance: Boolean = false,
-    navigationSourceLabel: String? = null
+    navigationSourceLabel: String? = null,
+    routeProgressFraction: Double = telemetry.journeyProgress.toDouble()
 ) {
     val isLandscapeWide = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val reducedMotion = LocalAuvionyxMotion.current.reducedMotion
@@ -155,6 +156,7 @@ fun AodScreen(
                     if (aodStyle == AodStyle.MAP) NativeMapLibreView(
                         currentLocation = currentLocation,
                         routePoints = routePoints.takeIf { isNavigating && !externalGuidance }.orEmpty(),
+                        routeProgressFraction = routeProgressFraction,
                         headingDegrees = headingDegrees,
                         accent = accent,
                         travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing && live },

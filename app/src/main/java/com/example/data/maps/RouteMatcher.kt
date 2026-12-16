@@ -56,6 +56,30 @@ class PreparedRoute internal constructor(private val route: List<Pair<Double, Do
             longitudeDelta(a.second + longitudeDelta(b.second - a.second) * t)
     }
 
+    /** Remaining route only, starting at the accepted geometric progress.
+     * Never independently snap the current GPS observation to another leg.
+     * Distance interpolation preserves uneven vertex spacing and loop order. */
+    fun remainingPoints(fraction: Double): List<Pair<Double, Double>> {
+        if (!fraction.isFinite() || fraction !in 0.0..1.0 || fraction >= 1.0) return emptyList()
+        if (fraction == 0.0) return route
+        val distance = fraction * lengthMeters
+        // Upper bound also skips consecutive vertices at the same distance.
+        var lo = 1
+        var hi = cumulative.size
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (cumulative[mid] <= distance) lo = mid + 1 else hi = mid
+        }
+        if (lo >= route.size) return emptyList()
+        val start = pointAtFraction(fraction)
+        return buildList(route.size - lo + 1) {
+            add(start)
+            for (i in lo until route.size) {
+                if (route[i] != last()) add(route[i])
+            }
+        }.takeIf { it.size >= 2 }.orEmpty()
+    }
+
     fun match(latitude: Double, longitude: Double, preferredFraction: Double? = null,
         allowedFraction: ClosedFloatingPointRange<Double>? = null,
         travelBearing: Int? = null): RouteMatch? {

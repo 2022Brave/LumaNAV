@@ -739,7 +739,8 @@ fun MapsScreen(
     val mapSlot = rememberMovableSlot<Unit> {
         NativeMapLibreView(
             currentLocation = mapsPulse.currentLatLon,
-            routePoints = mapsPulse.routePolylineGeo,
+            routePoints = mapsPulse.routePolylineGeo.takeUnless { mapsPulse.isExternalGoogleMapsSyncActive }.orEmpty(),
+            routeProgressFraction = mapsPulse.routeProgressFraction,
             headingDegrees = telemetry.headingDegrees,
             travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing },
             livePosition = telemetry.hasTrustedMapPosition,

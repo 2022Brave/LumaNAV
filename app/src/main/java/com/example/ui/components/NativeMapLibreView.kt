@@ -23,6 +23,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,6 +87,7 @@ import org.maplibre.geojson.Point
 private const val AUVIONYX_DARK_STYLE = "https://tiles.openfreemap.org/styles/dark"
 private const val ROUTE_SOURCE_ID = "auvionyx-live-route"
 private const val ROUTE_LAYER_ID = "auvionyx-live-route-line"
+private const val ROUTE_GLOW_LAYER_ID = "lumanav-route-ahead-glow"
 private const val REFERENCE_SOURCE_ID = "lumanav-imported-reference"
 private const val REFERENCE_LAYER_ID = "lumanav-imported-reference-line"
 private const val POSITION_SOURCE_ID = "auvionyx-live-position"
@@ -117,7 +120,8 @@ fun NativeMapLibreView(
     nextTurnDistance: String? = null,
     forwardLook: Boolean = false,
     projectionMode: Boolean = false,
-    referenceTracks: List<List<Pair<Double, Double>>> = emptyList()
+    referenceTracks: List<List<Pair<Double, Double>>> = emptyList(),
+    routeProgressFraction: Double = 0.0
 ) {
     val context = LocalContext.current
     val facing = LocalMapFacing.current ?: rememberMapFacing(travelBearing.takeIf { livePosition }, currentLocation,
@@ -416,10 +420,16 @@ fun NativeMapLibreView(
                 }
                 if (style.getSource(ROUTE_SOURCE_ID) == null) {
                     style.addSource(GeoJsonSource(ROUTE_SOURCE_ID, emptyFeatureCollection()))
+                    // One shared source for the halo and core. Neither can retain
+                    // travelled segments independently of the other.
+                    style.addLayer(LineLayer(ROUTE_GLOW_LAYER_ID, ROUTE_SOURCE_ID).withProperties(
+                        lineColor("#00D9F5"), lineWidth(16f), lineBlur(3f), lineOpacity(.32f),
+                        lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+                        visibility(Property.NONE)))
                     style.addLayer(
                         LineLayer(ROUTE_LAYER_ID, ROUTE_SOURCE_ID).withProperties(
                             lineColor("#00D9F5"),
-                            lineWidth(5.5f),
+                            lineWidth(8f),
                             lineCap(Property.LINE_CAP_ROUND),
                             lineJoin(Property.LINE_JOIN_ROUND)
                         )
@@ -565,23 +575,48 @@ fun NativeMapLibreView(
         retryToken += 1
     }
 
-    // Only rebuild the full route geometry when the route or style actually changes.
+    // Prepare the route once per replacement, then trim only from the accepted
+    // along-route fraction. No new GPS matching, per-frame loop, or style reload.
+    val latestRouteRenderState by rememberUpdatedState(routePoints to routeProgressFraction)
     LaunchedEffect(loadedStyle, routePoints) {
         val style = loadedStyle ?: return@LaunchedEffect
         if (mapLifecycle.isDestroyed) return@LaunchedEffect
-        val routeSource = style.getSourceAs<GeoJsonSource>(ROUTE_SOURCE_ID)
-
-        // Build large geometry off main; apply only to the current native style on main.
-        val features = withContext(Dispatchers.Default) {
-            val valid = routePoints.size >= 2 && routePoints.all { (lat, lon) ->
-                lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0
+        val routeSource = style.getSourceAs<GeoJsonSource>(ROUTE_SOURCE_ID) ?: return@LaunchedEffect
+        // Clear the old geometry immediately when a reroute or destination changes.
+        routeSource.setGeoJson(emptyFeatureCollection())
+        val prepared = withContext(Dispatchers.Default) {
+            com.example.data.maps.RouteMatcher.prepare(routePoints)
+        } ?: return@LaunchedEffect
+        snapshotFlow { latestRouteRenderState }.collectLatest { (geometry, fraction) ->
+            if (geometry != routePoints) return@collectLatest
+            val features = withContext(Dispatchers.Default) {
+                val remaining = prepared.remainingPoints(fraction)
+                if (remaining.size >= 2) FeatureCollection.fromFeatures(arrayOf(
+                    Feature.fromGeometry(LineString.fromLngLats(remaining.map { (lat,lon) ->
+                        Point.fromLngLat(lon,lat)
+                    }))))
+                else emptyFeatureCollection()
             }
-            if (valid) FeatureCollection.fromFeatures(arrayOf(
-                Feature.fromGeometry(LineString.fromLngLats(routePoints.map { (lat, lon) -> Point.fromLngLat(lon, lat) }))))
-            else emptyFeatureCollection()
+            if (!mapLifecycle.isDestroyed && loadedStyle === style && latestRouteRenderState.first == routePoints)
+                routeSource.setGeoJson(features)
         }
-        if (!mapLifecycle.isDestroyed && loadedStyle === style) routeSource?.setGeoJson(features)
-
+    }
+    // Static two-layer glow, with a lower-cost, thinner halo on AOD and
+    // constrained profiles. Paused/planned routes are deliberately muted.
+    val compactRouteGlow = ambientMode || legacyConstrained || performanceState.batterySaver ||
+        performanceState.thermalStatus >= 2 || workloadLimited
+    LaunchedEffect(loadedStyle, navigating, compactRouteGlow) {
+        val style = loadedStyle ?: return@LaunchedEffect
+        if (mapLifecycle.isDestroyed) return@LaunchedEffect
+        style.getLayerAs<LineLayer>(ROUTE_GLOW_LAYER_ID)?.setProperties(
+            visibility(if (navigating) Property.VISIBLE else Property.NONE),
+            lineWidth(if (compactRouteGlow) 12f else 18f),
+            lineBlur(if (compactRouteGlow) 1.5f else 3.5f),
+            lineOpacity(if (compactRouteGlow) .25f else .38f))
+        style.getLayerAs<LineLayer>(ROUTE_LAYER_ID)?.setProperties(
+            lineColor(if (navigating) "#00D9F5" else "#50828D"),
+            lineWidth(if (navigating) 8f else 3.5f),
+            lineOpacity(if (navigating) 1f else .65f))
     }
 
     LaunchedEffect(loadedStyle, referenceTracks) {
@@ -849,7 +884,7 @@ private fun applyLumaNavWireframe(style: Style, ambient: Boolean) {
             is FillLayer -> layer.setProperties(fillOpacity(0f))
             is RasterLayer -> layer.setProperties(visibility(Property.NONE))
             is SymbolLayer -> if (layer.id != "lumanav-bearing-layer") layer.setProperties(visibility(Property.NONE))
-            is LineLayer -> if (layer.id != ROUTE_LAYER_ID && layer.id != REFERENCE_LAYER_ID) {
+            is LineLayer -> if (layer.id != ROUTE_LAYER_ID && layer.id != ROUTE_GLOW_LAYER_ID && layer.id != REFERENCE_LAYER_ID) {
                 val road = RoadDisplayPolicy.wireframe(layer.id, ambient)
                 if (road == null) layer.setProperties(visibility(Property.NONE))
                 else layer.setProperties(

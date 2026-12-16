@@ -224,7 +224,9 @@ data class MapsAndPulseState(
     val isPitStopSearch: Boolean = false,
     val awaitingJourneyResume: Boolean = false,
     val routeRequested: Boolean = false,
-    val routeOffline: Boolean = false
+    val routeOffline: Boolean = false,
+    // Route geometry and accepted geometric progress are published together.
+    val routeProgressFraction: Double = 0.0
 )
 
 data class PermissionsSnapshot(
@@ -568,7 +570,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 state.copy(
                     isNavigating = true,
                     isExternalGoogleMapsSyncActive = true,
-                    routePolylineGeo = emptyList(),
+                    routePolylineGeo = emptyList(), routeProgressFraction = 0.0,
                     hasArrived = false,
                     routeRequested = false,
                     routeOffline = false,
@@ -599,7 +601,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         if (!_mapsPulse.value.isExternalGoogleMapsSyncActive) return
         _mapsPulse.update { state ->
             state.copy(isExternalGoogleMapsSyncActive = false, isNavigating = false,
-                navigationSourceLabel = null, routes = emptyList(), routePolylineGeo = emptyList(),
+                navigationSourceLabel = null, routes = emptyList(), routePolylineGeo = emptyList(), routeProgressFraction = 0.0,
                 confirmedDestination = null, destinationLatLon = null, destinationQuery = "",
                 resumeDestination = null, hasArrived = false, routeRequested = false,
                 awaitingJourneyResume = false, routeOffline = false,
@@ -916,6 +918,10 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                     guidance.gapToFollowingMeters?.let { gap ->
                                         "then ${following.instruction} in ${DestinationSearchRepository.formatDistanceMeters(gap)}"
                                     }
+                                }
+                                // Same accepted progress that drives maneuver/ETA; no raw GPS trim.
+                                _mapsPulse.update { state ->
+                                    state.copy(routeProgressFraction = if (guidance.arrived) 1.0 else guidance.fraction)
                                 }
                                 _telemetry.update { t -> t.copy(
                                     speedLimitKmh = roadLimits?.current(
@@ -1304,7 +1310,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         navigationProgress = NavigationProgressTracker(selected.distanceKm * 1000.0, selected.durationMinutes, selected.maneuvers, now)
         offRouteGuard.reset()
         retryExistingRoute = false
-        _mapsPulse.update { it.copy(routePolylineGeo = selected.polylinePoints,
+        _mapsPulse.update { it.copy(routePolylineGeo = selected.polylinePoints, routeProgressFraction = 0.0,
             routes = it.routes.map { card -> card.copy(isSelected = card.id == routeId) },
             navigationSourceLabel = "LumaNAV · ${selected.routingProvider}",
             destinationSearchMessage = "Selected route · estimated travel time",
@@ -1344,7 +1350,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             clearRoadLimits()
             navigationProgress = null
             _mapsPulse.update { it.copy(isNavigating = false, awaitingJourneyResume = false,
-                routeRequested = true, routeOffline = false, routes = emptyList(), routePolylineGeo = emptyList(),
+                routeRequested = true, routeOffline = false, routes = emptyList(), routePolylineGeo = emptyList(), routeProgressFraction = 0.0,
                 navigationSourceLabel = "Waiting for GPS fix", destinationSearchMessage = "Recalculating journey") }
             _telemetry.update { it.copy(destinationLabel = destination.name, nextTurnRoad = destination.name,
                 nextTurnDistanceLabel = "--", nextTurnInstruction = "Waiting for a driving route", nextTurnLanes = emptyList(),
@@ -1416,7 +1422,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 isNavigating = false,
                 isExternalGoogleMapsSyncActive = false,
                 navigationSourceLabel = "Waiting for GPS fix",
-                routePolylineGeo = emptyList(),
+                routePolylineGeo = emptyList(), routeProgressFraction = 0.0,
                 routes = emptyList(),
                 mapsServiceState = ServiceAvailabilityState.LIVE
             )
@@ -1548,7 +1554,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 // still enforces its 15-second request floor; do not retain the old
                 // route's separate 45-second reroute cooldown.
                 offRouteGuard.resetForNewJourney()
-                _mapsPulse.update { it.copy(routePolylineGeo = liveRoute.polylinePoints, routes = cards, isNavigating = true, routeOffline = false, mapsServiceState = ServiceAvailabilityState.LIVE, navigationSourceLabel = "LumaNAV · ${liveRoute.routingProvider}", destinationSearchMessage = "Route ready · " + routeDistanceKm + " km · " + liveRoute.durationMinutes + " min" + if (preferences.hasAvoidance) " · Avoidance preferred, not guaranteed" else "") }
+                _mapsPulse.update { it.copy(routePolylineGeo = liveRoute.polylinePoints, routeProgressFraction = 0.0, routes = cards, isNavigating = true, routeOffline = false, mapsServiceState = ServiceAvailabilityState.LIVE, navigationSourceLabel = "LumaNAV · ${liveRoute.routingProvider}", destinationSearchMessage = "Route ready · " + routeDistanceKm + " km · " + liveRoute.durationMinutes + " min" + if (preferences.hasAvoidance) " · Avoidance preferred, not guaranteed" else "") }
                 _telemetry.update { it.copy(nextTurnDistanceLabel = liveRoute.nextTurnDistanceLabel, nextTurnRoad = liveRoute.nextTurnRoad, nextTurnInstruction = liveRoute.nextTurnInstruction, nextTurnLanes = emptyList(), speedLimitKmh = null, remainingDistanceKm = routeDistanceKm, remainingMinutes = liveRoute.durationMinutes, etaTimeLabel = liveRoute.etaTimeLabel, journeyProgress = 0f) }
                 loadRoadLimits(liveRoute, geometry)
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -1605,7 +1611,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 resumeDestination = null,
                 isPitStopSearch = false,
                 destinationLatLon = null,
-                routePolylineGeo = emptyList(),
+                routePolylineGeo = emptyList(), routeProgressFraction = 0.0,
                 isNavigating = false,
                 isExternalGoogleMapsSyncActive = false,
                 navigationSourceLabel = null,
