@@ -96,6 +96,8 @@ class MediaSessionBridge(private val context: Context) {
             val owner = mediaKeyOwner(manager)
             val playing = controllers.filter { isPlaying(it) }
             val selected = playing.firstOrNull { it.sessionToken == owner }
+                ?: playing.firstOrNull { it.sessionToken == selectedExternalController?.sessionToken && hasTitle(it) }
+                ?: playing.firstOrNull { hasTitle(it) }
                 ?: playing.firstOrNull { it.sessionToken == selectedExternalController?.sessionToken }
                 ?: playing.firstOrNull()
                 ?: controllers.firstOrNull { it.sessionToken == owner && hasTitle(it) }
