@@ -350,7 +350,7 @@ fun NativeMapLibreView(
     }
 
     // Exactly one style request path, including the initial load and retry.
-    LaunchedEffect(retryToken, mapLibreMap, styleUri, wireframeMode, show3DBuildings, routeOnly) {
+    LaunchedEffect(retryToken, mapLibreMap, styleUri, wireframeMode, show3DBuildings, routeOnly, ambientMode, experimentalPreview) {
         val map = mapLibreMap ?: return@LaunchedEffect
         if (!mapLifecycle.isDestroyed) {
             val request = styleRequests.begin()
@@ -382,7 +382,7 @@ fun NativeMapLibreView(
                     style.addSource(GeoJsonSource(POSITION_SOURCE_ID, emptyFeatureCollection()))
                     style.addLayer(
                         CircleLayer(POSITION_LAYER_ID, POSITION_SOURCE_ID).withProperties(
-                            circleRadius(7.5f),
+                            circleRadius(if (ambientMode) 8.5f else if (wireframeMode) 10f else 10.5f),
                             circleColor("#00D9F5"),
                             circleStrokeColor("#FFFFFF"),
                             circleStrokeWidth(2.2f)
@@ -395,6 +395,8 @@ fun NativeMapLibreView(
                     style.addImage("lumanav-bearing-arrow", bitmap)
                     style.addLayer(SymbolLayer("lumanav-bearing-layer", POSITION_SOURCE_ID).withProperties(
                         org.maplibre.android.style.layers.PropertyFactory.iconImage("lumanav-bearing-arrow"),
+                        org.maplibre.android.style.layers.PropertyFactory.iconSize(if (ambientMode) 1.20f else if (wireframeMode) 1.40f else 1.30f),
+                        org.maplibre.android.style.layers.PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
                         org.maplibre.android.style.layers.PropertyFactory.iconRotate(Expression.get("bearing")),
                         org.maplibre.android.style.layers.PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
                         org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap(true),
@@ -410,7 +412,7 @@ fun NativeMapLibreView(
                         fillExtrusionBase(Expression.get("base")),
                         fillExtrusionOpacity(1f), visibility(Property.NONE)))
                 }
-                if (wireframeMode) applyLumaNavWireframe(style)
+                if (wireframeMode) applyLumaNavWireframe(style, ambientMode)
                 else if (!loadingFallback && styleUri == AUVIONYX_DARK_STYLE) {
                     improveDarkRoadContrast(style)
                     improveDarkRoadLabels(style)
@@ -776,12 +778,13 @@ private fun improveDarkRoadLabels(style: Style) {
             layer.setProperties(
                 org.maplibre.android.style.layers.PropertyFactory.textColor("#F0F5F7"),
                 org.maplibre.android.style.layers.PropertyFactory.textHaloColor("#080D12"),
-                org.maplibre.android.style.layers.PropertyFactory.textHaloWidth(1.4f))
+                org.maplibre.android.style.layers.PropertyFactory.textHaloWidth(1.7f),
+                org.maplibre.android.style.layers.PropertyFactory.textSize(if (id == "highway_name_motorway") 14f else 13f))
         }
     }
 }
 
-private fun applyLumaNavWireframe(style: Style) {
+private fun applyLumaNavWireframe(style: Style, ambient: Boolean) {
     val hasBackgroundLayer = style.layers.any { it is BackgroundLayer }
     if (!hasBackgroundLayer) {
         style.addLayerAt(
@@ -795,14 +798,14 @@ private fun applyLumaNavWireframe(style: Style) {
             is FillLayer -> layer.setProperties(fillOpacity(0f))
             is RasterLayer -> layer.setProperties(visibility(Property.NONE))
             is SymbolLayer -> if (layer.id != "lumanav-bearing-layer") layer.setProperties(visibility(Property.NONE))
-            is LineLayer -> if (layer.id != ROUTE_LAYER_ID) layer.setProperties(
-                lineColor("#00AABD"),
-                lineOpacity(0.85f),
-                lineWidth(1.5f),
-                lineBlur(0f),
-                lineCap(Property.LINE_CAP_ROUND),
-                lineJoin(Property.LINE_JOIN_ROUND)
-            )
+            is LineLayer -> if (layer.id != ROUTE_LAYER_ID) {
+                val road = RoadDisplayPolicy.wireframe(layer.id, ambient)
+                if (road == null) layer.setProperties(visibility(Property.NONE))
+                else layer.setProperties(
+                    lineColor(road.color), lineOpacity(road.opacity), lineWidth(road.width),
+                    lineBlur(0f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)
+                )
+            }
             is FillExtrusionLayer -> layer.setProperties(visibility(Property.NONE))
         }
     }
