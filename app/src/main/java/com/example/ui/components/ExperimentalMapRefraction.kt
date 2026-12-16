@@ -57,6 +57,17 @@ internal object ExperimentalMapRefraction {
         }
     """
 
+    /** An actual RenderNode source, not a screenshot or a simulated gradient. */
+    fun createLens(width: Int, height: Int, density: Float): RenderEffect {
+        require(width > 0 && height > 0 && width.toLong() * height <= 2_500_000L)
+        val shader = RuntimeShader(SOURCE)
+        shader.setFloatUniform("bounds", width.toFloat(), height.toFloat())
+        val dense = width.toLong() * height > 1_250_000L
+        shader.setFloatUniform("maxDisplacement", ((if (dense) 7f else 12f) * density).coerceIn(1f, 32f))
+        shader.setFloatUniform("dispersion", if (dense) 0f else 1.5f)
+        return RenderEffect.createRuntimeShaderEffect(shader, "scene")
+    }
+
     private fun findTexture(view: View): TextureView? {
         if (view is TextureView) return view
         if (view is ViewGroup) for (i in 0 until view.childCount) {
@@ -96,14 +107,7 @@ internal object ExperimentalMapRefraction {
             lastWidth = texture.width
             lastHeight = texture.height
             val ok = runCatching {
-                val shader = RuntimeShader(SOURCE)
-                shader.setFloatUniform("bounds", texture.width.toFloat(), texture.height.toFloat())
-                val pixels = texture.width.toLong() * texture.height.toLong()
-                val dense = pixels > 1_250_000L
-                shader.setFloatUniform("maxDisplacement", ((if (dense) 7f else 12f) *
-                    texture.resources.displayMetrics.density).coerceIn(1f, 32f))
-                shader.setFloatUniform("dispersion", if (dense) 0f else 1.5f)
-                texture.setRenderEffect(RenderEffect.createRuntimeShaderEffect(shader, "scene"))
+                texture.setRenderEffect(createLens(texture.width, texture.height, texture.resources.displayMetrics.density))
             }.isSuccess
             if (!ok) texture.setRenderEffect(null)
             report(if (ok) "Effect requested · check the centre lens visually" else "Shader unavailable · original map")
