@@ -147,11 +147,20 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PY'
-          import json, pathlib
+          import json, pathlib, math, struct
           root = pathlib.Path("app/src/main/assets")
-          mesh = json.loads((root / "luma_vehicle.json").read_text())
+          data = (root / "luma_vehicle.json").read_bytes()
+          assert 0 < len(data) <= 400_000
+          mesh = json.loads(data)
           assert mesh["version"] == 1 and 0 < len(mesh["triangles"]) <= 1200
-          assert (root / "luma_vehicle.glb").read_bytes()[:4] == b"glTF"
+          for points, color in mesh["triangles"]:
+              assert len(points) == 3 and all(len(p) == 3 for p in points)
+              assert all(math.isfinite(v) and -10 <= v <= 10 for p in points for v in p)
+              assert len(color) == 3 and all(math.isfinite(v) and 0 <= v <= 1 for v in color)
+          glb = (root / "luma_vehicle.glb").read_bytes()
+          assert len(glb) >= 12 and glb[:4] == b"glTF"
+          assert struct.unpack_from("<II", glb, 4) == (2, len(glb))
+          print(f"Validated {len(mesh['triangles'])} Blender triangles and GLB 2.0")
           PY
 
       - name: Compile debug APK
@@ -183,6 +192,13 @@ jobs:
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
+          python3 - "$APK" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              required = {"assets/luma_vehicle.glb", "assets/luma_vehicle.json",
+                          "assets/licenses/manrope-OFL.txt"}
+              assert required <= set(apk.namelist()), "Generated vehicle or license missing from APK"
+          PY
           APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
