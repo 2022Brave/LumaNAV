@@ -7,6 +7,9 @@ internal class MapWorkloadGuard {
     private var limited = false
     private var changedAt = 0L
     private var lastSampleAt: Long? = null
+    companion object {
+        fun limitedFps(requested: Int): Int = if (requested > 60) 60 else minOf(45, requested)
+    }
     fun observe(sample: MapCadenceSummary, requested: Int, now: Long): Boolean {
         if (sample.intervals < 8 || requested < 60 || !sample.p95Ms.isFinite() ||
             !sample.callbacksPerSecond.isFinite()) return limited
@@ -15,7 +18,7 @@ internal class MapWorkloadGuard {
             good = 0
         }
         lastSampleAt = now
-        val target = if (limited) minOf(60, requested) else requested
+        val target = if (limited) limitedFps(requested) else requested
         val frameBudgetMs = 1000.0 / target
         // Low throughput with regular callback spacing can still indicate a
         // throttled renderer. Severe tail latency alone can also cause stutter.
