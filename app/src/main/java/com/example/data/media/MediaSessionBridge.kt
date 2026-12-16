@@ -168,6 +168,7 @@ class MediaSessionBridge(private val context: Context) {
                 val up = runCatching {
                     controller.dispatchMediaButtonEvent(KeyEvent(downTime, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, fallbackKey, 0))
                 }.getOrDefault(false)
+                // Some players act on key-up only. Never issue a second command if either event was accepted.
                 down || up
             },
             sendVerifiedSystemKey = { sendVerifiedSystemKey(controller, systemKey) }
@@ -205,7 +206,9 @@ class MediaSessionBridge(private val context: Context) {
         val basePosMs = pb?.position ?: PlaybackState.PLAYBACK_POSITION_UNKNOWN
         val effectivePosMs = if (basePosMs >= 0L && pb?.state == PlaybackState.STATE_PLAYING && pb.lastPositionUpdateTime > 0L && pb.playbackSpeed.isFinite()) {
             val elapsed = (SystemClock.elapsedRealtime() - pb.lastPositionUpdateTime).coerceAtLeast(0L)
-            basePosMs + (elapsed * pb.playbackSpeed).toLong()
+            // A stale session can keep reporting PLAYING after its process has stopped.
+            // Bound extrapolation; subsequent callbacks restore the accurate position.
+            basePosMs + (elapsed.coerceAtMost(15_000L) * pb.playbackSpeed).toLong()
         } else {
             basePosMs
         }
