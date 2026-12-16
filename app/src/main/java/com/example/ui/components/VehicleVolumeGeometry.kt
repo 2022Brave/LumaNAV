@@ -7,12 +7,19 @@ internal object VehicleVolumeGeometry {
         // Do not emit world-spanning polygons across the antimeridian. The
         // native bearing symbol remains the safe fallback near world boundaries.
         if (!lat.isFinite() || !lon.isFinite() || !zoom.isFinite() || abs(lat) >= 84.99 || abs(lon) >= 179.99) return emptyList()
-        val scale = (2.0.pow(16.0 - zoom) * cos(Math.toRadians(lat))).coerceIn(0.35, 3.5)
+        // One transform per vehicle update instead of repeating trigonometry
+        // for every polygon vertex. Preserve the same closed native volumes.
+        val latitudeCos = cos(Math.toRadians(lat))
+        val scale = (2.0.pow(16.0 - zoom) * latitudeCos).coerceIn(0.35, 3.5)
         val angle = Math.toRadians(bearing.toDouble())
+        val courseCos = cos(angle)
+        val courseSin = sin(angle)
+        val latitudeScale = scale / 111_320.0
+        val longitudeScale = latitudeScale / latitudeCos
         fun point(x: Double, y: Double): Pair<Double, Double> {
-            val north = (y * cos(angle) - x * sin(angle)) * scale
-            val east = (x * cos(angle) + y * sin(angle)) * scale
-            return (lat + north / 111_320.0) to (((lon + east / (111_320.0 * cos(Math.toRadians(lat))) + 540.0) % 360.0) - 180.0)
+            val north = (y * courseCos - x * courseSin) * latitudeScale
+            val east = (x * courseCos + y * courseSin) * longitudeScale
+            return (lat + north) to (((lon + east + 540.0) % 360.0) - 180.0)
         }
         fun box(w: Double, front: Double, back: Double, color: String, base: Double, top: Double): Part {
             val ring = listOf(point(-w, back), point(w, back), point(w, front), point(-w, front), point(-w, back))
