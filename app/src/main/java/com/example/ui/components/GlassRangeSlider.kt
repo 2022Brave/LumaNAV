@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.GlassWhite
 import com.example.ui.theme.LocalAuvionyxMotion
@@ -50,10 +51,16 @@ internal fun GlassRangeSlider(
     val pressed by interaction.collectIsPressedAsState()
     val active = dragging || pressed
     val reduced = LocalAuvionyxMotion.current.reducedMotion
-    val width by animateDpAsState(if (active) 30.dp else if (prominent) 24.dp else 18.dp,
-        if (reduced) tween(0) else LumaMotion.JellyWidthSpring, label = "glassSliderWidth")
-    val height by animateDpAsState(if (active) 16.dp else if (prominent) 24.dp else 18.dp,
-        if (reduced) tween(0) else LumaMotion.JellyHeightSpring, label = "glassSliderHeight")
+    // Separate visual scale springs from the fixed native touch/layout bounds.
+    // Interruption retargets the current spring instead of restarting the thumb.
+    val widthScale = androidx.compose.animation.core.animateFloatAsState(
+        if (active) 1f else if (prominent) .8f else .6f,
+        if (reduced) tween(0) else spring(dampingRatio = .72f, stiffness = 440f),
+        label = "glassSliderWidth")
+    val heightScale = androidx.compose.animation.core.animateFloatAsState(
+        if (active) .67f else if (prominent) 1f else .75f,
+        if (reduced) tween(0) else spring(dampingRatio = .78f, stiffness = 500f),
+        label = "glassSliderHeight")
     val trackHeight by animateDpAsState(if (active) 8.dp else 5.dp,
         if (reduced) tween(0) else LumaMotion.JellyHeightSpring, label = "glassTrackHeight")
     Slider(
@@ -82,9 +89,12 @@ internal fun GlassRangeSlider(
         },
         thumb = {
             Box(Modifier.size(34.dp, 26.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                Box(Modifier.size(width, height).clip(RoundedCornerShape(50))
+                Box(Modifier.size(30.dp, 24.dp).graphicsLayer {
+                    scaleX = widthScale.value.coerceIn(.5f, 1.08f)
+                    scaleY = heightScale.value.coerceIn(.55f, 1.08f)
+                }.clip(RoundedCornerShape(50))
                     .background(if (prominent) GlassWhite else Color(0xFFD3DDE0))
-                    .opticalGlass(16.dp, accent, enabled = !active, allowOptical = false))
+                    .opticalGlass(12.dp, accent, enabled = enabled, allowOptical = false))
             }
         }
     )
