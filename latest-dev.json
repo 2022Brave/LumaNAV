@@ -1,9 +1,9 @@
 {
-  "versionCode": 179738382,
+  "versionCode": 179738651,
   "versionName": "3.3.0",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49691235452/LumaNAV-dev-3.3.0.apk",
-  "notes": "# What's New in This Update\n\n- Prefer identifiable active media sessions over anonymous buffering sessions while honoring verified key owner\n\n- Skip segment heading trigonometry when no trusted course is available\n\n- Test opposite-direction reroute evidence and rejection at junctions\n\n- Require known junction clearance for opposite-direction evidence\n\n- Validate revised eleven-part vehicle extrusion geometry\n\n- Preserve normal long-track progression while bounding invalid playback rate\n\n- Refine adaptive presentation and state reliability: MediaSessionBridge.kt\n\n- Refine adaptive presentation and state reliability: NativeMapLibreView.kt\n\n- Refine adaptive presentation and state reliability: ExperimentalMapRefraction.kt\n\n- Refine adaptive presentation and state reliability: VehicleVolumeGeometry.kt",
-  "commit": "bf89ec63e9a20755ca0e0fa8bc6b785528e0fe2e",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49697817714/LumaNAV-dev-3.3.0.apk",
+  "notes": "# What's New in This Update\n\n- Record reviewed creative vault resources and implementation limits\n\n- Retarget interrupted orientation chrome with a damped native spring\n\n- Regression test for unrelated bridge after a ramp\n\n- Require contiguous ramp and bridge evidence to avoid misleading flyover hints\n\n- Feather native artwork glass refraction and spectral split at the lens boundary\n\n- Create separate readable primary and secondary native maneuver hierarchy in projection instruments\n\n- Adapt value-specific motion springs to fixed-layout native glass slider thumb\n\n- Prefer identifiable active media sessions over anonymous buffering sessions while honoring verified key owner\n\n- Skip segment heading trigonometry when no trusted course is available\n\n- Test opposite-direction reroute evidence and rejection at junctions",
+  "commit": "e528267b50708cd7c864f0b7b5c80375b9de1d66",
   "channel": "development",
-  "buildNumber": "738"
+  "buildNumber": "745"
 }
