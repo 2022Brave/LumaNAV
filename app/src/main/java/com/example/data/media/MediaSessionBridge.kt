@@ -94,12 +94,17 @@ class MediaSessionBridge(private val context: Context) {
             )?.filter { it.packageName != context.packageName }.orEmpty()
 
             val owner = mediaKeyOwner(manager)
-            val playing = controllers.filter { isPlaying(it) }
-            val selected = playing.firstOrNull { it.sessionToken == owner }
-                ?: playing.firstOrNull { it.sessionToken == selectedExternalController?.sessionToken && hasTitle(it) }
-                ?: playing.firstOrNull { hasTitle(it) }
-                ?: playing.firstOrNull { it.sessionToken == selectedExternalController?.sessionToken }
-                ?: playing.firstOrNull()
+            val playing = controllers.filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+            val buffering = controllers.filter { it.playbackState?.state == PlaybackState.STATE_BUFFERING }
+            // A buffering player must not steal the displayed session from a
+            // genuinely playing player, even when it last held the system key.
+            fun preferred(candidates: List<MediaController>): MediaController? =
+                candidates.firstOrNull { it.sessionToken == owner }
+                    ?: candidates.firstOrNull { it.sessionToken == selectedExternalController?.sessionToken && hasTitle(it) }
+                    ?: candidates.firstOrNull { hasTitle(it) }
+                    ?: candidates.firstOrNull { it.sessionToken == selectedExternalController?.sessionToken }
+                    ?: candidates.firstOrNull()
+            val selected = preferred(playing) ?: preferred(buffering)
                 ?: controllers.firstOrNull { it.sessionToken == owner && hasTitle(it) }
                 ?: controllers.firstOrNull { it.sessionToken == selectedExternalController?.sessionToken && hasTitle(it) }
                 ?: controllers.firstOrNull { hasTitle(it) }
@@ -117,9 +122,6 @@ class MediaSessionBridge(private val context: Context) {
         !controller.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank() ||
             !controller.metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE).isNullOrBlank()
 
-    private fun isPlaying(controller: MediaController): Boolean =
-        controller.playbackState?.state in setOf(PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING)
-
     private fun mediaKeyOwner(manager: MediaSessionManager?): MediaSession.Token? =
         if (Build.VERSION.SDK_INT >= 33) runCatching { manager?.mediaKeyEventSession }.getOrNull() else null
 
@@ -129,10 +131,14 @@ class MediaSessionBridge(private val context: Context) {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
         if (mediaKeyOwner(manager) != controller.sessionToken) return false
         val time = SystemClock.uptimeMillis()
-        return runCatching {
+        val down = runCatching {
             audio.dispatchMediaKeyEvent(KeyEvent(time, time, KeyEvent.ACTION_DOWN, keyCode, 0))
+        }.isSuccess
+        val up = runCatching {
             audio.dispatchMediaKeyEvent(KeyEvent(time, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, keyCode, 0))
         }.isSuccess
+        // Do not dispatch a second skip if either half was delivered.
+        return down || up
     }
 
     // Commands must target the session whose metadata was displayed, not the global
