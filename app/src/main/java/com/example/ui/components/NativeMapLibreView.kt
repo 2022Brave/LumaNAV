@@ -402,7 +402,7 @@ fun NativeMapLibreView(
                         visibility(Property.NONE)
                     ))
                 }
-                if (!wireframeMode && !ambientMode && !experimentalPreview) runCatching {
+                if (!legacyConstrained && !wireframeMode && !ambientMode && !experimentalPreview) runCatching {
                     style.addSource(GeoJsonSource("lumanav-car-volume", emptyFeatureCollection()))
                     style.addLayer(FillExtrusionLayer("lumanav-car-volume-layer", "lumanav-car-volume").withProperties(
                         fillExtrusionColor(Expression.get("color")),
