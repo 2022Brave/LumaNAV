@@ -31,6 +31,16 @@ class RoadStructurePolicyTest {
         assertNull(RoadStructurePolicy.hint(window, missing, route, match, 8f, 35.0))
     }
 
+    @Test fun separatedRampAndBridgeCannotProduceHint() {
+        val values = RoadStructurePolicy.segments(6, listOf(
+            RoadStructurePolicy.Edge(0, 1, false, "road"),
+            RoadStructurePolicy.Edge(1, 2, false, "ramp"),
+            RoadStructurePolicy.Edge(2, 3, false, "road"),
+            RoadStructurePolicy.Edge(3, 5, true, "road")
+        ))!!
+        assertNull(RoadStructurePolicy.hint(window, values, route, match, 8f, 35.0))
+    }
+
     @Test fun overlappingOrInvalidSpansRejected() {
         assertNull(RoadStructurePolicy.segments(6, listOf(
             RoadStructurePolicy.Edge(0, 3, true, "ramp"),
