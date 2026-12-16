@@ -11,6 +11,7 @@ on:
       - ".github/workflows/android-ci.yml"
       - ".github/workflows/release-ota.yml"
       - "app/**"
+      - "tools/blender/**"
       - "gradle/**"
       - "*.gradle.kts"
       - "gradle.properties"
@@ -122,6 +123,36 @@ jobs:
               echo "KEY_PASSWORD=android"
             } >> "$GITHUB_ENV"
           fi
+
+      - name: Cache generated Blender vehicle assets
+        id: vehicle-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            app/src/main/assets/luma_vehicle.glb
+            app/src/main/assets/luma_vehicle.json
+          key: lumanav-blender-vehicle-v1-${{ runner.os }}-${{ hashFiles('tools/blender/generate_luma_vehicle.py') }}
+
+      - name: Generate original vehicle mesh
+        if: steps.vehicle-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends blender
+          mkdir -p app/src/main/assets
+          blender --background --factory-startup --python-exit-code 1 --python tools/blender/generate_luma_vehicle.py -- app/src/main/assets/luma_vehicle.glb
+
+      - name: Validate vehicle assets
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          root = pathlib.Path("app/src/main/assets")
+          mesh = json.loads((root / "luma_vehicle.json").read_text())
+          assert mesh["version"] == 1 and 0 < len(mesh["triangles"]) <= 1200
+          assert (root / "luma_vehicle.glb").read_bytes()[:4] == b"glTF"
+          PY
 
       - name: Compile debug APK
         shell: bash
