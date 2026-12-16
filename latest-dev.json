@@ -1,9 +1,9 @@
 {
-  "versionCode": 179736284,
+  "versionCode": 179738382,
   "versionName": "3.3.0",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49627281992/LumaNAV-dev-3.3.0.apk",
-  "notes": "# What's New in This Update\n\n- Test exact repeated external maneuver distance recovery\n\n- Regression tests for close maneuvers, direction and mapped road structures\n\n- Preserve final maneuver margin and simplify conservative structure checks\n\n- Preserve final maneuver margin and simplify conservative structure checks\n\n- Improve navigation reliability: ExternalTurnFields.kt\n\n- Improve navigation reliability: DestinationSearchRepository.kt\n\n- Improve navigation reliability: RoadStructurePolicy.kt\n\n- Improve navigation reliability: MainActivity.kt\n\n- Guard native map startup, improve dark road label contrast and limit hot or legacy workloads\n\n- Preview the following maneuver when two native junctions are closely spaced",
-  "commit": "0637965e63f2aa1bbafaf1beb39c8bf4ab4b2b72",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49691235452/LumaNAV-dev-3.3.0.apk",
+  "notes": "# What's New in This Update\n\n- Prefer identifiable active media sessions over anonymous buffering sessions while honoring verified key owner\n\n- Skip segment heading trigonometry when no trusted course is available\n\n- Test opposite-direction reroute evidence and rejection at junctions\n\n- Require known junction clearance for opposite-direction evidence\n\n- Validate revised eleven-part vehicle extrusion geometry\n\n- Preserve normal long-track progression while bounding invalid playback rate\n\n- Refine adaptive presentation and state reliability: MediaSessionBridge.kt\n\n- Refine adaptive presentation and state reliability: NativeMapLibreView.kt\n\n- Refine adaptive presentation and state reliability: ExperimentalMapRefraction.kt\n\n- Refine adaptive presentation and state reliability: VehicleVolumeGeometry.kt",
+  "commit": "bf89ec63e9a20755ca0e0fa8bc6b785528e0fe2e",
   "channel": "development",
-  "buildNumber": "723"
+  "buildNumber": "738"
 }
