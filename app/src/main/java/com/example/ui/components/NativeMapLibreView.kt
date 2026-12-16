@@ -117,7 +117,6 @@ fun NativeMapLibreView(
     nextTurnDistance: String? = null,
     forwardLook: Boolean = false,
     projectionMode: Boolean = false,
-    depthVehicle: Boolean = false,
     referenceTracks: List<List<Pair<Double, Double>>> = emptyList()
 ) {
     val context = LocalContext.current
@@ -162,18 +161,6 @@ fun NativeMapLibreView(
     val reducedMotion = (LocalCameraMotionReduced.current ?: com.example.ui.theme.LocalAuvionyxMotion.current.reducedMotion) ||
         !android.animation.ValueAnimator.areAnimatorsEnabled() || performanceState.thermalStatus >= 3
     val moving = livePosition && travelBearing != null && (trustedSpeedKmh ?: 0) >= 5
-    // Opt in through Streets 3D mode. At highway zoom or a constrained budget,
-    // retain the familiar screen-space marker instead of a tiny/expensive volume.
-    val vehicle3D = depthVehicle && !experimentalPreview && !legacyConstrained && !ambientMode &&
-        !wireframeMode && !projectionMode && show3DBuildings && framing.tilt > 0.0 &&
-        framing.zoom in 15.5..19.0 && performanceState.thermalStatus in 0..1 &&
-        !performanceState.batterySaver && mapFps >= 60 && !reducedMotion && !workloadLimited
-    var vehicleShapes by remember(context, depthVehicle) { mutableStateOf(emptyList<BlenderMapVolume.Shape>()) }
-    LaunchedEffect(context, depthVehicle) {
-        if (depthVehicle) vehicleShapes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            BlenderMapVolume.load(context.applicationContext)
-        }
-    }
     val lifecycleOwner = LocalLifecycleOwner.current
     var surfaceGeneration by remember(context, lifecycleOwner) { mutableStateOf(0) }
     var automaticSurfaceRecoveryUsed by remember(context, lifecycleOwner) { mutableStateOf(false) }
@@ -403,7 +390,7 @@ fun NativeMapLibreView(
     }
 
     // Exactly one style request path, including the initial load and retry.
-    LaunchedEffect(retryToken, mapLibreMap, styleUri, wireframeMode, show3DBuildings, routeOnly, ambientMode, experimentalPreview, depthVehicle) {
+    LaunchedEffect(retryToken, mapLibreMap, styleUri, wireframeMode, show3DBuildings, routeOnly, ambientMode, experimentalPreview) {
         val map = mapLibreMap ?: return@LaunchedEffect
         if (!mapLifecycle.isDestroyed) {
             val request = styleRequests.begin()
@@ -463,14 +450,6 @@ fun NativeMapLibreView(
                         org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement(true),
                         visibility(Property.NONE)
                     ))
-                }
-                if (depthVehicle && !loadingFallback && !legacyConstrained && !wireframeMode && !ambientMode && !experimentalPreview) runCatching {
-                    style.addSource(GeoJsonSource("lumanav-car-volume", emptyFeatureCollection()))
-                    style.addLayer(FillExtrusionLayer("lumanav-car-volume-layer", "lumanav-car-volume").withProperties(
-                        fillExtrusionColor(Expression.get("color")),
-                        fillExtrusionHeight(Expression.get("height")),
-                        fillExtrusionBase(Expression.get("base")),
-                        fillExtrusionOpacity(1f), visibility(Property.NONE)))
                 }
                 if (wireframeMode) applyLumaNavWireframe(style, ambientMode)
                 else if (!loadingFallback && styleUri == AUVIONYX_DARK_STYLE) {
@@ -647,41 +626,15 @@ fun NativeMapLibreView(
             FeatureCollection.fromFeatures(arrayOf(feature))
         } ?: emptyFeatureCollection())
     }
-    // Update volume geometry and fallback visibility in the same effect. Never
-    // hide the 2D marker merely because a volume layer exists: its source must
-    // actually contain valid geometry and accept the current update.
-    LaunchedEffect(loadedStyle, currentLocation, markerBearing, livePosition, vehicle3D, framing.zoom, vehicleShapes, cameraFollowEnabled, routeOnlyReady) {
+    LaunchedEffect(loadedStyle, markerBearing, livePosition) {
         val style = loadedStyle ?: return@LaunchedEffect
         if (mapLifecycle.isDestroyed) return@LaunchedEffect
-        val source = style.getSourceAs<GeoJsonSource>("lumanav-car-volume")
-        val volume = style.getLayerAs<FillExtrusionLayer>("lumanav-car-volume-layer")
         val arrow = style.getLayerAs<SymbolLayer>("lumanav-bearing-layer")
-        val location = currentLocation
-        val bearing = markerBearing
-        val parts = if (vehicle3D && cameraFollowEnabled && !routeOnlyReady && livePosition && location != null && bearing != null &&
-            source != null && volume != null)
-            BlenderMapVolume.parts(vehicleShapes, location.first, location.second, bearing, framing.zoom) else emptyList()
-        val showVolume = source != null && volume != null && parts.isNotEmpty() && runCatching {
-            source.setGeoJson(FeatureCollection.fromFeatures(parts.map { part ->
-                Feature.fromGeometry(org.maplibre.geojson.Polygon.fromLngLats(listOf(part.ring.map { (lat, lon) ->
-                    Point.fromLngLat(lon, lat)
-                }))).apply {
-                    addStringProperty("color", part.color)
-                    addNumberProperty("height", part.height)
-                    addNumberProperty("base", part.base)
-                }
-            }.toTypedArray()))
-        }.isSuccess
-        volume?.setProperties(visibility(if (showVolume) Property.VISIBLE else Property.NONE))
-        if (!showVolume) source?.let { runCatching {
-            it.setGeoJson(FeatureCollection.fromFeatures(emptyArray<Feature>()))
-        } }
-        val showArrow = livePosition && bearing != null && arrow != null && !showVolume
+        val showArrow = livePosition && markerBearing != null && arrow != null
         arrow?.setProperties(visibility(if (showArrow) Property.VISIBLE else Property.NONE))
         style.getLayerAs<CircleLayer>(POSITION_LAYER_ID)?.setProperties(
-            visibility(if (showArrow || showVolume) Property.NONE else Property.VISIBLE),
-            circleColor(if (livePosition) "#00D9F5" else "#89949B")
-        )
+            visibility(if (showArrow) Property.NONE else Property.VISIBLE),
+            circleColor(if (livePosition) "#00D9F5" else "#89949B"))
     }
     LaunchedEffect(loadedStyle, currentLocation, cameraHeading, cameraFollowEnabled, routePoints.firstOrNull(), framing, ambientMode, projectionMode, reducedMotion, moving, livePosition, resumeEpoch) {
         if (loadedStyle == null || mapLifecycle.isDestroyed || (!cameraFollowEnabled && !projectionMode && !ambientMode)) return@LaunchedEffect

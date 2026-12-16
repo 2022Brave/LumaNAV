@@ -29,11 +29,11 @@ import kotlin.math.sqrt
 
 /** Isolated interactive GLES mesh inspection. No second renderer on the driving map. */
 @Composable
-internal fun LiveVehicleMeshPreview(modifier: Modifier = Modifier) {
+internal fun LiveArrowMeshPreview(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     var status by remember { mutableStateOf("Loading Blender geometry…") }
-    val surface = remember(context) { VehicleMeshSurface(context) { status = it } }
+    val surface = remember(context) { ArrowMeshSurface(context) { status = it } }
     DisposableEffect(surface, owner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -55,8 +55,8 @@ internal fun LiveVehicleMeshPreview(modifier: Modifier = Modifier) {
     }
 }
 
-private class VehicleMeshSurface(context: Context, report: (String) -> Unit) : GLSurfaceView(context) {
-    private val mesh = VehicleMeshRenderer(context.applicationContext) { message -> post { report(message) } }
+private class ArrowMeshSurface(context: Context, report: (String) -> Unit) : GLSurfaceView(context) {
+    private val mesh = ArrowMeshRenderer(context.applicationContext) { message -> post { report(message) } }
     private var lastX = 0f
     private var lastY = 0f
     init {
@@ -64,7 +64,7 @@ private class VehicleMeshSurface(context: Context, report: (String) -> Unit) : G
         setEGLConfigChooser(8,8,8,8,16,0)
         setRenderer(mesh)
         renderMode = RENDERMODE_WHEN_DIRTY
-        contentDescription = "Interactive original Blender vehicle model. Drag to rotate."
+        contentDescription = "Interactive original Blender navigation arrow. Drag to rotate."
     }
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
@@ -91,7 +91,7 @@ private class VehicleMeshSurface(context: Context, report: (String) -> Unit) : G
     override fun performClick(): Boolean { super.performClick(); return true }
 }
 
-private class VehicleMeshRenderer(private val context: Context, private val report: (String) -> Unit) : GLSurfaceView.Renderer {
+private class ArrowMeshRenderer(private val context: Context, private val report: (String) -> Unit) : GLSurfaceView.Renderer {
     private var data: FloatBuffer? = null
     private var count = 0
     private var program = 0
@@ -143,14 +143,14 @@ private class VehicleMeshRenderer(private val context: Context, private val repo
         return id
     }
     private fun loadMesh() {
-        val raw = context.assets.open("luma_vehicle.json").use {
+        val raw = context.assets.open("luma_arrow.json").use {
             require(it.available() in 1..400_000)
             it.bufferedReader().readText()
         }
         val json = JSONObject(raw)
-        require(json.getInt("version")==1)
+        require(json.getInt("version")==1 && json.getString("kind")=="navigation-arrow")
         val tris = json.getJSONArray("triangles")
-        require(tris.length() in 1..1200)
+        require(tris.length() in 1..64)
         val buffer = ByteBuffer.allocateDirect(tris.length()*3*6*4).order(ByteOrder.nativeOrder()).asFloatBuffer()
         for (i in 0 until tris.length()) {
             val tri = tris.getJSONArray(i)
