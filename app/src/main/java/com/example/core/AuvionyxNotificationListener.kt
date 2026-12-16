@@ -82,7 +82,9 @@ object LiveGoogleMapsSyncBridge {
         val selected = ExternalNavigationSelection.select(candidates, selectedNavigationKey, postedKey)
         selectedNavigationKey = selected?.key
         _activeNavigation.value = selected?.navigation
-        _mediaUpdatePulse.value = System.currentTimeMillis()
+        // A sequence counter cannot conflate two updates from the same millisecond
+        // or regress after the wall clock changes.
+        _mediaUpdatePulse.value = _mediaUpdatePulse.value + 1L
     }
 
     internal fun isNavigationCandidate(ongoing: Boolean, category: String?): Boolean =

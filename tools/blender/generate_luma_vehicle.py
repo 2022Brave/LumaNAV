@@ -86,9 +86,32 @@ bpy.ops.export_scene.gltf(filepath=str(out),export_format="GLB",export_animation
 # Export the actual Blender triangulation for the lightweight native icon.
 # World-space vertices and original material colors, no external assets.
 triangles = []
+volumes = []
+
+def convex_hull(points):
+    points = sorted(set(points))
+    def cross(o, a, b):
+        return (a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0])
+    def half(seq):
+        result = []
+        for p in seq:
+            while len(result) >= 2 and cross(result[-2], result[-1], p) <= 0:
+                result.pop()
+            result.append(p)
+        return result
+    return half(points)[:-1] + half(reversed(points))[:-1]
+
 for ob in bpy.context.scene.objects:
     if ob.type != "MESH":
         continue
+    vertices = [ob.matrix_world @ v.co for v in ob.data.vertices]
+    hull = convex_hull([(round(float(v.x), 5), round(float(v.y), 5)) for v in vertices])
+    low = round(min(float(v.z) for v in vertices), 5)
+    high = round(max(float(v.z) for v in vertices), 5)
+    rgb = list(ob.data.materials[0].diffuse_color[:3]) if ob.data.materials else list(silver.diffuse_color[:3])
+    if len(hull) >= 3 and high > low:
+        volumes.append({"ring": hull, "base": max(0, low), "height": high,
+                        "color": "#" + "".join(f"{round(math.sqrt(max(0, min(1, v)))*255):02x}" for v in rgb)})
     for tri in ob.data.loop_triangles:
         mat = ob.data.materials[tri.material_index] if ob.data.materials else silver
         color = list(mat.diffuse_color[:3])
@@ -97,5 +120,6 @@ for ob in bpy.context.scene.objects:
         triangles.append([points, color])
 assert len(triangles) == tris
 mesh_path = out.with_suffix(".json")
-mesh_path.write_text(json.dumps({"version": 1, "triangles": triangles}, separators=(",", ":")), encoding="utf-8")
+assert 0 < len(volumes) <= 24 and all(3 <= len(v["ring"]) <= 32 and v["height"] > v["base"] for v in volumes)
+mesh_path.write_text(json.dumps({"version": 1, "triangles": triangles, "volumes": volumes}, separators=(",", ":")), encoding="utf-8")
 print(f"Exported {out} and {mesh_path}: {tris} triangles")

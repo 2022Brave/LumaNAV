@@ -710,6 +710,7 @@ fun MapsScreen(
             accent = accent, modifier = Modifier.fillMaxSize(),
             styleUri = activeMapStyle.second,
             show3DBuildings = activeMapStyle.first == "STREETS",
+            depthVehicle = activeMapStyle.first == "STREETS",
             wireframeMode = activeMapStyle.first == "WIREFRAME"
         )
     }

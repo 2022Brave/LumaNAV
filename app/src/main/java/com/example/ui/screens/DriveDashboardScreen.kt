@@ -467,8 +467,8 @@ private fun LandscapeCockpitSurface(
 private fun CockpitMetric(label: String, value: String) {
     Column {
         Text(label, style = MaterialTheme.typography.labelSmall, color = TextSecondary, maxLines = 1)
-        Text(value, style = MaterialTheme.typography.titleSmall, color = GlassWhite, maxLines = 1,
-            overflow = TextOverflow.Ellipsis)
+        Text(value, style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+            color = GlassWhite, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -542,8 +542,8 @@ private fun SmartphonePortraitDriveDashboard(
                         color = accent, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     if (!mapsPulse.isNavigating || resolved.nextTurnDistance !in setOf("--", "—")) Text(
                         if (mapsPulse.isNavigating) resolved.nextTurnDistance else "Ready",
-                        color = GlassWhite, style = MaterialTheme.typography.titleLarge, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis)
+                        color = GlassWhite, style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(if (mapsPulse.isNavigating) telemetry.nextTurnInstruction.ifBlank { resolved.nextTurnRoad } else "Tap to open Maps",
                         color = GlassWhite, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
                         overflow = TextOverflow.Ellipsis)

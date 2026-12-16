@@ -293,9 +293,9 @@ class MediaSessionBridge(private val context: Context) {
         return AndroidColor.HSVToColor(hsv)
     }
 
-    fun getBridgeStatus(): MediaSessionBridgeStatus {
+    fun getBridgeStatus(useDisplayedSnapshot: Boolean = false): MediaSessionBridgeStatus {
         val hasListener = hasNotificationListenerAccess()
-        val external = getActiveExternalController()
+        val external = if (useDisplayedSnapshot) selectedExternalController.takeIf { hasListener } else getActiveExternalController()
         val state = when {
             external != null -> ServiceAvailabilityState.LIVE
             !hasListener -> ServiceAvailabilityState.PERMISSION_DENIED

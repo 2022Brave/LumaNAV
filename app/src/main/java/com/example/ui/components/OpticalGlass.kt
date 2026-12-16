@@ -127,13 +127,15 @@ private object OpticalShaders {
         Paint(Paint.ANTI_ALIAS_FLAG).apply { this.shader = shader }
     }.getOrNull()
 
-    fun artwork(bitmap: Bitmap, w: Float, h: Float, radius: Float): Paint? = runCatching {
+    fun artwork(bitmap: Bitmap, w: Float, h: Float, radius: Float, backdrop: GlassBackdropAlignment?): Paint? = runCatching {
         if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) return null
         val input = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-        val scale = maxOf(w / bitmap.width, h / bitmap.height)
+        val crop = backdrop?.transform(bitmap.width, bitmap.height)
+            ?: GlassBackdropAlignment(w, h, 0f, 0f).transform(bitmap.width, bitmap.height)
+            ?: return null
         input.setLocalMatrix(Matrix().apply {
-            setScale(scale, scale)
-            postTranslate((w - bitmap.width * scale) / 2f, (h - bitmap.height * scale) / 2f)
+            setScale(crop.scale, crop.scale)
+            postTranslate(crop.x, crop.y)
         })
         val shader = RuntimeShader(ART_SHADER)
         shader.setInputShader("artwork", input)
@@ -150,7 +152,7 @@ private object OpticalShaders {
 @Composable
 internal fun Modifier.opticalGlass(
     radius: Dp, accent: Color, enabled: Boolean = true, artwork: Bitmap? = null,
-    allowOptical: Boolean = true
+    allowOptical: Boolean = true, backdrop: GlassBackdropAlignment? = null
 ): Modifier {
     if (!enabled) return this
     val quality = currentGlassQuality()
@@ -168,7 +170,7 @@ internal fun Modifier.opticalGlass(
             OpticalShaders.lens(size.width, size.height, corner, accent) else null
         val art = if (optical && Build.VERSION.SDK_INT >= 33 && artwork != null &&
             artworkLensAllowed(size.width, size.height))
-            OpticalShaders.artwork(artwork, size.width, size.height, corner) else null
+            OpticalShaders.artwork(artwork, size.width, size.height, corner, backdrop) else null
         val rim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.32f),
             Color.White.copy(alpha = 0.045f), Color.White.copy(alpha = 0.11f)))
         val fill = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f),

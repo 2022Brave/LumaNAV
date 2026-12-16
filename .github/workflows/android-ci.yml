@@ -154,6 +154,11 @@ jobs:
           assert 0 < len(data) <= 400_000
           mesh = json.loads(data)
           assert mesh["version"] == 1 and 0 < len(mesh["triangles"]) <= 1200
+          assert 0 < len(mesh["volumes"]) <= 24
+          for v in mesh["volumes"]:
+              assert 3 <= len(v["ring"]) <= 32 and 0 <= v["base"] < v["height"] <= 3
+              assert all(len(p) == 2 and all(math.isfinite(x) and abs(x) <= 4 for x in p) for p in v["ring"])
+              assert len(v["color"]) == 7 and v["color"][0] == "#" 
           for points, color in mesh["triangles"]:
               assert len(points) == 3 and all(len(p) == 3 for p in points)
               assert all(math.isfinite(v) and -10 <= v <= 10 for p in points for v in p)

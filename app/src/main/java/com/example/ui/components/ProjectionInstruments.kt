@@ -233,13 +233,17 @@ internal fun ProjectionJourney(telemetry: VehicleTelemetry, navigating: Boolean,
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically) {
         if (eta != null) Text("ETA $eta", color = accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (remaining != null) Text("$remaining LEFT", color = accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (telemetry.remainingMinutes > 0 && showRemaining) {
             val minutes = telemetry.remainingMinutes
             Text(if (minutes >= 60) "${minutes / 60}h ${minutes % 60}m" else "$minutes min",
-                color = accent, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                color = accent, fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

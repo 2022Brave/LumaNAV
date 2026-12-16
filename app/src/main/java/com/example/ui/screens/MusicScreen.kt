@@ -82,6 +82,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.geometry.Rect
+import com.example.ui.components.GlassBackdropAlignment
+import com.example.core.performance.LocalDisplayPerformance
+import com.example.ui.components.LumaMotionTiming
+import com.example.ui.components.LumaMotion
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -121,6 +128,10 @@ fun MusicScreen(
     modifier: Modifier = Modifier
 ) {
     val reducedMotion = LocalAuvionyxMotion.current.reducedMotion
+    val perf = LocalDisplayPerformance.current
+    val constrained = perf.batterySaver || perf.thermalStatus >= 2 || perf.decision.mapFps <= 30
+    val colorDuration = LumaMotionTiming.duration(LumaMotionTiming.REVEAL, reducedMotion, constrained)
+    var sourceBounds by remember { mutableStateOf<Rect?>(null) }
     val track = mediaState.currentTrack
     val duration = if (mediaState.isExternalSessionActive) mediaState.externalDurationSec ?: 0
         else if (mediaState.userStartedLocalPlayback) track.durationSec else 0
@@ -146,12 +157,17 @@ fun MusicScreen(
         }
     }
     val backdrop = artwork?.takeUnless { it.isRecycled }
-    val panelTop by animateColorAsState(if (settings.useAdaptiveAlbumColors) paletteColors.dominant.copy(alpha = 0.22f) else Color.Black, tween(if (reducedMotion) 0 else 450), label = "obsidianPanelTop")
-    val panelBottom by animateColorAsState(if (settings.useAdaptiveAlbumColors) paletteColors.secondary.copy(alpha = 0.12f) else Color.Black, tween(if (reducedMotion) 0 else 450), label = "obsidianPanelBottom")
-    val mediaAccent by animateColorAsState(readableCockpitAccent(if (settings.useAdaptiveAlbumColors) paletteColors.accent else LocalAuvionyxPalette.current.accentPrimary, settings.daylightHighContrast), tween(if (reducedMotion) 0 else 450), label = "obsidianMediaAccent")
+    val panelTop by animateColorAsState(if (settings.useAdaptiveAlbumColors) paletteColors.dominant.copy(alpha = 0.22f) else Color.Black, tween(colorDuration, easing = LumaMotion.LaminarEasing), label = "obsidianPanelTop")
+    val panelBottom by animateColorAsState(if (settings.useAdaptiveAlbumColors) paletteColors.secondary.copy(alpha = 0.12f) else Color.Black, tween(colorDuration, easing = LumaMotion.LaminarEasing), label = "obsidianPanelBottom")
+    val targetAccent = readableCockpitAccent(if (settings.useAdaptiveAlbumColors) paletteColors.accent else LocalAuvionyxPalette.current.accentPrimary, settings.daylightHighContrast)
+    val mediaAccent by animateColorAsState(targetAccent, tween(colorDuration, easing = LumaMotion.LaminarEasing), label = "obsidianMediaAccent")
 
     Box(
         modifier = modifier.fillMaxSize()
+            .onGloballyPositioned { coordinates ->
+                val origin = coordinates.positionInRoot()
+                sourceBounds = Rect(origin.x, origin.y, origin.x + coordinates.size.width, origin.y + coordinates.size.height)
+            }
             .background(Brush.verticalGradient(listOf(panelTop, panelBottom, Color.Black)))
             .pointerInput(isLandscapeWide) {
                 awaitPointerEventScope {
@@ -162,15 +178,17 @@ fun MusicScreen(
                 }
             }
     ) {
-        if (isLandscapeWide && settings.useAdaptiveAlbumColors && backdrop != null) {
-            Crossfade(targetState = backdrop, animationSpec = tween(if (reducedMotion) 0 else 300),
-                label = "landscapeArtworkAtmosphere") { bitmap ->
-                if (!bitmap.isRecycled) Image(bitmap.asImageBitmap(), contentDescription = null,
-                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            }
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-                0f to Color.Black.copy(alpha = 0.18f), 0.40f to Color.Black.copy(alpha = 0.60f),
-                0.68f to Color.Black.copy(alpha = 0.84f), 1f to Color.Black.copy(alpha = 0.92f))))
+        if (settings.useAdaptiveAlbumColors && backdrop != null && !constrained) {
+            // One actual scene source in both orientations. Transport optics share its
+            // center crop instead of stretching an unrelated copy into each control.
+            Image(backdrop.asImageBitmap(), contentDescription = null,
+                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            val scrim = if (isLandscapeWide) Brush.horizontalGradient(
+                0f to Color.Black.copy(alpha = .18f), .40f to Color.Black.copy(alpha = .60f),
+                .68f to Color.Black.copy(alpha = .84f), 1f to Color.Black.copy(alpha = .92f))
+            else Brush.verticalGradient(0f to Color.Black.copy(alpha = .45f), .48f to Color.Black.copy(alpha = .74f),
+                1f to Color.Black.copy(alpha = .96f))
+            Box(Modifier.fillMaxSize().background(scrim))
         }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact = maxHeight < 360.dp || maxWidth < 340.dp
@@ -179,7 +197,7 @@ fun MusicScreen(
                 else minOf(maxWidth * 0.94f, maxHeight * if (compact) 0.27f else 0.49f, 420.dp)
             val animatedArtSize by animateDpAsState(artSize.coerceAtLeast(1.dp),
                 animationSpec = androidx.compose.animation.core.tween(
-                    if (com.example.ui.theme.LocalAuvionyxMotion.current.reducedMotion) 0 else 320,
+                    LumaMotionTiming.duration(LumaMotionTiming.STANDARD, reducedMotion, constrained),
                     easing = com.example.ui.components.LumaMotion.LaminarEasing), label = "LumaContinuityArtwork")
             val art = rememberMovableSlot<Unit> {
                 com.example.ui.components.MediaArtworkTile(
@@ -202,8 +220,10 @@ fun MusicScreen(
             val largeControls = if (sideBySide) maxWidth - artSize >= 260.dp else maxWidth >= 320.dp
             val controls = rememberMovableSlot<Unit> {
                 MusicProgress(mediaState, duration, mediaAccent, onSeek, animatedWave = false)
-                MusicTransport(mediaState, mediaAccent, onToggleShuffle, onPrevTrack, onPlayPause, onNextTrack, onToggleRepeat,
-                    large = largeControls, adaptiveArtwork = artwork.takeIf { settings.useAdaptiveAlbumColors })
+                // Stable optical tint prevents rebuilding the runtime shader on every color-animation frame.
+                MusicTransport(mediaState, targetAccent, onToggleShuffle, onPrevTrack, onPlayPause, onNextTrack, onToggleRepeat,
+                    large = largeControls, adaptiveArtwork = backdrop.takeIf { settings.useAdaptiveAlbumColors && !constrained },
+                    sourceBounds = sourceBounds)
             }
             if (sideBySide) {
                 Row(Modifier.fillMaxSize().padding(horizontal = if (compact) 5.dp else 12.dp, vertical = 2.dp),
@@ -380,15 +400,23 @@ private fun MusicTransport(
     onNextTrack: () -> Unit,
     onToggleRepeat: () -> Unit,
     large: Boolean,
-    adaptiveArtwork: android.graphics.Bitmap? = null
+    adaptiveArtwork: android.graphics.Bitmap? = null,
+    sourceBounds: Rect? = null
 ) {
+    var controlOrigin by remember { mutableStateOf<Offset?>(null) }
+    val alignment = sourceBounds?.let { source ->
+        controlOrigin?.let { origin ->
+            GlassBackdropAlignment(source.width, source.height, origin.x-source.left, origin.y-source.top)
+        }
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(Modifier.clip(RoundedCornerShape(32.dp)).background(Color(0x99101519))
-            .opticalGlass(32.dp, accent, artwork = adaptiveArtwork?.takeUnless { it.isRecycled })
+        Row(Modifier.onGloballyPositioned { controlOrigin = it.positionInRoot() }
+            .clip(RoundedCornerShape(32.dp)).background(Color(0x99101519))
+            .opticalGlass(32.dp, accent, artwork = adaptiveArtwork?.takeUnless { it.isRecycled }, backdrop = alignment)
             .padding(horizontal = 2.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onPrevTrack, modifier = Modifier.size(if (large) 60.dp else 52.dp)) {

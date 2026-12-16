@@ -114,7 +114,8 @@ fun NativeMapLibreView(
     trustedSpeedKmh: Int? = null,
     nextTurnDistance: String? = null,
     forwardLook: Boolean = false,
-    projectionMode: Boolean = false
+    projectionMode: Boolean = false,
+    depthVehicle: Boolean = false
 ) {
     val context = LocalContext.current
     val facing = LocalMapFacing.current ?: rememberMapFacing(travelBearing.takeIf { livePosition }, currentLocation,
@@ -135,7 +136,8 @@ fun NativeMapLibreView(
     }
     val performanceState = LocalDisplayPerformance.current
     val performance = performanceState.decision
-    val displayBudget = performanceState.activeHz.takeIf { it.isFinite() && it > 0f }?.toInt()?.coerceAtLeast(1)
+    val displayBudget = performanceState.activeHz.takeIf { it.isFinite() && it > 0f }
+        ?.let { kotlin.math.round(it).toInt().coerceAtLeast(1) }
     val mapBudget = minOf(performance.mapFps, displayBudget ?: performance.mapFps)
     // Older, memory-constrained head units benefit from a predictable map budget.
     // Detect capabilities instead of relying on a vendor/model string.
@@ -157,11 +159,18 @@ fun NativeMapLibreView(
     val reducedMotion = (LocalCameraMotionReduced.current ?: com.example.ui.theme.LocalAuvionyxMotion.current.reducedMotion) ||
         !android.animation.ValueAnimator.areAnimatorsEnabled() || performanceState.thermalStatus >= 3
     val moving = livePosition && travelBearing != null && (trustedSpeedKmh ?: 0) >= 5
-    // Prefer a screen-space car over the tiny world-space extrusion during driving.
-    // Retain the optional volume code for future preview work; current preview is capped at 30 Hz.
-    val vehicle3D = experimentalPreview && !legacyConstrained && !ambientMode && !wireframeMode &&
-        show3DBuildings && framing.tilt > 0.0 && performanceState.thermalStatus in 0..1 &&
+    // Opt in through Streets 3D mode. At highway zoom or a constrained budget,
+    // retain the familiar screen-space marker instead of a tiny/expensive volume.
+    val vehicle3D = depthVehicle && !experimentalPreview && !legacyConstrained && !ambientMode &&
+        !wireframeMode && !projectionMode && show3DBuildings && framing.tilt > 0.0 &&
+        framing.zoom in 15.5..19.0 && performanceState.thermalStatus in 0..1 &&
         !performanceState.batterySaver && mapFps >= 60 && !reducedMotion && !workloadLimited
+    var vehicleShapes by remember(context, depthVehicle) { mutableStateOf(emptyList<BlenderMapVolume.Shape>()) }
+    LaunchedEffect(context, depthVehicle) {
+        if (depthVehicle) vehicleShapes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            BlenderMapVolume.load(context.applicationContext)
+        }
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     var surfaceGeneration by remember(context, lifecycleOwner) { mutableStateOf(0) }
     var automaticSurfaceRecoveryUsed by remember(context, lifecycleOwner) { mutableStateOf(false) }
@@ -366,7 +375,7 @@ fun NativeMapLibreView(
     }
 
     // Exactly one style request path, including the initial load and retry.
-    LaunchedEffect(retryToken, mapLibreMap, styleUri, wireframeMode, show3DBuildings, routeOnly, ambientMode, experimentalPreview) {
+    LaunchedEffect(retryToken, mapLibreMap, styleUri, wireframeMode, show3DBuildings, routeOnly, ambientMode, experimentalPreview, depthVehicle) {
         val map = mapLibreMap ?: return@LaunchedEffect
         if (!mapLifecycle.isDestroyed) {
             val request = styleRequests.begin()
@@ -420,7 +429,7 @@ fun NativeMapLibreView(
                         visibility(Property.NONE)
                     ))
                 }
-                if (!legacyConstrained && !wireframeMode && !ambientMode && experimentalPreview) runCatching {
+                if (depthVehicle && !loadingFallback && !legacyConstrained && !wireframeMode && !ambientMode && !experimentalPreview) runCatching {
                     style.addSource(GeoJsonSource("lumanav-car-volume", emptyFeatureCollection()))
                     style.addLayer(FillExtrusionLayer("lumanav-car-volume-layer", "lumanav-car-volume").withProperties(
                         fillExtrusionColor(Expression.get("color")),
@@ -576,7 +585,7 @@ fun NativeMapLibreView(
     // Update volume geometry and fallback visibility in the same effect. Never
     // hide the 2D marker merely because a volume layer exists: its source must
     // actually contain valid geometry and accept the current update.
-    LaunchedEffect(loadedStyle, currentLocation, travelBearing, livePosition, vehicle3D, framing.zoom) {
+    LaunchedEffect(loadedStyle, currentLocation, travelBearing, livePosition, vehicle3D, framing.zoom, vehicleShapes, cameraFollowEnabled, routeOnlyReady) {
         val style = loadedStyle ?: return@LaunchedEffect
         if (mapLifecycle.isDestroyed) return@LaunchedEffect
         val source = style.getSourceAs<GeoJsonSource>("lumanav-car-volume")
@@ -584,9 +593,9 @@ fun NativeMapLibreView(
         val arrow = style.getLayerAs<SymbolLayer>("lumanav-bearing-layer")
         val location = currentLocation
         val bearing = travelBearing
-        val parts = if (vehicle3D && livePosition && location != null && bearing != null &&
+        val parts = if (vehicle3D && cameraFollowEnabled && !routeOnlyReady && livePosition && location != null && bearing != null &&
             source != null && volume != null)
-            VehicleVolumeGeometry.parts(location.first, location.second, bearing, framing.zoom) else emptyList()
+            BlenderMapVolume.parts(vehicleShapes, location.first, location.second, bearing, framing.zoom) else emptyList()
         val showVolume = source != null && volume != null && parts.isNotEmpty() && runCatching {
             source.setGeoJson(FeatureCollection.fromFeatures(parts.map { part ->
                 Feature.fromGeometry(org.maplibre.geojson.Polygon.fromLngLats(listOf(part.ring.map { (lat, lon) ->
