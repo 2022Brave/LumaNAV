@@ -153,12 +153,12 @@ fun NativeMapLibreView(
     }
     val workloadGuard = remember { MapWorkloadGuard() }
     var workloadLimited by remember { mutableStateOf(false) }
-    val mapFps = if (workloadLimited) minOf(45, requestedMapFps) else requestedMapFps
+    val mapFps = if (workloadLimited) MapWorkloadGuard.limitedFps(requestedMapFps) else requestedMapFps
     val reducedMotion = (LocalCameraMotionReduced.current ?: com.example.ui.theme.LocalAuvionyxMotion.current.reducedMotion) ||
         !android.animation.ValueAnimator.areAnimatorsEnabled() || performanceState.thermalStatus >= 3
     val moving = livePosition && travelBearing != null && (trustedSpeedKmh ?: 0) >= 5
     // Prefer a screen-space car over the tiny world-space extrusion during driving.
-    // Keep the decorative volume for explicit preview only; never hide the real position.
+    // Retain the optional volume code for future preview work; current preview is capped at 30 Hz.
     val vehicle3D = experimentalPreview && !legacyConstrained && !ambientMode && !wireframeMode &&
         show3DBuildings && framing.tilt > 0.0 && performanceState.thermalStatus in 0..1 &&
         !performanceState.batterySaver && mapFps >= 60 && !reducedMotion && !workloadLimited
@@ -609,7 +609,7 @@ fun NativeMapLibreView(
             circleColor(if (livePosition) "#00D9F5" else "#89949B")
         )
     }
-    LaunchedEffect(loadedStyle, currentLocation, cameraHeading, cameraFollowEnabled, routePoints.firstOrNull(), framing, ambientMode, reducedMotion, moving, resumeEpoch) {
+    LaunchedEffect(loadedStyle, currentLocation, cameraHeading, cameraFollowEnabled, routePoints.firstOrNull(), framing, ambientMode, projectionMode, reducedMotion, moving, resumeEpoch) {
         if (loadedStyle == null || mapLifecycle.isDestroyed || (!cameraFollowEnabled && !projectionMode && !ambientMode)) return@LaunchedEffect
         val map = mapLibreMap ?: return@LaunchedEffect
         if (currentLocation != null) {
