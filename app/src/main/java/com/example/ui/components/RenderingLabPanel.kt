@@ -129,7 +129,9 @@ internal fun RenderingLabPanel(parked: Boolean, accent: Color) {
                 report = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}\n" +
                     "Display: ${perf.activeWidth} × ${perf.activeHeight} @ ${perf.activeHz} Hz · map cap ${perf.decision.mapFps} FPS\n" +
                     "Thermal policy: ${perf.thermalStatus} · battery saver: ${perf.batterySaver}\n" +
-                    batteryReport(context) + "\n" + com.example.data.maps.MapCacheConfiguration.status + "\n" + timing + "\n" + MapRenderDiagnostics.describe()
+                    batteryReport(context) + "\n" + "Native window backdrop API: " +
+                    (if (Build.VERSION.SDK_INT >= 37 && NativeBackdropGlass.available()) "available (device validation required)" else "not available · layered fallback") +
+                    "\n" + com.example.data.maps.MapCacheConfiguration.status + "\n" + timing + "\n" + MapRenderDiagnostics.describe()
             }) { Text("Collect diagnostics", color = accent) }
             if (report.isNotBlank()) {
                 Text(report, color = GlassWhite, style = MaterialTheme.typography.bodySmall)
