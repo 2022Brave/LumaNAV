@@ -1,9 +1,9 @@
 {
-  "versionCode": 179741107,
+  "versionCode": 179741328,
   "versionName": "3.3.0",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49757378769/LumaNAV-dev-3.3.0.apk",
-  "notes": "# What's New in This Update\n\n- Document resource provenance, implementation boundaries and acceptance checks\n\n- Regression-test notification snapshot loss and callback reconciliation\n\n- Use reconciled notification state for navigation and media callbacks\n\n- Extract notification snapshot reconciliation into a testable policy\n\n- Author reproducible low-poly Blender vehicle mesh generator for future native layer\n\n- Add trusted heading arrow to Android Auto and rebuild projection on DPI changes\n\n- Feather live preview lens illumination and dispersion to avoid hard seams\n\n- Use stable tabular instrument numbers and coherent display typography\n\n- Make continuity transform axis-neutral for interrupted orientation changes\n\n- Prefer actual playing sessions and prevent duplicate skips after partial key delivery",
-  "commit": "2834a537d58f005094b46b174affdc680a9a5dec",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49763935737/LumaNAV-dev-3.3.0.apk",
+  "notes": "# What's New in This Update\n\n- Install NumPy required by Blender GLTF exporter and preflight embedded Python\n\n- Document asset provenance and native rendering acceptance gates\n\n- Validate actual Blender geometry, GLB header and packaged APK assets\n\n- Adapt production artwork glass transmission to source luminance\n\n- Keep orientation chrome opacity stable through rotation\n\n- Guard Android Auto viewport padding against invalid host geometry\n\n- Recover notification snapshots once after transient binder failure without periodic polling\n\n- Verify scoped skip fallback and exactly-once accepted dispatch\n\n- Prefer session-scoped physical skip fallback on legacy Android\n\n- Use cached Blender vehicle symbol on normal driving maps",
+  "commit": "3afa9e5215f2115f5fbfca1af2d6516e18b142bc",
   "channel": "development",
-  "buildNumber": "794"
+  "buildNumber": "812"
 }
