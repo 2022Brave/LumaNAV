@@ -153,13 +153,15 @@ fun NativeMapLibreView(
     }
     val workloadGuard = remember { MapWorkloadGuard() }
     var workloadLimited by remember { mutableStateOf(false) }
-    val mapFps = if (workloadLimited) minOf(60, requestedMapFps) else requestedMapFps
+    val mapFps = if (workloadLimited) minOf(45, requestedMapFps) else requestedMapFps
     val reducedMotion = (LocalCameraMotionReduced.current ?: com.example.ui.theme.LocalAuvionyxMotion.current.reducedMotion) ||
         !android.animation.ValueAnimator.areAnimatorsEnabled() || performanceState.thermalStatus >= 3
     val moving = livePosition && travelBearing != null && (trustedSpeedKmh ?: 0) >= 5
-    val vehicle3D = !legacyConstrained && !ambientMode && !wireframeMode && !experimentalPreview && show3DBuildings &&
-        framing.tilt > 0.0 && performanceState.thermalStatus in 0..1 && !performanceState.batterySaver &&
-        mapFps >= 60 && !reducedMotion && !workloadLimited
+    // Prefer a screen-space car over the tiny world-space extrusion during driving.
+    // Keep the decorative volume for explicit preview only; never hide the real position.
+    val vehicle3D = experimentalPreview && !legacyConstrained && !ambientMode && !wireframeMode &&
+        show3DBuildings && framing.tilt > 0.0 && performanceState.thermalStatus in 0..1 &&
+        !performanceState.batterySaver && mapFps >= 60 && !reducedMotion && !workloadLimited
     val lifecycleOwner = LocalLifecycleOwner.current
     var surfaceGeneration by remember(context, lifecycleOwner) { mutableStateOf(0) }
     var automaticSurfaceRecoveryUsed by remember(context, lifecycleOwner) { mutableStateOf(false) }
@@ -257,13 +259,27 @@ fun NativeMapLibreView(
         }
     }
 
+    val forcedFollow by rememberUpdatedState(projectionMode || ambientMode)
     val cameraGestureListener = remember(mapView) {
         MapLibreMap.OnCameraMoveStartedListener { reason ->
-            if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
+            if (!forcedFollow && reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
                 cameraFollowEnabled = false
                 cameraPolicy.reset()
                 cameraPacing.reset()
             }
+        }
+    }
+    LaunchedEffect(projectionMode, ambientMode, mapLibreMap, show3DBuildings) {
+        val locked = projectionMode || ambientMode
+        mapLibreMap?.uiSettings?.apply {
+            setAllGesturesEnabled(!locked)
+            isTiltGesturesEnabled = !locked && show3DBuildings
+        }
+        if (locked) {
+            cameraPolicy.reset()
+            cameraPacing.reset()
+            cameraFollowEnabled = true
+            resumeEpoch++
         }
     }
     val mapFailureListener = remember(mapView) {
@@ -395,7 +411,7 @@ fun NativeMapLibreView(
                     style.addImage("lumanav-bearing-arrow", bitmap)
                     style.addLayer(SymbolLayer("lumanav-bearing-layer", POSITION_SOURCE_ID).withProperties(
                         org.maplibre.android.style.layers.PropertyFactory.iconImage("lumanav-bearing-arrow"),
-                        org.maplibre.android.style.layers.PropertyFactory.iconSize(if (ambientMode) 1.20f else if (wireframeMode) 1.40f else 1.30f),
+                        org.maplibre.android.style.layers.PropertyFactory.iconSize(if (ambientMode) 1.30f else if (wireframeMode) 1.50f else 1.20f),
                         org.maplibre.android.style.layers.PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
                         org.maplibre.android.style.layers.PropertyFactory.iconRotate(Expression.get("bearing")),
                         org.maplibre.android.style.layers.PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
@@ -404,7 +420,7 @@ fun NativeMapLibreView(
                         visibility(Property.NONE)
                     ))
                 }
-                if (!legacyConstrained && !wireframeMode && !ambientMode && !experimentalPreview) runCatching {
+                if (!legacyConstrained && !wireframeMode && !ambientMode && experimentalPreview) runCatching {
                     style.addSource(GeoJsonSource("lumanav-car-volume", emptyFeatureCollection()))
                     style.addLayer(FillExtrusionLayer("lumanav-car-volume-layer", "lumanav-car-volume").withProperties(
                         fillExtrusionColor(Expression.get("color")),
@@ -594,7 +610,7 @@ fun NativeMapLibreView(
         )
     }
     LaunchedEffect(loadedStyle, currentLocation, cameraHeading, cameraFollowEnabled, routePoints.firstOrNull(), framing, ambientMode, reducedMotion, moving, resumeEpoch) {
-        if (loadedStyle == null || mapLifecycle.isDestroyed || !cameraFollowEnabled) return@LaunchedEffect
+        if (loadedStyle == null || mapLifecycle.isDestroyed || (!cameraFollowEnabled && !projectionMode && !ambientMode)) return@LaunchedEffect
         val map = mapLibreMap ?: return@LaunchedEffect
         if (currentLocation != null) {
             val (latitude, longitude) = currentLocation
@@ -641,10 +657,10 @@ fun NativeMapLibreView(
                         map.uiSettings.setAttributionGravity(android.view.Gravity.BOTTOM or android.view.Gravity.END)
                         map.uiSettings.setAttributionMargins(0, 0, 12, bottomMarginPx)
                     }
-                    map.uiSettings.isRotateGesturesEnabled = !projectionMode
-                    map.uiSettings.isScrollGesturesEnabled = !projectionMode
-                    map.uiSettings.isZoomGesturesEnabled = !projectionMode
-                    map.uiSettings.isTiltGesturesEnabled = currentTiltEnabled && !projectionMode
+                    map.uiSettings.isRotateGesturesEnabled = !projectionMode && !ambientMode
+                    map.uiSettings.isScrollGesturesEnabled = !projectionMode && !ambientMode
+                    map.uiSettings.isZoomGesturesEnabled = !projectionMode && !ambientMode
+                    map.uiSettings.isTiltGesturesEnabled = currentTiltEnabled && !projectionMode && !ambientMode
                     map.addOnCameraMoveStartedListener(cameraGestureListener)
                     val initial = currentLocation ?: routePoints.firstOrNull()
                     map.cameraPosition = CameraPosition.Builder()
