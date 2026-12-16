@@ -199,6 +199,7 @@ internal fun ProjectionIdleTrip(telemetry: VehicleTelemetry, accent: Color,
     )
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         if (maxHeight >= 96.dp) {
+            val valueFontSize = if (maxHeight >= 160.dp) 24.sp else 18.sp
             val groups = values.take(if (showCompass) 4 else 3).chunked(2)
             Column(Modifier.fillMaxWidth(.88f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 groups.forEach { group ->
@@ -206,7 +207,7 @@ internal fun ProjectionIdleTrip(telemetry: VehicleTelemetry, accent: Color,
                         group.forEach { (label, value) ->
                             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(label, color = accent.copy(alpha = .68f), fontSize = 10.sp, maxLines = 1)
-                                Text(value, color = accent, fontSize = if (maxHeight >= 160.dp) 24.sp else 18.sp,
+                                Text(value, color = accent, fontSize = valueFontSize,
                                     fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
