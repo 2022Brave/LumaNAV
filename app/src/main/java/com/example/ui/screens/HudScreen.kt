@@ -355,6 +355,10 @@ fun HudScreen(
                     }
                     if (showRibbon) ribbon(Modifier.weight(if (isNavigating) 2.15f else 2.35f).fillMaxWidth())
                     if (isNavigating) guidance(Modifier.weight(1.15f).fillMaxWidth())
+                    else if (!showRibbon && showContext && maxHeight >= 380.dp) {
+                        com.example.ui.components.ProjectionIdleTrip(telemetry, hudAccent, settings.useMetricUnits,
+                            hudConfig.showCompass, Modifier.weight(.85f).fillMaxWidth())
+                    }
                 }
                 ProjectionJourney(telemetry, isNavigating, hudConfig.showEta, hudConfig.showJourneyProgress, hudAccent,
                     useMetricUnits = settings.useMetricUnits)
