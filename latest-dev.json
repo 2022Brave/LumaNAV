@@ -1,9 +1,9 @@
 {
-  "versionCode": 179740866,
+  "versionCode": 179741107,
   "versionName": "3.3.0",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49750638245/LumaNAV-dev-3.3.0.apk",
-  "notes": "# What's New in This Update\n\n- Test HUD calibration without vehicle telemetry on CI-enabled branch\n\n- Remove obsolete parked requirement from HUD settings help\n\n- Retarget parked-state regression checks exclusively to coordinate visibility\n\n- Separate parked coordinate visibility from unrestricted display preferences\n\n- Remove stationary GPS lock from every HUD display control and save action\n\n- Test adaptive map budget on 60 and 120 Hz profiles\n\n- Test idle projection map zoom and centered positioning\n\n- Keep idle HUD layout condition explicit\n\n- Capture idle metric size outside nested layout scopes\n\n- Guard stopped Android Auto surfaces and refresh frame budget during projection",
-  "commit": "bad969796d1b5e106ae5b3f1aec999f8ecdbc3e2",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49757378769/LumaNAV-dev-3.3.0.apk",
+  "notes": "# What's New in This Update\n\n- Document resource provenance, implementation boundaries and acceptance checks\n\n- Regression-test notification snapshot loss and callback reconciliation\n\n- Use reconciled notification state for navigation and media callbacks\n\n- Extract notification snapshot reconciliation into a testable policy\n\n- Author reproducible low-poly Blender vehicle mesh generator for future native layer\n\n- Add trusted heading arrow to Android Auto and rebuild projection on DPI changes\n\n- Feather live preview lens illumination and dispersion to avoid hard seams\n\n- Use stable tabular instrument numbers and coherent display typography\n\n- Make continuity transform axis-neutral for interrupted orientation changes\n\n- Prefer actual playing sessions and prevent duplicate skips after partial key delivery",
+  "commit": "2834a537d58f005094b46b174affdc680a9a5dec",
   "channel": "development",
-  "buildNumber": "780"
+  "buildNumber": "794"
 }
