@@ -184,9 +184,9 @@ fun AodScreen(
                     map(Modifier.weight(2.1f).fillMaxHeight())
                     if (isNavigating) guidance(Modifier.weight(1.1f).fillMaxHeight())
                 } else Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    speed(Modifier.weight(0.75f).fillMaxWidth())
-                    map(Modifier.weight(2.1f).fillMaxWidth())
-                    if (isNavigating) guidance(Modifier.weight(1f).fillMaxWidth())
+                    speed(Modifier.weight(0.90f).fillMaxWidth())
+                    map(Modifier.weight(2.35f).fillMaxWidth())
+                    if (isNavigating) guidance(Modifier.weight(1.10f).fillMaxWidth())
                 }
                 ProjectionJourney(telemetry, isNavigating, true, true, accent,
                     Modifier.offset { IntOffset(shiftX, shiftY) }, useMetricUnits)
