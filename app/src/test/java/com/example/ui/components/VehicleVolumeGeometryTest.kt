@@ -18,6 +18,17 @@ class VehicleVolumeGeometryTest {
         assertTrue(VehicleVolumeGeometry.parts(30.0, 78.0, 0, Double.NaN).isEmpty())
     }
 
+    @Test fun cardinalHeadingTransformsFrontLampInExpectedDirection() {
+        val lat = 30.0
+        val lon = 78.0
+        val north = VehicleVolumeGeometry.parts(lat, lon, 0, 16.0)[8].ring
+        val east = VehicleVolumeGeometry.parts(lat, lon, 90, 16.0)[8].ring
+        assertTrue(north.all { it.first > lat })
+        assertTrue(east.all { it.second > lon })
+        assertEquals(north.first(), north.last())
+        assertEquals(east.first(), east.last())
+    }
+
     @Test fun geometryRemainsFiniteAcrossZoomAndHeading() {
         for (zoom in listOf(12.0, 16.0, 20.0)) {
             for (bearing in listOf(0, 90, 180, 270, 359)) {

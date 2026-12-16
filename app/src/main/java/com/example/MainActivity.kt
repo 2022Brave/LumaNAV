@@ -55,6 +55,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -86,6 +87,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -272,7 +274,7 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
         telemetry = telemetry, onActivate = { if (viewModel.activeModule.value == AuvionyxModule.DRIVE) viewModel.navigateTo(AuvionyxModule.HUD) })
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    var dismissedUpdateVersion by remember { mutableStateOf<String?>(null) }
+    var dismissedUpdateVersion by remember { mutableStateOf<Int?>(null) }
     var askedInitialLocation by remember { mutableStateOf(false) }
     var isMapsFullscreen by remember { mutableStateOf(false) }
 
@@ -338,10 +340,10 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
             return@AuvionyxTheme
         }
 
-        if (!cockpit.drivingRestricted && updateState.updateAvailable && dismissedUpdateVersion != updateState.latestVersion) {
+        if (!cockpit.drivingRestricted && updateState.updateAvailable && dismissedUpdateVersion != updateState.latestCode) {
             com.example.ui.components.UpdateReleaseDialog(
                 state = updateState,
-                onDismiss = { dismissedUpdateVersion = updateState.latestVersion },
+                onDismiss = { dismissedUpdateVersion = updateState.latestCode },
                 onAction = { UpdateManager.downloadAndInstall(context.applicationContext) }
             )
         }
@@ -734,11 +736,13 @@ private fun SmartphoneBottomNavBar(
     val reduced = LocalAuvionyxMotion.current.reducedMotion
     val selectedIndex = navItems.indexOfFirst { it.first == activeModule }.coerceAtLeast(0)
     val lens = com.example.ui.components.rememberRubberLens(selectedIndex, navItems.size, reduced)
+    Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)
+        .padding(horizontal = 6.dp, vertical = 5.dp), contentAlignment = Alignment.Center) {
     Surface(
-        modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 5.dp, vertical = 3.dp),
-        color = Color(0xD9101417),
+        modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
+        color = Color(0xB80B1115),
         shape = RoundedCornerShape(28.dp),
-        border = BorderStroke(0.7.dp, GlassWhite.copy(alpha = 0.24f))
+        border = BorderStroke(0.7.dp, GlassWhite.copy(alpha = 0.27f))
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
             .opticalGlass(28.dp, GlassWhite).padding(horizontal = 4.dp, vertical = 3.dp)) {
@@ -746,7 +750,7 @@ private fun SmartphoneBottomNavBar(
             val gap = if (compact) 1.dp else 3.dp
             val cell = ((maxWidth - gap * 5) / 6).coerceAtLeast(0.dp)
             com.example.ui.components.RubberLens(
-                bounds = lens, pitch = cell + gap, cell = cell, crossSize = 48.dp,
+                bounds = lens, pitch = cell + gap, cell = cell, crossSize = 50.dp,
                 vertical = false, accent = navAccent)
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -761,10 +765,14 @@ private fun SmartphoneBottomNavBar(
                         cornerRadius = 18.dp,
                         testTag = "phone_nav_${module.route}",
                         showSelectionSurface = false,
-                        modifier = Modifier.weight(1f).height(48.dp)
+                        modifier = Modifier.weight(1f).height(50.dp)
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Icon(imageVector = icon, contentDescription = label, tint = if (selected) navAccent else GlassWhite.copy(alpha = 0.78f), modifier = Modifier.size(21.dp))
+                            val iconScale = animateFloatAsState(if (selected) 1.08f else 1f,
+                                if (reduced) tween(0) else androidx.compose.animation.core.spring(dampingRatio = .84f, stiffness = 480f), label = "dockIcon")
+                            Icon(imageVector = icon, contentDescription = label, tint = if (selected) navAccent else GlassWhite.copy(alpha = 0.78f), modifier = Modifier.size(21.dp).graphicsLayer {
+                                scaleX = iconScale.value; scaleY = iconScale.value
+                            })
                             Spacer(Modifier.height(2.dp))
                             if (!compact || selected) Text(text = label, style = MaterialTheme.typography.labelSmall, color = if (selected) navAccent else TextSecondary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
@@ -773,4 +781,5 @@ private fun SmartphoneBottomNavBar(
             }
         }
     }
+}
 }

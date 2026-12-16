@@ -3,6 +3,9 @@ package com.example.ui.screens
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -36,17 +39,29 @@ fun BootSplashScreen(onBootComplete: () -> Unit, modifier: Modifier = Modifier) 
     }
     BoxWithConstraints(modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         val markSize = minOf(maxWidth * 0.28f, maxHeight * 0.42f, 132.dp)
-        Column(horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.graphicsLayer {
-                alpha = 0.35f + 0.65f * reveal.value
-                scaleX = 0.96f + 0.04f * reveal.value
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            LumaNavLogo(contentDescription = "LumaNAV", modifier = Modifier.size(markSize).graphicsLayer {
+                val p = reveal.value.coerceIn(0f, 1f)
+                alpha = .50f + .50f * p
+                scaleX = .94f + .06f * p
                 scaleY = scaleX
-                translationY = (1f - reveal.value) * 8.dp.toPx()
-            }) {
-            LumaNavLogo(contentDescription = "LumaNAV", modifier = Modifier.size(markSize))
-            Spacer(Modifier.height(12.dp))
+            })
+            Spacer(Modifier.height(10.dp))
             Text("LumaNAV", color = Color(0xFFE9EEF0), fontFamily = SpaceGroteskFontFamily,
-                fontSize = 29.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
+                fontSize = 28.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.3.sp,
+                modifier = Modifier.graphicsLayer {
+                    val p = ((reveal.value - .18f) / .82f).coerceIn(0f, 1f)
+                    alpha = .45f + .55f * p
+                    translationY = (1f - p) * 5.dp.toPx()
+                })
+            Spacer(Modifier.height(12.dp))
+            Canvas(Modifier.width(40.dp).height(2.dp)) {
+                val p = reveal.value.coerceIn(0f, 1f)
+                val extent = size.width * (.25f + .75f * p) / 2f
+                drawLine(Color(0xFF00D9F5).copy(alpha = .35f + .55f * p),
+                    Offset(center.x - extent, center.y), Offset(center.x + extent, center.y),
+                    strokeWidth = size.height, cap = StrokeCap.Round)
+            }
         }
     }
 }

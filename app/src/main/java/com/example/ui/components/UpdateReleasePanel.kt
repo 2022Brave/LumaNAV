@@ -4,6 +4,13 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -39,11 +46,13 @@ internal fun UpdateReleaseDialog(state: AppUpdateState, onDismiss: () -> Unit, o
 
 @Composable
 internal fun UpdateReleasePanel(state: AppUpdateState, onAction: () -> Unit, onDismiss: (() -> Unit)? = null) {
-    var expanded by remember(state.latestVersion) { mutableStateOf(false) }
+    var expanded by remember(state.latestCode, state.latestVersion) { mutableStateOf(false) }
     val reduced = LocalAuvionyxMotion.current.reducedMotion
-    val progress by animateFloatAsState(state.downloadProgress.coerceIn(0, 100) / 100f,
+    val targetProgress = if (state.downloadReady) 1f else state.downloadProgress.coerceIn(0, 100) / 100f
+    val progress = animateFloatAsState(targetProgress,
         tween(if (reduced) 0 else 280, easing = LumaMotion.LaminarEasing), label = "updateDownloadProgress")
     val accent = ElectricCyan
+    val progressBrush = remember(accent) { Brush.horizontalGradient(listOf(accent.copy(alpha = .65f), accent)) }
     val notes = remember(state.releaseNotes) {
         state.releaseNotes.lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("#") }
             .map { it.removePrefix("- ").removePrefix("* ").removePrefix("• ") }.distinct().toList()
@@ -62,17 +71,27 @@ internal fun UpdateReleasePanel(state: AppUpdateState, onAction: () -> Unit, onD
                         fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
-            Text("Installed ${state.currentVersion}", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
+            Text("Installed ${state.currentVersion}" + (state.latestCode.takeIf { it > 0 }?.let { "  ·  Latest build $it" } ?: ""), color = TextSecondary, style = MaterialTheme.typography.labelMedium)
             Text(state.statusMessage, color = if (state.downloadReady) accent else GlassWhite,
                 style = MaterialTheme.typography.bodyMedium)
             if (state.downloading || state.downloadReady) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(if (state.downloadReady) "Download complete" else "Background download",
                         color = TextSecondary, style = MaterialTheme.typography.labelMedium)
-                    Text("${state.downloadProgress}%", color = accent, fontWeight = FontWeight.Bold)
+                    Text("${if (state.downloadReady) 100 else state.downloadProgress.coerceIn(0, 100)}%", color = accent, fontWeight = FontWeight.Bold)
                 }
-                Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .12f))) {
-                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(accent))
+                // Draw the progress in a fixed-size layer; no width remeasurement per frame.
+                // The spoken value follows the real download, not the interpolated decoration.
+                Canvas(Modifier.fillMaxWidth().height(9.dp).semantics {
+                    progressBarRangeInfo = ProgressBarRangeInfo(targetProgress, 0f..1f)
+                }) {
+                    val corner = CornerRadius(size.height / 2f)
+                    drawRoundRect(Color.White.copy(alpha = .12f), cornerRadius = corner)
+                    val width = size.width * progress.value.coerceIn(0f, 1f)
+                    if (width > 0f) drawRoundRect(
+                        brush = progressBrush,
+                        size = Size(width, size.height),
+                        cornerRadius = CornerRadius(minOf(width, size.height) / 2f))
                 }
                 if (state.downloading) Text("You can leave LumaNAV or turn off the screen. Return to install when ready.",
                     color = TextSecondary, style = MaterialTheme.typography.bodySmall)
