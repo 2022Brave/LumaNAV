@@ -42,7 +42,8 @@ class PreparedRoute internal constructor(private val route: List<Pair<Double, Do
     /** Interpolate by physical distance, independent of vertex density. */
     fun pointAtFraction(fraction: Double): Pair<Double, Double> {
         val distance = fraction.coerceIn(0.0, 1.0) * lengthMeters
-        val index = (1..route.lastIndex).firstOrNull { cumulative[it] >= distance } ?: route.lastIndex
+        val found = cumulative.binarySearch(distance)
+        val index = (if (found >= 0) found else -found-1).coerceIn(1, route.lastIndex)
         val a = route[index - 1]
         val b = route[index]
         val span = cumulative[index] - cumulative[index - 1]

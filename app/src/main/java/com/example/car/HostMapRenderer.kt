@@ -64,6 +64,7 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
     private var styleTimeout: Runnable? = null
     private var styleFallback = false
     private var lastCameraBearing: Double? = null
+    private val cameraPacing = com.example.ui.components.CameraPacingPolicy()
     init { lifecycle.addObserver(this) }
 
     override fun onStart(owner: LifecycleOwner) {
@@ -213,7 +214,9 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         val active = map ?: return
         val loaded = style ?: return
         val snapshot = latest
-        val route = snapshot?.route.orEmpty()
+        val route = snapshot?.route.orEmpty().takeIf { points ->
+            points.all { (lat,lon) -> lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0 }
+        }.orEmpty()
         if (route != previousRoute) {
             previousRoute = route
             val feature = if (route.size >= 2) Feature.fromGeometry(
@@ -221,9 +224,16 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
             loaded.getSourceAs<GeoJsonSource>("car-route")?.setGeoJson(
                 feature?.let { FeatureCollection.fromFeatures(arrayOf(it)) } ?: empty())
         }
-        val position = snapshot?.position
-        val bearing = snapshot?.bearing
-        if (position != previousPosition || bearing != previousBearing || !centered && position != null) {
+        val position = snapshot?.position?.takeIf { (lat,lon) ->
+            lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0
+        }
+        val bearing = snapshot?.bearing?.takeIf { it in 0..359 }
+        val outside = following && centered && position != null && width > 0 && height > 0 && runCatching {
+            val p = active.projection.toScreenLocation(LatLng(position.first,position.second))
+            p.x.isFinite() && p.y.isFinite() &&
+                (p.x < -width*.05f || p.x > width*1.05f || p.y < -height*.05f || p.y > height*1.05f)
+        }.getOrDefault(false)
+        if (position != previousPosition || bearing != previousBearing || !centered && position != null || outside) {
             previousPosition = position
             previousBearing = bearing
             loaded.getSourceAs<GeoJsonSource>("car-position")?.setGeoJson(
@@ -236,13 +246,14 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
             arrow?.setProperties(visibility(if (showArrow) Property.VISIBLE else Property.NONE))
             loaded.getLayerAs<CircleLayer>("car-position-dot")?.setProperties(
                 visibility(if (showArrow) Property.NONE else Property.VISIBLE))
-            if (position == null) { centered = false; return }
+            if (position == null) { centered = false; cameraPacing.reset(); return }
             if (!following) return
             if (bearing != null) lastCameraBearing = bearing.toDouble()
             val camera = CameraPosition.Builder().target(LatLng(position.first, position.second))
                 .zoom(16.0).bearing(lastCameraBearing ?: active.cameraPosition.bearing).tilt(0.0).build()
             val update = CameraUpdateFactory.newCameraPosition(camera)
-            if (centered) active.easeCamera(update, 850, false) else active.moveCamera(update)
+            val duration = cameraPacing.duration(android.os.SystemClock.elapsedRealtime(), bearing != null)
+            if (centered && !outside) active.easeCamera(update, duration, false) else active.moveCamera(update)
             centered = true
         }
     }
@@ -264,7 +275,7 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         generation++
         appliedFps = 0; lastBudgetCheck = -1L
         styleTimeout?.let(mainHandler::removeCallbacks)
-        styleTimeout = null; styleFallback = false; lastCameraBearing = null
+        styleTimeout = null; styleFallback = false; lastCameraBearing = null; cameraPacing.reset()
         map = null; style = null; centered = false; following = true
         previousRoute = null; previousPosition = null; previousBearing = null
         view?.let { native ->

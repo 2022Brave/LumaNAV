@@ -613,8 +613,9 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun syncExternalMediaSnapshot() {
-        val status = mediaSessionBridge.getBridgeStatus()
         val snap = mediaSessionBridge.getExternalMediaSnapshot()
+        // Reuse the same session snapshot; avoid two binder scans and mismatched owners.
+        val status = mediaSessionBridge.getBridgeStatus(useDisplayedSnapshot = true)
         if (snap != null) {
             _mediaState.update { state ->
                 state.copy(
@@ -1494,6 +1495,24 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                     retryExistingRoute = retainingRoute
                     _mapsPulse.update { it.copy(isNavigating = retainingRoute, routeOffline = !destinationSearchRepo.isNetworkOnline(), navigationSourceLabel = if (retainingRoute) "Reroute unavailable · previous route" else "Route unavailable", mapsServiceState = ServiceAvailabilityState.API_UNAVAILABLE, destinationSearchMessage = if (preferences.hasAvoidance) "No route returned with current preferences. Retry or change Map Preferences; an unrestricted fallback was not requested." else "The routing service did not return a drivable route. Check your internet connection and try again.") }
                     return@launch
+                }
+                // A slow network response may describe a route from an obsolete
+                // origin. Reject it only with a fresh, accurate, substantially moved fix.
+                val responsePosition = _mapsPulse.value.currentLatLon
+                val responseAge = lastTrustedFixElapsed?.let { SystemClock.elapsedRealtime() - it } ?: Long.MAX_VALUE
+                val responseAccuracy = _telemetry.value.gpsAccuracyMeters
+                if (responsePosition != null && _telemetry.value.isLiveGpsActive && !_telemetry.value.isLocationFallback &&
+                    isTrustedNavigationFix(true, responseAge, responseAccuracy)) {
+                    val moved = DestinationSearchRepository.distanceMeters(currentGeo.first, currentGeo.second,
+                        responsePosition.first, responsePosition.second)
+                    if (com.example.data.maps.RouteResponseFreshness.reject(moved,
+                        geometry.match(responsePosition.first, responsePosition.second)?.distanceToRouteMeters, responseAccuracy)) {
+                        routeRetry.failed(SystemClock.elapsedRealtime())
+                        retryExistingRoute = retainingRoute
+                        _mapsPulse.update { it.copy(navigationSourceLabel = "Refreshing route from current position",
+                            destinationSearchMessage = "Vehicle moved during route calculation · retrying") }
+                        return@launch
+                    }
                 }
                 // Both provider parsers return kilometres; magnitude is not a unit indicator.
                 val routeDistanceKm = liveRoute.distanceKm
