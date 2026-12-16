@@ -13,6 +13,14 @@ class OffRouteGuardTest {
         assertTrue(guard.shouldReroute(44.0, 8f, 3000L))
     }
 
+    @Test fun sustainedProgressRejectionClosesDistanceThresholdGap() {
+        val guard = OffRouteGuard()
+        // Progress threshold at 35 m accuracy is 52.5 m; geometric reroute
+        // threshold is 75 m. Rejected progress must count even in this gap.
+        assertFalse(guard.shouldReroute(60.0,35f,1000L,true))
+        assertFalse(guard.shouldReroute(60.0,35f,2000L,true))
+        assertTrue(guard.shouldReroute(60.0,35f,3000L,true))
+    }
     @Test fun ordinaryTenMeterParallelRoadDriftDoesNotReroute() {
         val guard = OffRouteGuard()
         repeat(5) { assertFalse(guard.shouldReroute(10.0, 8f, 1000L + it * 1000L)) }

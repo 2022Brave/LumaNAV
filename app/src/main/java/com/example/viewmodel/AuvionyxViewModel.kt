@@ -885,7 +885,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                 reading.bearingDeg.mod(360).takeIf { reading.hasBearing && reading.reliableSpeed && reading.speedKmh >= 12 &&
                                     (reading.accuracyMeters ?: Float.MAX_VALUE) <= 15f })
                         else null
-                        if (match != null) {
+                        if (match != null && tracker?.isNewObservation(now) != false) {
                             val endpoint = routeState.routePolylineGeo.lastOrNull()
                             val distanceToEnd = endpoint?.let {
                                 DestinationSearchRepository.distanceMeters(reading.latitude, reading.longitude, it.first, it.second)
@@ -946,11 +946,10 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                         journeyProgress = 1f, nextTurnDistanceLabel = "--", nextTurnInstruction = "Destination reached") }
                                 }
                             }
-                            if (guidance == null) _telemetry.update { it.copy(speedLimitKmh = null) }
-                            if (guidance == null && (directionConflict || match.distanceToRouteMeters > maxOf(30.0, (reading.accuracyMeters ?: 35f) * 1.5))) {
-                                _telemetry.update { it.copy(nextTurnLanes = emptyList(), nextTurnDistanceLabel = "--",
-                                    nextTurnInstruction = "Rechecking route position", nextTurnRoad = "") }
-                            } else if (guidance == null) _telemetry.update { it.copy(nextTurnLanes = emptyList()) }
+                            if (guidance == null) _telemetry.update { it.copy(
+                                speedLimitKmh = null, nextTurnLanes = emptyList(), nextTurnDistanceLabel = "--",
+                                nextTurnInstruction = "Rechecking route position", nextTurnRoad = "",
+                                remainingDistanceKm = 0f, remainingMinutes = 0, etaTimeLabel = "--:--") }
                             val rejoined = routeRejoinEvidence.observe(
                                 retryExistingRoute && routeJob?.isActive != true &&
                                     guidance != null && !guidance.arrived && !directionConflict &&
@@ -967,15 +966,22 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             }
                             if (_mapsPulse.value.isNavigating && routeJob?.isActive != true &&
                                 offRouteGuard.shouldReroute(match.distanceToRouteMeters, reading.accuracyMeters, now,
-                                    progressMismatch = directionConflict || (tracker != null && guidance == null && match.distanceToRouteMeters <= maxOf(30.0, (reading.accuracyMeters ?: 35f) * 1.5)))) {
+                                    progressMismatch = directionConflict || (tracker != null && guidance == null))) {
                                 retryExistingRoute = true
                                 routeState.confirmedDestination?.let { computeOsrmRouteToDestination(it) }
                             }
-                        } else {
+                        } else if (match == null) {
                             routeRejoinEvidence.reset()
                             offRouteGuard.reset()
                             navigationProgress?.invalidateFix()
-                            _telemetry.update { it.copy(nextTurnLanes = emptyList(), speedLimitKmh = null) }
+                            _telemetry.update { t ->
+                                if (routeState.isNavigating && !routeState.isExternalGoogleMapsSyncActive)
+                                    t.copy(nextTurnLanes = emptyList(), speedLimitKmh = null,
+                                        nextTurnDistanceLabel = "--", nextTurnRoad = "",
+                                        nextTurnInstruction = "Waiting for GPS fix", remainingDistanceKm = 0f,
+                                        remainingMinutes = 0, etaTimeLabel = "--:--")
+                                else t.copy(nextTurnLanes = emptyList(), speedLimitKmh = null)
+                            }
                         }
                         if (isFreshLiveFix) {
                             val pendingDestination = _mapsPulse.value.confirmedDestination
@@ -995,6 +1001,11 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             it.copy(isLiveGpsActive = false, isLocationFallback = true, speedKmh = 0,
                                 reliableSpeed = false, speedFixElapsedMillis = -1L, hasLiveTravelBearing = false, nextTurnLanes = emptyList(), speedLimitKmh = null,
                                 gpsAccuracyMeters = null, altitudeMeters = null, currentLocationLabel = "GPS signal lost")
+                        }
+                        if (_mapsPulse.value.isNavigating && !_mapsPulse.value.isExternalGoogleMapsSyncActive) {
+                            _telemetry.update { it.copy(nextTurnDistanceLabel = "--", nextTurnRoad = "",
+                                nextTurnInstruction = "Waiting for GPS fix", remainingDistanceKm = 0f,
+                                remainingMinutes = 0, etaTimeLabel = "--:--") }
                         }
                         _mapsPulse.update {
                             it.copy(
@@ -1533,7 +1544,10 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 routeRejoinEvidence.reset()
                 preparedRoute = geometry
                 navigationProgress = NavigationProgressTracker(liveRoute.distanceKm * 1000.0, liveRoute.durationMinutes, liveRoute.maneuvers, now)
-                offRouteGuard.reset()
+                // A successful new route is new evidence. The provider retry policy
+                // still enforces its 15-second request floor; do not retain the old
+                // route's separate 45-second reroute cooldown.
+                offRouteGuard.resetForNewJourney()
                 _mapsPulse.update { it.copy(routePolylineGeo = liveRoute.polylinePoints, routes = cards, isNavigating = true, routeOffline = false, mapsServiceState = ServiceAvailabilityState.LIVE, navigationSourceLabel = "LumaNAV · ${liveRoute.routingProvider}", destinationSearchMessage = "Route ready · " + routeDistanceKm + " km · " + liveRoute.durationMinutes + " min" + if (preferences.hasAvoidance) " · Avoidance preferred, not guaranteed" else "") }
                 _telemetry.update { it.copy(nextTurnDistanceLabel = liveRoute.nextTurnDistanceLabel, nextTurnRoad = liveRoute.nextTurnRoad, nextTurnInstruction = liveRoute.nextTurnInstruction, nextTurnLanes = emptyList(), speedLimitKmh = null, remainingDistanceKm = routeDistanceKm, remainingMinutes = liveRoute.durationMinutes, etaTimeLabel = liveRoute.etaTimeLabel, journeyProgress = 0f) }
                 loadRoadLimits(liveRoute, geometry)

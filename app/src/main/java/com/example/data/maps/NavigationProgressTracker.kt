@@ -28,6 +28,10 @@ class NavigationProgressTracker(
         it.distanceFromStartMeters in 0.0..(routeMeters + 100.0) }.sortedBy { it.distanceFromStartMeters }
     private var along = 0.0
     private var lastAcceptedAt: Long? = null
+    private var lastEvaluatedAt: Long? = null
+    fun isNewObservation(now: Long): Boolean = now >= 0L &&
+        (routeRequestedAt == null || now >= routeRequestedAt) &&
+        (lastEvaluatedAt?.let { now > it } ?: true)
     private var nearEndSince: Long? = null
     private var arrivalFixes = 0
     private var stepIndex = 0
@@ -56,6 +60,8 @@ class NavigationProgressTracker(
 
     fun update(match: RouteMatch, accuracy: Float?, distanceToEndpoint: Double, now: Long,
         directionConflict: Boolean = false): NavigationProgress? {
+        if (!isNewObservation(now)) return null
+        lastEvaluatedAt = now
         if (directionConflict) { invalidateFix(); return null }
         if (!isTrustedNavigationFix(true, 0L, accuracy) || !routeMeters.isFinite() || routeMeters <= 0.0 ||
             !match.progressFraction.isFinite() || match.progressFraction !in 0.0..1.0 ||
