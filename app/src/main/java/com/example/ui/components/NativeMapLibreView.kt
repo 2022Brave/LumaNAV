@@ -614,13 +614,21 @@ fun NativeMapLibreView(
         val map = mapLibreMap ?: return@LaunchedEffect
         if (currentLocation != null) {
             val (latitude, longitude) = currentLocation
+            if (!latitude.isFinite() || !longitude.isFinite() || latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return@LaunchedEffect
+            val offscreen = livePosition && hasCenteredOnFix && mapView.width > 0 && mapView.height > 0 &&
+                runCatching {
+                    val point = map.projection.toScreenLocation(LatLng(latitude, longitude))
+                    point.x.isFinite() && point.y.isFinite() &&
+                        (point.x < -mapView.width * .05f || point.x > mapView.width * 1.05f ||
+                         point.y < -mapView.height * .05f || point.y > mapView.height * 1.05f)
+                }.getOrDefault(false)
             val shouldMove = cameraPolicy.shouldUpdate(latitude, longitude, cameraHeading.toDouble(),
                 framing.tilt > 0.0, ambientMode, framing, moving)
-            if (shouldMove) {
+            if (shouldMove || offscreen) {
                 val camera = followCamera(latitude, longitude)
                 val duration = cameraPacing.duration(android.os.SystemClock.elapsedRealtime(), moving)
                 val update = CameraUpdateFactory.newCameraPosition(camera)
-                if (!hasCenteredOnFix || reducedMotion) {
+                if (!hasCenteredOnFix || reducedMotion || offscreen) {
                     map.moveCamera(update)
                 } else if (moving) {
                     // Native linear easing tracks measured fixes over most of the fix interval.

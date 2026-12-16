@@ -240,6 +240,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     private val telemetryProvider = TelemetryProvider(application)
     private val destinationSearchRepo = DestinationSearchRepository(application)
     private val offRouteGuard = OffRouteGuard()
+    private val routeRejoinEvidence = com.example.data.maps.RouteRejoinEvidence()
     private var navigationProgress: NavigationProgressTracker? = null
     private var preparedRoute: PreparedRoute? = null
     private var roadLimits: com.example.data.maps.RoadLimitPolicy.Coverage? = null
@@ -948,6 +949,20 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                 _telemetry.update { it.copy(nextTurnLanes = emptyList(), nextTurnDistanceLabel = "--",
                                     nextTurnInstruction = "Rechecking route position", nextTurnRoad = "") }
                             } else if (guidance == null) _telemetry.update { it.copy(nextTurnLanes = emptyList()) }
+                            val rejoined = routeRejoinEvidence.observe(
+                                retryExistingRoute && routeJob?.isActive != true &&
+                                    guidance != null && !guidance.arrived && !directionConflict &&
+                                    (reading.accuracyMeters ?: Float.MAX_VALUE) in 0f..15f &&
+                                    match.distanceToRouteMeters <= maxOf(12.0, (reading.accuracyMeters ?: 15f).toDouble()) &&
+                                    (match.headingErrorDegrees ?: 0.0) <= 60.0, now)
+                            if (rejoined) {
+                                retryExistingRoute = false
+                                routeRetry.reset()
+                                offRouteGuard.reset()
+                                _mapsPulse.update { it.copy(routeOffline = false,
+                                    navigationSourceLabel = "LumaNAV · retained route",
+                                    destinationSearchMessage = "Rejoined previous route") }
+                            }
                             if (_mapsPulse.value.isNavigating && routeJob?.isActive != true &&
                                 offRouteGuard.shouldReroute(match.distanceToRouteMeters, reading.accuracyMeters, now,
                                     progressMismatch = directionConflict || (tracker != null && guidance == null && match.distanceToRouteMeters <= maxOf(30.0, (reading.accuracyMeters ?: 35f) * 1.5)))) {
@@ -955,6 +970,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                 routeState.confirmedDestination?.let { computeOsrmRouteToDestination(it) }
                             }
                         } else {
+                            routeRejoinEvidence.reset()
                             offRouteGuard.reset()
                             navigationProgress?.invalidateFix()
                             _telemetry.update { it.copy(nextTurnLanes = emptyList(), speedLimitKmh = null) }
@@ -1361,6 +1377,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         preparedRoute = null
         clearRoadLimits()
         offRouteGuard.resetForNewJourney()
+        routeRejoinEvidence.reset()
         routeRetry.reset()
         retryExistingRoute = false
         // Cancel an in-flight route for the previous destination.
@@ -1493,6 +1510,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 }
                 routeRetry.succeeded(SystemClock.elapsedRealtime())
                 retryExistingRoute = false
+                routeRejoinEvidence.reset()
                 preparedRoute = geometry
                 navigationProgress = NavigationProgressTracker(liveRoute.distanceKm * 1000.0, liveRoute.durationMinutes, liveRoute.maneuvers, now)
                 offRouteGuard.reset()
@@ -1536,6 +1554,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         preparedRoute = null
         clearRoadLimits()
         offRouteGuard.resetForNewJourney()
+        routeRejoinEvidence.reset()
         externalSyncLossJob?.cancel()
         externalSyncLossJob = null
         _mapsPulse.update {

@@ -39,6 +39,14 @@ class RouteMatcherTest {
         assertTrue(last.progressFraction > .7)
         assertTrue(last.distanceToRouteMeters < 1.0)
     }
+    @Test fun oppositeLocalHeadingDoesNotOverrideNearbyAlignedSegment() {
+        val route = RouteMatcher.prepare(listOf(28.0 to 77.0, 28.0 to 77.01,
+            28.01 to 77.01, 28.0 to 77.01, 28.0 to 77.0))!!
+        val match = route.match(28.0, 77.005, .1, 0.0..0.3, 270)!!
+        assertTrue(match.progressFraction > .7)
+        assertTrue(match.headingErrorDegrees!! < 10.0)
+    }
+
     @Test fun antimeridianAndDuplicateGeometry() {
         val route = listOf(10.0 to 179.99, 10.0 to -179.99)
         val match = RouteMatcher.matchLocationToRoute(10.0, 180.0, route)!!
