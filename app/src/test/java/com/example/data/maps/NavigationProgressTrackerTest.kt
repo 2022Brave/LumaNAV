@@ -46,6 +46,14 @@ class NavigationProgressTrackerTest {
         val tracker = NavigationProgressTracker(1000.0, 10, emptyList(), 1000L)
         assertNotNull(tracker.update(match(.4), 8f, 600.0, 6000L))
     }
+    @Test fun contraryHeadingDoesNotAdvanceOrCountArrival() {
+        val tracker = NavigationProgressTracker(1000.0, 10, listOf(RouteManeuver(150.0,"A","Turn left")))
+        assertNotNull(tracker.update(match(.05), 8f, 950.0, 1000L))
+        assertEquals(100.0, tracker.distanceToCurrentManeuver()!!, .01)
+        assertNull(tracker.update(match(.19), 8f, 810.0, 2000L, directionConflict = true))
+        assertEquals(.05, tracker.progressFraction, .001)
+        assertEquals("Turn left", tracker.update(match(.06), 8f, 940.0, 3000L)?.maneuver?.instruction)
+    }
     @Test fun completedFinalTurnNoLongerDisplayed() {
         val tracker = NavigationProgressTracker(1000.0, 10, listOf(RouteManeuver(100.0,"A","Turn left")))
         assertNull(tracker.update(match(.13), 8f, 870.0, 1000L)!!.maneuver)

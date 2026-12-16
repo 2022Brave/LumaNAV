@@ -890,10 +890,11 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             val distanceToEnd = endpoint?.let {
                                 DestinationSearchRepository.distanceMeters(reading.latitude, reading.longitude, it.first, it.second)
                             } ?: Double.POSITIVE_INFINITY
-                            val guidance = tracker?.update(match, reading.accuracyMeters, distanceToEnd, now)
                             val directionConflict = com.example.data.maps.RouteDirectionEvidence.contradicts(
                                 match, reading.accuracyMeters, reading.speedKmh.takeIf { reading.reliableSpeed },
-                                guidance?.distanceToManeuver?.takeIf { guidance.maneuver != null })
+                                tracker?.distanceToCurrentManeuver())
+                            // Strong contrary heading must not advance maneuvers, ETA or arrival.
+                            val guidance = tracker?.update(match, reading.accuracyMeters, distanceToEnd, now, directionConflict)
                             if (guidance != null) {
                                 if (!guidance.arrived) maybeLoadRoadLimits(match, reading.accuracyMeters, SystemClock.elapsedRealtime())
                                 val minutes = guidance.remainingMinutes
@@ -946,7 +947,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                 }
                             }
                             if (guidance == null) _telemetry.update { it.copy(speedLimitKmh = null) }
-                            if (guidance == null && match.distanceToRouteMeters > maxOf(30.0, (reading.accuracyMeters ?: 35f) * 1.5)) {
+                            if (guidance == null && (directionConflict || match.distanceToRouteMeters > maxOf(30.0, (reading.accuracyMeters ?: 35f) * 1.5))) {
                                 _telemetry.update { it.copy(nextTurnLanes = emptyList(), nextTurnDistanceLabel = "--",
                                     nextTurnInstruction = "Rechecking route position", nextTurnRoad = "") }
                             } else if (guidance == null) _telemetry.update { it.copy(nextTurnLanes = emptyList()) }

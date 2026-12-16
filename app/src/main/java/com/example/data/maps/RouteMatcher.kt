@@ -24,12 +24,16 @@ private fun longitudeDelta(delta: Double) = ((delta + 540.0) % 360.0) - 180.0
  */
 class PreparedRoute internal constructor(private val route: List<Pair<Double, Double>>) {
     private val cumulative = DoubleArray(route.size)
+    private val segmentLatRadians = DoubleArray(route.size - 1)
+    private val segmentLonRadians = DoubleArray(route.size - 1)
     init {
         for (i in 1 until route.size) {
             val a = route[i - 1]
             val b = route[i]
             val dLat = Math.toRadians(b.first - a.first)
             val dLon = Math.toRadians(longitudeDelta(b.second - a.second))
+            segmentLatRadians[i-1] = dLat
+            segmentLonRadians[i-1] = dLon
             val h = (kotlin.math.sin(dLat / 2).let { it * it } +
                 cos(Math.toRadians(a.first)) * cos(Math.toRadians(b.first)) *
                 kotlin.math.sin(dLon / 2).let { it * it }).coerceIn(0.0, 1.0)
@@ -73,11 +77,10 @@ class PreparedRoute internal constructor(private val route: List<Pair<Double, Do
         }
         fun candidateAt(i: Int): RouteMatch? {
             val a = route[i]
-            val b = route[i + 1]
             val ax = Math.toRadians(longitudeDelta(a.second - longitude)) * cosLat
             val ay = Math.toRadians(a.first - latitude)
-            val dx = Math.toRadians(longitudeDelta(b.second - a.second)) * cosLat
-            val dy = Math.toRadians(b.first - a.first)
+            val dx = segmentLonRadians[i] * cosLat
+            val dy = segmentLatRadians[i]
             val squared = dx * dx + dy * dy
             if (squared <= 1e-18) return null
             val t = (-(ax * dx + ay * dy) / squared).coerceIn(0.0, 1.0)
