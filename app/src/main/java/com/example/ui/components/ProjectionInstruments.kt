@@ -132,7 +132,8 @@ internal fun ProjectionGuidance(telemetry: VehicleTelemetry, navigating: Boolean
                 verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
                 if (label.isNotBlank()) Text(label, color = accent, fontFamily = SpaceGroteskFontFamily,
                     fontWeight = FontWeight.Bold, fontSize = font.coerceAtLeast(12f).sp,
-                    lineHeight = font.coerceAtLeast(12f).sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    lineHeight = font.coerceAtLeast(12f).sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"))
                 Text(instruction, color = accent.copy(alpha = 0.95f),
                     fontWeight = if (label.isBlank()) FontWeight.SemiBold else FontWeight.Normal,
                     fontSize = if (compact) 12.sp else if (label.isBlank()) 20.sp else 16.sp,
@@ -208,6 +209,7 @@ internal fun ProjectionIdleTrip(telemetry: VehicleTelemetry, accent: Color,
                             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(label, color = accent.copy(alpha = .68f), fontSize = 10.sp, maxLines = 1)
                                 Text(value, color = accent, fontSize = valueFontSize,
+                                    fontFamily = SpaceGroteskFontFamily, style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
                                     fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
