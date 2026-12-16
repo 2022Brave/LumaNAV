@@ -24,7 +24,8 @@ internal class NavigationFramingPolicy {
         val moving = active && speedKmh != null && speedKmh in 5..300 && hasTravelBearing
         if (!active || !moving) {
             highway = false; junction = false
-            return Profile(16.2, if (buildings && !ambient && !wireframe) 40.0 else 0.0, 0.0)
+            return Profile(if (ambient) 15.6 else if (wireframe) 15.8 else 16.2,
+                if (buildings && !ambient && !wireframe) 40.0 else 0.0, 0.0)
         }
         val fast = highwayMode(speedKmh)
         junction = turnMeters != null && turnMeters.isFinite() && turnMeters >= 0 &&

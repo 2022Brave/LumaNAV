@@ -23,6 +23,15 @@ class NavigationFramingPolicyTest {
         assertEquals(30.0 to 78.0,NavigationFramingPolicy.ahead(30.0,78.0,null,85.0))
         assertTrue(NavigationFramingPolicy.ahead(30.0,78.0,0,85.0).first > 30.0)
     }
+    @Test fun idleProjectionMapsShowWiderContext() {
+        val p = NavigationFramingPolicy()
+        val normal = p.profile(false, null, null, false, false, false, false, false)
+        val ambient = p.profile(false, null, null, false, true, false, true, false)
+        val hud = p.profile(false, null, null, false, false, false, true, true)
+        assertTrue(ambient.zoom < normal.zoom)
+        assertTrue(hud.zoom < normal.zoom)
+        assertEquals(0.0, ambient.lookAheadMeters, .001)
+    }
     @Test fun distancesAndHorizonAreBounded() {
         assertEquals(1500.0,NavigationFramingPolicy.distanceMeters("1.5 km")!!,0.01)
         assertEquals(304.8,NavigationFramingPolicy.distanceMeters("1000 ft")!!,0.01)

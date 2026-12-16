@@ -54,6 +54,8 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
     private var height = 0
     private var area: Rect? = null
     private var registered = false
+    private var lastBudgetCheck = -1L
+    private var appliedFps = 0
     private val mainHandler = Handler(Looper.getMainLooper())
     private var styleTimeout: Runnable? = null
     private var styleFallback = false
@@ -62,12 +64,14 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
 
     override fun onStart(owner: LifecycleOwner) {
         if (registered) return
+        registered = true
         runCatching { context.getCarService(AppManager::class.java).setSurfaceCallback(this) }
-            .onSuccess { registered = true }
+            .onFailure { registered = false; release() }
     }
     override fun onStop(owner: LifecycleOwner) {
-        if (registered) runCatching { context.getCarService(AppManager::class.java).setSurfaceCallback(null) }
+        val wasRegistered = registered
         registered = false
+        if (wasRegistered) runCatching { context.getCarService(AppManager::class.java).setSurfaceCallback(null) }
         release()
     }
     override fun onDestroy(owner: LifecycleOwner) {
@@ -76,6 +80,7 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
     }
     override fun onSurfaceAvailable(container: SurfaceContainer) {
         val supplied = container.surface ?: return
+        if (!registered) { if (supplied != surface) runCatching { supplied.release() }; return }
         if (supplied == surface && width == container.width && height == container.height && display != null && supplied.isValid) return
         // A resized callback can reuse the same Surface. Release only our display, not that Surface.
         if (supplied == surface) surface = null
@@ -103,9 +108,7 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
             output.show()
             native.onStart()
             native.onResume()
-            val power = context.getSystemService(PowerManager::class.java)
-            val constrained = power?.isPowerSaveMode == true || (android.os.Build.VERSION.SDK_INT >= 29 && (power?.currentThermalStatus ?: 0) >= 2)
-            native.setMaximumFps(if (constrained) 30 else 60)
+            refreshFrameBudget(force = true)
             native.getMapAsync { active ->
                 if (request != generation || view !== native) return@getMapAsync
                 map = active
@@ -153,7 +156,20 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         }
     }
     fun configurationChanged() { map?.let { loadStyle(it) } }
-    fun update(snapshot: CarProjectionSnapshot?) { latest = snapshot; render() }
+    fun update(snapshot: CarProjectionSnapshot?) { latest = snapshot; refreshFrameBudget(); render() }
+    private fun refreshFrameBudget(force: Boolean = false) {
+        val native = view ?: return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!force && lastBudgetCheck >= 0 && now - lastBudgetCheck < 5_000L) return
+        lastBudgetCheck = now
+        val power = context.getSystemService(PowerManager::class.java)
+        val constrained = power?.isPowerSaveMode == true || (android.os.Build.VERSION.SDK_INT >= 29 && (power?.currentThermalStatus ?: 0) >= 2)
+        val target = if (constrained) 30 else 60
+        if (target != appliedFps) {
+            native.setMaximumFps(target)
+            appliedFps = target
+        }
+    }
     fun recenter() {
         following = true; centered = false; previousPosition = null
         val active = map
@@ -217,6 +233,7 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
     }
     private fun release() {
         generation++
+        appliedFps = 0; lastBudgetCheck = -1L
         styleTimeout?.let(mainHandler::removeCallbacks)
         styleTimeout = null; styleFallback = false; lastCameraBearing = null
         map = null; style = null; centered = false; following = true

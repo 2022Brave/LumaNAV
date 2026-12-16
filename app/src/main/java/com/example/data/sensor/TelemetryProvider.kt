@@ -12,6 +12,8 @@ import android.os.CancellationSignal
 import android.os.Looper
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -149,6 +151,16 @@ class TelemetryProvider(private val context: Context) {
         val providers = runCatching { locationManager.allProviders }.getOrDefault(emptyList())
             .filter { it == LocationManager.GPS_PROVIDER || it == LocationManager.NETWORK_PROVIDER }
 
+        val registeredProviders = mutableSetOf<String>()
+        fun registerProvider(provider: String) {
+            if (provider in registeredProviders) return
+            if (runCatching {
+                locationManager.requestLocationUpdates(provider,
+                    if (provider == LocationManager.GPS_PROVIDER) 1_000L else 5_000L,
+                    if (provider == LocationManager.GPS_PROVIDER) 0f else 10f,
+                    listener, Looper.getMainLooper())
+            }.isSuccess) registeredProviders.add(provider)
+        }
         if (providers.isNotEmpty()) {
             // A recent system-cached fix can center the map while fresh GPS is acquired.
             // It is explicitly marked as fallback and never reported as a live fix.
@@ -157,17 +169,7 @@ class TelemetryProvider(private val context: Context) {
                 .maxByOrNull { it.time }
             bestLastKnown?.let { emitLocation(it, isLastKnown = true) }
 
-            providers.forEach { provider ->
-                runCatching {
-                    locationManager.requestLocationUpdates(
-                        provider,
-                        if (provider == LocationManager.GPS_PROVIDER) 1_000L else 5_000L,
-                        if (provider == LocationManager.GPS_PROVIDER) 0f else 10f,
-                        listener,
-                        Looper.getMainLooper()
-                    )
-                }
-            }
+            providers.forEach(::registerProvider)
         } else {
             trySend(null)
         }
@@ -188,6 +190,8 @@ class TelemetryProvider(private val context: Context) {
                     runCatching { locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false) &&
                     ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
                     lastRecoveryRequestAt = now
+                    // Retry a failed continuous registration, not only a one-shot request.
+                    registerProvider(LocationManager.GPS_PROVIDER)
                     recoverySignal?.cancel()
                     val signal = CancellationSignal()
                     recoverySignal = signal
@@ -204,5 +208,5 @@ class TelemetryProvider(private val context: Context) {
             freshnessWatchdog.cancel()
             runCatching { locationManager.removeUpdates(listener) }
         }
-    }
+    }.flowOn(Dispatchers.Main.immediate)
 }
