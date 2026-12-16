@@ -32,7 +32,8 @@ internal object HudProjectionPolicy {
             (offset(y) * height).coerceIn(-freeY, freeY), degrees)
     }
 
-    fun canAdjust(t: VehicleTelemetry, now: Long): Boolean =
+    // Coordinates are optional parked context, not a permission to edit display preferences.
+    fun canShowCoordinatesWhenParked(t: VehicleTelemetry, now: Long): Boolean =
         t.isLiveGpsActive && !t.isLocationFallback && t.reliableSpeed && t.speedKmh == 0 &&
             t.speedFixElapsedMillis >= 0L && now - t.speedFixElapsedMillis in 0L..5_000L
     fun isOverspeed(t: VehicleTelemetry, thresholdKmh: Int): Boolean =

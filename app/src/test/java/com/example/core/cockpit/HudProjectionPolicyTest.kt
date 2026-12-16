@@ -60,13 +60,19 @@ class HudProjectionPolicyTest {
         assertFalse(HudProjectionPolicy.isOverspeed(live, 0))
     }
 
-    @Test fun projectionEditingRequiresFreshTrustedStationaryFix() {
+    @Test fun displayGeometryDoesNotRequireVehicleTelemetry() {
+        val g = HudProjectionPolicy.geometry(360f, 800f, .9f, 3f, .04f, -.04f)
+        assertTrue(g.scale > 0f)
+        assertEquals(3f, g.tilt, 0.01f)
+    }
+
+    @Test fun optionalCoordinatesRequireFreshTrustedStationaryFix() {
         val stopped = VehicleTelemetry().copy(isLiveGpsActive = true, isLocationFallback = false, reliableSpeed = true, speedKmh = 0, speedFixElapsedMillis = 1000L)
-        assertTrue(HudProjectionPolicy.canAdjust(stopped, 6000L))
-        assertFalse(HudProjectionPolicy.canAdjust(stopped, 6001L))
-        assertFalse(HudProjectionPolicy.canAdjust(stopped, 999L))
-        assertFalse(HudProjectionPolicy.canAdjust(stopped.copy(speedKmh = 1), 2000L))
-        assertFalse(HudProjectionPolicy.canAdjust(stopped.copy(reliableSpeed = false), 2000L))
-        assertFalse(HudProjectionPolicy.canAdjust(stopped.copy(isLocationFallback = true), 2000L))
+        assertTrue(HudProjectionPolicy.canShowCoordinatesWhenParked(stopped, 6000L))
+        assertFalse(HudProjectionPolicy.canShowCoordinatesWhenParked(stopped, 6001L))
+        assertFalse(HudProjectionPolicy.canShowCoordinatesWhenParked(stopped, 999L))
+        assertFalse(HudProjectionPolicy.canShowCoordinatesWhenParked(stopped.copy(speedKmh = 1), 2000L))
+        assertFalse(HudProjectionPolicy.canShowCoordinatesWhenParked(stopped.copy(reliableSpeed = false), 2000L))
+        assertFalse(HudProjectionPolicy.canShowCoordinatesWhenParked(stopped.copy(isLocationFallback = true), 2000L))
     }
 }

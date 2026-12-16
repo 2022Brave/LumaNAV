@@ -316,7 +316,7 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 Text("Default HUD instrument size", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
-                Text("Parked HUD → Adjust → Instruments sets a separate portrait or landscape profile. Saved profiles override these defaults.", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                Text("HUD → Adjust → Instruments sets a separate portrait or landscape profile. Saved profiles override these defaults.", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                 val sizes = listOf(0.85f, 1f, 1.20f)
                 GlassSegmentedControl(
                     labels = listOf("Compact", "Standard", "Large"),
