@@ -78,6 +78,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -148,6 +155,28 @@ fun MapsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val importScope = rememberCoroutineScope()
+    var referenceTracks by remember { mutableStateOf<List<List<Pair<Double,Double>>>>(emptyList()) }
+    var importStatus by remember { mutableStateOf("") }
+    var importJob by remember { mutableStateOf<Job?>(null) }
+    val importGpx = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            importJob?.cancel()
+            importStatus = "Reading GPX reference…"
+            importJob = importScope.launch {
+                try {
+                    val parsed = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use {
+                            com.example.data.maps.ExternalGpxGeometry.parse(it)
+                        } ?: error("File unavailable")
+                    }
+                    referenceTracks = parsed
+                    importStatus = "Imported reference · ${parsed.sumOf { it.size }} points · not live guidance"
+                } catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { importStatus = "Could not read GPX · previous reference retained" }
+            }
+        }
+    }
     val listenerConnected by com.example.core.LiveGoogleMapsSyncBridge.isListenerConnected.collectAsState()
     val drivingRestricted = com.example.core.cockpit.LocalCockpitAdaptation.current.drivingRestricted
     var mapFullscreen by remember { mutableStateOf(false) }
@@ -201,6 +230,16 @@ fun MapsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            if (!drivingRestricted) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { importGpx.launch(arrayOf("*/*")) }) { Text("Import GPX reference", color = accent) }
+                    if (referenceTracks.isNotEmpty()) TextButton(onClick = {
+                        importJob?.cancel(); referenceTracks = emptyList(); importStatus = ""
+                    }) { Text("Clear", color = accent) }
+                }
+            }
+            if (importStatus.isNotBlank()) Text(importStatus, color = Color(0xFFE9AE63),
+                style = MaterialTheme.typography.labelSmall, maxLines = 2)
             if (!mapsPulse.isExternalGoogleMapsSyncActive && mapsPulse.confirmedDestination != null && (!mapsPulse.hasArrived || mapsPulse.resumeDestination != null)) {
             GlassActionButton(
                 label = when {
@@ -711,6 +750,7 @@ fun MapsScreen(
             styleUri = activeMapStyle.second,
             show3DBuildings = activeMapStyle.first == "STREETS",
             depthVehicle = activeMapStyle.first == "STREETS",
+            referenceTracks = referenceTracks,
             wireframeMode = activeMapStyle.first == "WIREFRAME"
         )
     }
