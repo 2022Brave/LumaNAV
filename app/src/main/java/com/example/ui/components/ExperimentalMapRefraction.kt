@@ -37,7 +37,8 @@ internal object ExperimentalMapRefraction {
             // Bound displacement in physical pixels so large or high-density displays
             // do not distort roads excessively. Dispersion stays at the curved rim.
             float2 hi = max(bounds-float2(1.0),float2(0.0));
-            float shift = min(bevel * 0.75, maxDisplacement) * edge * edge;
+            // Smooth the displacement at the rounded boundary to avoid a hard optical seam.
+            float shift = min(bevel * 0.75, maxDisplacement) * edge * edge * smoothstep(0.0, 1.75, -d);
             float2 samplePoint = clamp(p - normal * shift, float2(0.0), hi);
             float split = min(shift * 0.075, dispersion);
             half4 color = scene.eval(samplePoint);
@@ -49,7 +50,7 @@ internal object ExperimentalMapRefraction {
             }
             half3 refracted = min(half3(red,color.g,blue),half3(color.a));
             float light = clamp(dot(normal,float2(-0.6,-0.8)),0.0,1.0);
-            float rim = exp(-abs(d+1.5)/max(1.0,bevel*0.12));
+            float rim = exp(-abs(d+1.5)/max(1.0,bevel*0.12)) * smoothstep(0.0, 1.5, -d);
             half3 rgb = mix(refracted, half3(0.85,0.94,0.98) * color.a, half(clamp(0.035+edge*light*0.14+rim*0.2,0.0,0.4)));
             return half4(rgb,color.a);
         }
