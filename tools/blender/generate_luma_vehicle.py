@@ -1,10 +1,11 @@
 """Original LumaNAV low-poly vehicle source. Run with Blender 4.x:
 blender --background --python tools/blender/generate_luma_vehicle.py -- /tmp/luma_vehicle.glb
 No textures, brand logos or third-party meshes. +Y is forward, +Z is up in Blender.
-The exported GLB is not yet connected to MapLibre's native rendering path.
+The JSON companion contains the same Blender mesh for screen-space native rendering.
 """
 import bpy
 import math
+import json
 import pathlib
 import sys
 
@@ -82,4 +83,19 @@ for ob in bpy.context.scene.objects:
 assert 0 < tris <= 1200, f"Triangle budget exceeded: {tris}"
 out.parent.mkdir(parents=True,exist_ok=True)
 bpy.ops.export_scene.gltf(filepath=str(out),export_format="GLB",export_animations=False,export_cameras=False,export_lights=False)
-print(f"Exported {out}: {tris} triangles")
+# Export the actual Blender triangulation for the lightweight native icon.
+# World-space vertices and original material colors, no external assets.
+triangles = []
+for ob in bpy.context.scene.objects:
+    if ob.type != "MESH":
+        continue
+    for tri in ob.data.loop_triangles:
+        mat = ob.data.materials[tri.material_index] if ob.data.materials else silver
+        color = list(mat.diffuse_color[:3])
+        points = [[round(float(v), 5) for v in (ob.matrix_world @ ob.data.vertices[i].co)]
+                  for i in tri.vertices]
+        triangles.append([points, color])
+assert len(triangles) == tris
+mesh_path = out.with_suffix(".json")
+mesh_path.write_text(json.dumps({"version": 1, "triangles": triangles}, separators=(",", ":")), encoding="utf-8")
+print(f"Exported {out} and {mesh_path}: {tris} triangles")
