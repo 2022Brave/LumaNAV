@@ -52,6 +52,7 @@ internal fun UpdateReleasePanel(state: AppUpdateState, onAction: () -> Unit, onD
     val progress = animateFloatAsState(targetProgress,
         tween(if (reduced) 0 else 280, easing = LumaMotion.LaminarEasing), label = "updateDownloadProgress")
     val accent = ElectricCyan
+    val progressBrush = remember(accent) { Brush.horizontalGradient(listOf(accent.copy(alpha = .65f), accent)) }
     val notes = remember(state.releaseNotes) {
         state.releaseNotes.lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("#") }
             .map { it.removePrefix("- ").removePrefix("* ").removePrefix("• ") }.distinct().toList()
@@ -70,7 +71,7 @@ internal fun UpdateReleasePanel(state: AppUpdateState, onAction: () -> Unit, onD
                         fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
-            Text("Installed ${state.currentVersion}" + (state.latestCode.takeIf { it > 0 }?.let { "  ·  Available build $it" } ?: ""), color = TextSecondary, style = MaterialTheme.typography.labelMedium)
+            Text("Installed ${state.currentVersion}" + (state.latestCode.takeIf { it > 0 }?.let { "  ·  Latest build $it" } ?: ""), color = TextSecondary, style = MaterialTheme.typography.labelMedium)
             Text(state.statusMessage, color = if (state.downloadReady) accent else GlassWhite,
                 style = MaterialTheme.typography.bodyMedium)
             if (state.downloading || state.downloadReady) {
@@ -88,7 +89,7 @@ internal fun UpdateReleasePanel(state: AppUpdateState, onAction: () -> Unit, onD
                     drawRoundRect(Color.White.copy(alpha = .12f), cornerRadius = corner)
                     val width = size.width * progress.value.coerceIn(0f, 1f)
                     if (width > 0f) drawRoundRect(
-                        brush = Brush.horizontalGradient(listOf(accent.copy(alpha = .65f), accent)),
+                        brush = progressBrush,
                         size = Size(width, size.height),
                         cornerRadius = CornerRadius(minOf(width, size.height) / 2f))
                 }
