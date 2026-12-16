@@ -239,30 +239,23 @@ object LiveGoogleMapsSyncBridge {
 class AuvionyxNotificationListener : NotificationListenerService() {
     // NotificationListenerService delivers callbacks on the main thread. Retain
     // the last authoritative snapshot when a transient binder read fails.
-    private val notificationsByKey = LinkedHashMap<String, StatusBarNotification>()
+    private val notificationCache = NotificationSnapshotCache<StatusBarNotification> { it.key }
     private fun refreshNotifications(posted: StatusBarNotification? = null, removedKey: String? = null) {
         val fresh = runCatching { activeNotifications }.getOrNull()
-        if (fresh != null) {
-            notificationsByKey.clear()
-            fresh.forEach { notificationsByKey[it.key] = it }
-        } else if (posted == null && removedKey == null) return
-        // Apply the actual callback even if the binder snapshot races it.
-        if (removedKey != null) notificationsByKey.remove(removedKey)
-        if (posted != null) notificationsByKey[posted.key] = posted
-        val snapshot = notificationsByKey.values.toTypedArray()
+        val snapshot = notificationCache.update(fresh?.toList(), posted, removedKey)?.toTypedArray() ?: return
         MediaNotificationActions.update(snapshot)
         runCatching { LiveGoogleMapsSyncBridge.processActiveNotifications(snapshot, posted?.key) }
     }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
-        notificationsByKey.clear()
+        notificationCache.clear()
         LiveGoogleMapsSyncBridge.setListenerConnected(true)
         refreshNotifications()
     }
 
     override fun onListenerDisconnected() {
-        notificationsByKey.clear()
+        notificationCache.clear()
         MediaNotificationActions.clear()
         LiveGoogleMapsSyncBridge.setListenerConnected(false)
         super.onListenerDisconnected()
