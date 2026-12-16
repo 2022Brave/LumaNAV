@@ -56,7 +56,10 @@ internal fun rememberLumaContinuityMotion(wide: Boolean, allowed: Boolean): Stat
 internal fun Modifier.lumaContinuityChrome(progress: State<Float>, landscape: Boolean): Modifier =
     graphicsLayer {
         val remaining = (1f - progress.value).coerceIn(0f,1f)
-        translationX = if (landscape) -12.dp.toPx() * remaining else 0f
-        translationY = if (landscape) 0f else 12.dp.toPx() * remaining
-        alpha = 1f - 0.16f * remaining
+        // A common transform across both slots avoids a diagonal jump when rotation
+        // reverses mid-transition. The movable composition remains the same instance.
+        val settle = 1f - 0.035f * remaining
+        scaleX = settle
+        scaleY = settle
+        alpha = 1f - 0.10f * remaining
     }
