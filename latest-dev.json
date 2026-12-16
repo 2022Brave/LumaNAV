@@ -1,9 +1,9 @@
 {
-  "versionCode": 179738651,
+  "versionCode": 179739062,
   "versionName": "3.3.0",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49697817714/LumaNAV-dev-3.3.0.apk",
-  "notes": "# What's New in This Update\n\n- Record reviewed creative vault resources and implementation limits\n\n- Retarget interrupted orientation chrome with a damped native spring\n\n- Regression test for unrelated bridge after a ramp\n\n- Require contiguous ramp and bridge evidence to avoid misleading flyover hints\n\n- Feather native artwork glass refraction and spectral split at the lens boundary\n\n- Create separate readable primary and secondary native maneuver hierarchy in projection instruments\n\n- Adapt value-specific motion springs to fixed-layout native glass slider thumb\n\n- Prefer identifiable active media sessions over anonymous buffering sessions while honoring verified key owner\n\n- Skip segment heading trigonometry when no trusted course is available\n\n- Test opposite-direction reroute evidence and rejection at junctions",
-  "commit": "e528267b50708cd7c864f0b7b5c80375b9de1d66",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49707645214/LumaNAV-dev-3.3.0.apk",
+  "notes": "# What's New in This Update\n\n- Test shared marker transform at cardinal bearings\n\n- Document resource adaptations and multi-device visual validation gates\n\n- Render the horizontal elastic lens in a fixed canvas while preserving RTL and rail behavior\n\n- Reuse progress brush across frames and label the known release accurately\n\n- Reuse vehicle coordinate transform across all native marker vertices\n\n- Polish actual OTA progress with fixed-size drawing, accessible state and build-aware notes\n\n- Stage the legacy splash mark and wordmark with one bounded native timeline\n\n- Refine floating dock with capped width and stable icon motion; distinguish OTA dismissals by build code\n\n- Record reviewed creative vault resources and implementation limits\n\n- Retarget interrupted orientation chrome with a damped native spring",
+  "commit": "295316a8f626339d60ad428cc9ee17d3f2c9ab6b",
   "channel": "development",
-  "buildNumber": "745"
+  "buildNumber": "753"
 }
