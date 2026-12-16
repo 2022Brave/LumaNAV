@@ -44,8 +44,11 @@ internal object RoadStructurePolicy {
             if (end < turn - 25.0) continue
             val segment = values[i - window.firstVertex] ?: return null
             if (segment.tunnel == true) return null
-            if (segment.ramp == true) rampSeen = true
-            if (rampSeen && segment.bridge == true) return "Ramp leads onto mapped bridge"
+            // Require a contiguous ramp-to-bridge transition. An unrelated
+            // bridge farther along the route is not corroborating evidence.
+            if ((rampSeen || segment.ramp == true) && segment.bridge == true)
+                return "Ramp leads onto mapped bridge"
+            rampSeen = segment.ramp == true
         }
         return null
     }
