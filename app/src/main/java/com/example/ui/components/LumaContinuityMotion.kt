@@ -24,7 +24,7 @@ internal fun <T> rememberMovableSlot(content: @Composable (T) -> Unit): @Composa
 }
 
 internal object LumaContinuityPolicy {
-    const val durationMs = 320
+    const val durationMs = LumaMotionTiming.STANDARD
     fun shouldAnimate(previousWide: Boolean, wide: Boolean, allowed: Boolean) =
         allowed && previousWide != wide
 }
@@ -58,7 +58,7 @@ internal fun Modifier.lumaContinuityChrome(progress: State<Float>, landscape: Bo
         val remaining = (1f - progress.value).coerceIn(0f,1f)
         // A common transform across both slots avoids a diagonal jump when rotation
         // reverses mid-transition. The movable composition remains the same instance.
-        val settle = 1f - 0.035f * remaining
+        val settle = 1f - 0.025f * remaining
         scaleX = settle
         scaleY = settle
         // Keep glass chrome opaque during reparenting to avoid a visible flash.
