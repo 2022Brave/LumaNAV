@@ -10,5 +10,5 @@ internal object RouteDirectionEvidence {
             match.distanceToRouteMeters in 0.0..25.0 &&
             (match.headingErrorDegrees ?: -1.0) in 135.0..180.0 &&
             (match.distanceFromSegmentEndMeters ?: -1.0) >= 18.0 &&
-            (turnMeters == null || turnMeters > 50.0)
+            turnMeters != null && turnMeters.isFinite() && turnMeters > 50.0
 }
