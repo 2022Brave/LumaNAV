@@ -1,9 +1,9 @@
 {
-  "versionCode": 179740564,
+  "versionCode": 179740866,
   "versionName": "3.3.0",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49742819401/LumaNAV-dev-3.3.0.apk",
-  "notes": "# What's New in This Update\n\n- Test adaptive map budget on 60 and 120 Hz profiles\n\n- Test idle projection map zoom and centered positioning\n\n- Keep idle HUD layout condition explicit\n\n- Capture idle metric size outside nested layout scopes\n\n- Guard stopped Android Auto surfaces and refresh frame budget during projection\n\n- Use idle portrait arc space for trip distance, average, top speed and trusted heading\n\n- Add adaptive idle HUD trip instruments with measured data and unit conversion\n\n- Serialize GPS callback and watchdog state and retry failed continuous GNSS registration\n\n- Widen idle HUD and ambient map framing for street context\n\n- Align adaptive frame budget and projection camera effect",
-  "commit": "415efa1909188788e8f086fa5dc579efd19b9f04",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49750638245/LumaNAV-dev-3.3.0.apk",
+  "notes": "# What's New in This Update\n\n- Test HUD calibration without vehicle telemetry on CI-enabled branch\n\n- Remove obsolete parked requirement from HUD settings help\n\n- Retarget parked-state regression checks exclusively to coordinate visibility\n\n- Separate parked coordinate visibility from unrestricted display preferences\n\n- Remove stationary GPS lock from every HUD display control and save action\n\n- Test adaptive map budget on 60 and 120 Hz profiles\n\n- Test idle projection map zoom and centered positioning\n\n- Keep idle HUD layout condition explicit\n\n- Capture idle metric size outside nested layout scopes\n\n- Guard stopped Android Auto surfaces and refresh frame budget during projection",
+  "commit": "bad969796d1b5e106ae5b3f1aec999f8ecdbc3e2",
   "channel": "development",
-  "buildNumber": "778"
+  "buildNumber": "780"
 }
