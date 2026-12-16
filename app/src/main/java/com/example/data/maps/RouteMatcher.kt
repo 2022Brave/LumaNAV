@@ -83,8 +83,10 @@ class PreparedRoute internal constructor(private val route: List<Pair<Double, Do
             val x = ax + t * dx
             val y = ay + t * dy
             val along = cumulative[i] + (cumulative[i + 1] - cumulative[i]) * t
-            val direction = (Math.toDegrees(kotlin.math.atan2(dx, dy)) + 360.0) % 360.0
-            val error = bearing?.let { abs(((direction - it + 540.0) % 360.0) - 180.0) }
+            val error = bearing?.let {
+                val direction = (Math.toDegrees(kotlin.math.atan2(dx, dy)) + 360.0) % 360.0
+                abs(((direction - it + 540.0) % 360.0) - 180.0)
+            }
             val endClearance = minOf(t, 1.0 - t) * (cumulative[i + 1] - cumulative[i])
             return RouteMatch(sqrt(x*x + y*y) * 6_371_000.0,
                 (lengthMeters - along).coerceAtLeast(0.0), (along / lengthMeters).coerceIn(0.0, 1.0), i,
