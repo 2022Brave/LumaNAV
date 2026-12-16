@@ -9,7 +9,8 @@ import android.graphics.RectF
 import android.graphics.Shader
 
 /** Screen-space sprite allocated per style load, not per GPS tick. */
-internal fun createVehicleMarker(compact: Boolean): Bitmap {
+internal fun createVehicleMarker(compact: Boolean, context: android.content.Context? = null): Bitmap {
+    if (!compact && context != null) BlenderVehicleMarker.load(context)?.let { return it }
     val width = if (compact) 44 else 64
     val height = if (compact) 52 else 76
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
