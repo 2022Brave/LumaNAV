@@ -274,6 +274,7 @@ fun HudScreen(
         }) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 3.dp)) {
             val wide = maxWidth > maxHeight
+            val tallPortrait = !wide && maxHeight >= 380.dp
             val compact = maxHeight < 230.dp || maxWidth < 320.dp
             val showContext = !instruments.focus && !compact && !showDisplayControls
             val showRibbon = !isArcGauge && (currentLocation != null || (isNavigating && !externalGuidance && routePoints.size >= 2))
@@ -355,7 +356,7 @@ fun HudScreen(
                     }
                     if (showRibbon) ribbon(Modifier.weight(if (isNavigating) 2.15f else 2.35f).fillMaxWidth())
                     if (isNavigating) guidance(Modifier.weight(1.15f).fillMaxWidth())
-                    else if (!showRibbon && showContext && maxHeight >= 380.dp) {
+                    else if (!showRibbon && showContext && tallPortrait) {
                         com.example.ui.components.ProjectionIdleTrip(telemetry, hudAccent, settings.useMetricUnits,
                             hudConfig.showCompass, Modifier.weight(.85f).fillMaxWidth())
                     }
