@@ -1,9 +1,9 @@
 {
-  "versionCode": 179741471,
+  "versionCode": 179741634,
   "versionName": "3.3.0",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49768409183/LumaNAV-dev-3.3.0.apk",
-  "notes": "# What's New in This Update\n\n- Cancel queued reroute on sustained verified route rejoin and document rendering gates\n\n- Add real controlled live-source AGSL refraction preview with drag and A/B toggle\n\n- Add interactive depth-tested GLES Blender mesh lab, render only on demand\n\n- Improve direction-aware matching, camera recovery, media resilience and adaptive host budgets\n\n- Apply Tivollem LottieFiles motion design guidance to native OTA and continuity timing\n\n- Install NumPy required by Blender GLTF exporter and preflight embedded Python\n\n- Document asset provenance and native rendering acceptance gates\n\n- Validate actual Blender geometry, GLB header and packaged APK assets\n\n- Adapt production artwork glass transmission to source luminance\n\n- Keep orientation chrome opacity stable through rotation",
-  "commit": "b7534c455dbf9aa3e83ad4eaaa8a569053b976de",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49773310551/LumaNAV-dev-3.3.0.apk",
+  "notes": "# What's New in This Update\n\n- Polish instrument typography and reduce shader churn and fractional refresh caps\n\n- Reject stale route responses and align media snapshot and Android Auto camera pacing\n\n- Align production music glass optics to the actual scene crop and adapt artwork workload\n\n- Generate Blender-derived native map depth volumes with adaptive screen-marker fallback\n\n- Cancel queued reroute on sustained verified route rejoin and document rendering gates\n\n- Add real controlled live-source AGSL refraction preview with drag and A/B toggle\n\n- Add interactive depth-tested GLES Blender mesh lab, render only on demand\n\n- Improve direction-aware matching, camera recovery, media resilience and adaptive host budgets\n\n- Apply Tivollem LottieFiles motion design guidance to native OTA and continuity timing\n\n- Install NumPy required by Blender GLTF exporter and preflight embedded Python",
+  "commit": "579e148b9fda6fff9e9d888ec0984a229e76a8f8",
   "channel": "development",
-  "buildNumber": "819"
+  "buildNumber": "824"
 }
