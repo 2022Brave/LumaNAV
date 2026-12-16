@@ -206,9 +206,9 @@ class MediaSessionBridge(private val context: Context) {
         val basePosMs = pb?.position ?: PlaybackState.PLAYBACK_POSITION_UNKNOWN
         val effectivePosMs = if (basePosMs >= 0L && pb?.state == PlaybackState.STATE_PLAYING && pb.lastPositionUpdateTime > 0L && pb.playbackSpeed.isFinite()) {
             val elapsed = (SystemClock.elapsedRealtime() - pb.lastPositionUpdateTime).coerceAtLeast(0L)
-            // A stale session can keep reporting PLAYING after its process has stopped.
-            // Bound extrapolation; subsequent callbacks restore the accurate position.
-            basePosMs + (elapsed.coerceAtMost(15_000L) * pb.playbackSpeed).toLong()
+            // A valid playback state can report one position for an entire track.
+            // Only extrapolate forward when its timestamp and speed are usable.
+            basePosMs + (elapsed * pb.playbackSpeed.coerceIn(0f, 8f)).toLong()
         } else {
             basePosMs
         }
