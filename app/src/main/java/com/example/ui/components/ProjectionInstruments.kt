@@ -183,6 +183,41 @@ internal fun ProjectionClock(accent: Color) {
     Text(clock, color = accent, style = MaterialTheme.typography.labelSmall, maxLines = 1)
 }
 
+/** Non-navigation HUD uses measured trip data rather than an empty guidance slot. */
+@Composable
+internal fun ProjectionIdleTrip(telemetry: VehicleTelemetry, accent: Color,
+    metric: Boolean, showCompass: Boolean, modifier: Modifier = Modifier) {
+    val factor = if (metric) 1f else .621371f
+    val distanceUnit = if (metric) "km" else "mi"
+    val speedUnit = if (metric) "km/h" else "mph"
+    val active = telemetry.isTripActive
+    val values = listOf(
+        "TRIP" to (if (active) String.format(Locale.getDefault(), "%.1f %s", telemetry.tripDistanceKm * factor, distanceUnit) else "—"),
+        "AVERAGE" to (if (active) String.format(Locale.getDefault(), "%.0f %s", telemetry.tripAverageSpeedKmh * factor, speedUnit) else "—"),
+        "TOP SPEED" to (if (active) "${(telemetry.tripTopSpeedKmh * factor).roundToInt()} $speedUnit" else "—"),
+        "HEADING" to (if (telemetry.hasLiveTravelBearing && telemetry.hasTrustedMapPosition) "${telemetry.headingCardinal} ${telemetry.headingDegrees}°" else "—")
+    )
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        if (maxHeight >= 96.dp) {
+            val groups = values.take(if (showCompass) 4 else 3).chunked(2)
+            Column(Modifier.fillMaxWidth(.88f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                groups.forEach { group ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        group.forEach { (label, value) ->
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(label, color = accent.copy(alpha = .68f), fontSize = 10.sp, maxLines = 1)
+                                Text(value, color = accent, fontSize = if (maxHeight >= 160.dp) 24.sp else 18.sp,
+                                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        if (group.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun ProjectionJourney(telemetry: VehicleTelemetry, navigating: Boolean, showEta: Boolean,
     showRemaining: Boolean, accent: Color, modifier: Modifier = Modifier, useMetricUnits: Boolean = true) {
