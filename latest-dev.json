@@ -1,9 +1,9 @@
 {
-  "versionCode": 179741328,
+  "versionCode": 179741389,
   "versionName": "3.3.0",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49763935737/LumaNAV-dev-3.3.0.apk",
-  "notes": "# What's New in This Update\n\n- Install NumPy required by Blender GLTF exporter and preflight embedded Python\n\n- Document asset provenance and native rendering acceptance gates\n\n- Validate actual Blender geometry, GLB header and packaged APK assets\n\n- Adapt production artwork glass transmission to source luminance\n\n- Keep orientation chrome opacity stable through rotation\n\n- Guard Android Auto viewport padding against invalid host geometry\n\n- Recover notification snapshots once after transient binder failure without periodic polling\n\n- Verify scoped skip fallback and exactly-once accepted dispatch\n\n- Prefer session-scoped physical skip fallback on legacy Android\n\n- Use cached Blender vehicle symbol on normal driving maps",
-  "commit": "3afa9e5215f2115f5fbfca1af2d6516e18b142bc",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49765923455/LumaNAV-dev-3.3.0.apk",
+  "notes": "# What's New in This Update\n\n- Apply Tivollem LottieFiles motion design guidance to native OTA and continuity timing\n\n- Install NumPy required by Blender GLTF exporter and preflight embedded Python\n\n- Document asset provenance and native rendering acceptance gates\n\n- Validate actual Blender geometry, GLB header and packaged APK assets\n\n- Adapt production artwork glass transmission to source luminance\n\n- Keep orientation chrome opacity stable through rotation\n\n- Guard Android Auto viewport padding against invalid host geometry\n\n- Recover notification snapshots once after transient binder failure without periodic polling\n\n- Verify scoped skip fallback and exactly-once accepted dispatch\n\n- Prefer session-scoped physical skip fallback on legacy Android",
+  "commit": "8f946117ba018502cf0d2d48cdae27a8f95bde65",
   "channel": "development",
-  "buildNumber": "812"
+  "buildNumber": "814"
 }
