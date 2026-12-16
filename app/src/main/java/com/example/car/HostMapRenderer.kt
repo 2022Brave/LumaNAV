@@ -26,6 +26,9 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.expressions.Expression
+import com.example.ui.components.createVehicleMarker
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory.*
 import org.maplibre.android.style.sources.GeoJsonSource
@@ -52,6 +55,7 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
     private var generation = 0L
     private var width = 0
     private var height = 0
+    private var dpi = 0
     private var area: Rect? = null
     private var registered = false
     private var lastBudgetCheck = -1L
@@ -81,7 +85,7 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
     override fun onSurfaceAvailable(container: SurfaceContainer) {
         val supplied = container.surface ?: return
         if (!registered) { if (supplied != surface) runCatching { supplied.release() }; return }
-        if (supplied == surface && width == container.width && height == container.height && display != null && supplied.isValid) return
+        if (supplied == surface && width == container.width && height == container.height && dpi == container.dpi && display != null && supplied.isValid) return
         // A resized callback can reuse the same Surface. Release only our display, not that Surface.
         if (supplied == surface) surface = null
         release()
@@ -92,6 +96,7 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         surface = supplied
         width = container.width
         height = container.height
+        dpi = container.dpi
         val request = ++generation
         runCatching {
             MapLibre.getInstance(context.applicationContext)
@@ -149,7 +154,17 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
                 lineColor("#00D9F5"), lineWidth(5f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)))
             loaded.addSource(GeoJsonSource("car-position", empty()))
             loaded.addLayer(CircleLayer("car-position-dot", "car-position").withProperties(
-                circleRadius(7f), circleColor("#00D9F5"), circleStrokeColor("#FFFFFF"), circleStrokeWidth(2f)))
+                circleRadius(9f), circleColor("#00D9F5"), circleStrokeColor("#FFFFFF"), circleStrokeWidth(2f)))
+            // The verified course controls the arrow, never a synthetic bearing.
+            runCatching {
+                loaded.addImage("car-heading", createVehicleMarker(compact = true))
+                loaded.addLayer(SymbolLayer("car-heading-layer", "car-position").withProperties(
+                    iconImage("car-heading"), iconRotate(Expression.get("bearing")),
+                    iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+                    iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
+                    iconSize(1.25f), iconAllowOverlap(true), iconIgnorePlacement(true),
+                    visibility(Property.NONE)))
+            }
             style = loaded
             centered = false
             render()
@@ -210,7 +225,14 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
             previousBearing = bearing
             loaded.getSourceAs<GeoJsonSource>("car-position")?.setGeoJson(
                 position?.let { FeatureCollection.fromFeatures(arrayOf(
-                    Feature.fromGeometry(Point.fromLngLat(it.second, it.first)))) } ?: empty())
+                    Feature.fromGeometry(Point.fromLngLat(it.second, it.first)).apply {
+                        addNumberProperty("bearing", bearing ?: 0)
+                    })) } ?: empty())
+            val arrow = loaded.getLayerAs<SymbolLayer>("car-heading-layer")
+            val showArrow = position != null && bearing != null && arrow != null
+            arrow?.setProperties(visibility(if (showArrow) Property.VISIBLE else Property.NONE))
+            loaded.getLayerAs<CircleLayer>("car-position-dot")?.setProperties(
+                visibility(if (showArrow) Property.NONE else Property.VISIBLE))
             if (position == null) { centered = false; return }
             if (!following) return
             if (bearing != null) lastCameraBearing = bearing.toDouble()
@@ -248,5 +270,6 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         runCatching { display?.release() }; display = null
         runCatching { surface?.release() }; surface = null
         area = null
+        dpi = 0
     }
 }

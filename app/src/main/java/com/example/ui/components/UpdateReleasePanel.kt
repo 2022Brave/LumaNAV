@@ -62,7 +62,8 @@ internal fun UpdateReleasePanel(state: AppUpdateState, onAction: () -> Unit, onD
         Column(Modifier.fillMaxWidth().opticalGlass(26.dp, accent).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                LumaNavLogo(contentDescription = "LumaNAV logo", modifier = Modifier.size(48.dp))
+                if (state.downloadReady) UpdateReadyMotion(reduced, Modifier.size(48.dp))
+                else LumaNavLogo(contentDescription = "LumaNAV logo", modifier = Modifier.size(48.dp))
                 Column(Modifier.weight(1f)) {
                     Text("SOFTWARE UPDATE", color = TextSecondary, style = MaterialTheme.typography.labelSmall,
                         letterSpacing = 1.2.sp)

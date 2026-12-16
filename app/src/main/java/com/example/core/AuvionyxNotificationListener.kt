@@ -237,29 +237,25 @@ object LiveGoogleMapsSyncBridge {
 }
 
 class AuvionyxNotificationListener : NotificationListenerService() {
+    // NotificationListenerService delivers callbacks on the main thread. Retain
+    // the last authoritative snapshot when a transient binder read fails.
+    private val notificationCache = NotificationSnapshotCache<StatusBarNotification> { it.key }
     private fun refreshNotifications(posted: StatusBarNotification? = null, removedKey: String? = null) {
-        runCatching { activeNotifications }.onSuccess { notifications ->
-            val current = notifications.orEmpty()
-                .filterNot { it.key == removedKey || it.key == posted?.key }
-                .toMutableList()
-            if (posted != null) current.add(posted)
-            val snapshot = current.toTypedArray()
-            MediaNotificationActions.update(snapshot)
-            runCatching { LiveGoogleMapsSyncBridge.processActiveNotifications(snapshot, posted?.key) }
-        }.onFailure {
-            // A missing snapshot cannot be treated as a successful update.
-            if (removedKey != null) LiveGoogleMapsSyncBridge.processActiveNotifications(emptyArray())
-            else if (posted != null) LiveGoogleMapsSyncBridge.processActiveNotifications(arrayOf(posted), posted.key)
-        }
+        val fresh = runCatching { activeNotifications }.getOrNull()
+        val snapshot = notificationCache.update(fresh?.toList(), posted, removedKey)?.toTypedArray() ?: return
+        MediaNotificationActions.update(snapshot)
+        runCatching { LiveGoogleMapsSyncBridge.processActiveNotifications(snapshot, posted?.key) }
     }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        notificationCache.clear()
         LiveGoogleMapsSyncBridge.setListenerConnected(true)
         refreshNotifications()
     }
 
     override fun onListenerDisconnected() {
+        notificationCache.clear()
         MediaNotificationActions.clear()
         LiveGoogleMapsSyncBridge.setListenerConnected(false)
         super.onListenerDisconnected()
