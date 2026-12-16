@@ -1,9 +1,9 @@
 {
-  "versionCode": 179739877,
+  "versionCode": 179740564,
   "versionName": "3.3.0",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49726358385/LumaNAV-dev-3.3.0.apk",
-  "notes": "# What's New in This Update\n\n- Preserve provider low-zoom highway layers in wireframe\n\n- Preserve provider low-zoom highway layers in wireframe\n\n- Reduce harsh glass outlines and preserve directional specular edge\n\n- Rebalance portrait ambient map and guidance without raising frame budget\n\n- Rebalance portrait HUD speed map and guidance panels\n\n- Improve instrument sizing and arc contrast within existing fit limits\n\n- Increase native vehicle volume footprint without increasing part count\n\n- Test road hierarchy, ambient budget and non-road exclusion\n\n- Define restrained cyan road hierarchy for projection and ambient maps\n\n- Increase road label legibility and vehicle marker size; classify wireframe road hierarchy",
-  "commit": "18e7e94fefe8f88e16513ee9467c4dbee9f7ee10",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49742819401/LumaNAV-dev-3.3.0.apk",
+  "notes": "# What's New in This Update\n\n- Test adaptive map budget on 60 and 120 Hz profiles\n\n- Test idle projection map zoom and centered positioning\n\n- Keep idle HUD layout condition explicit\n\n- Capture idle metric size outside nested layout scopes\n\n- Guard stopped Android Auto surfaces and refresh frame budget during projection\n\n- Use idle portrait arc space for trip distance, average, top speed and trusted heading\n\n- Add adaptive idle HUD trip instruments with measured data and unit conversion\n\n- Serialize GPS callback and watchdog state and retry failed continuous GNSS registration\n\n- Widen idle HUD and ambient map framing for street context\n\n- Align adaptive frame budget and projection camera effect",
+  "commit": "415efa1909188788e8f086fa5dc579efd19b9f04",
   "channel": "development",
-  "buildNumber": "764"
+  "buildNumber": "778"
 }
