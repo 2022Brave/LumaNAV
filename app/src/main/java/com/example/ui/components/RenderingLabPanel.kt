@@ -74,13 +74,14 @@ internal fun RenderingLabPanel(parked: Boolean, accent: Color) {
         perf.batterySaver, perf.thermalStatus, reduced)
     var expanded by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf(false) }
+    var meshPreview by remember { mutableStateOf(false) }
     var effect by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Effect off") }
     var sampling by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf("") }
     var timing by remember { mutableStateOf("No frame sample yet") }
     LaunchedEffect(eligible, expanded, parked) {
-        if (!eligible || !expanded) { preview = false; effect = false }
+        if (!eligible || !expanded) { preview = false; effect = false; meshPreview = false }
         if (!parked || !expanded) sampling = false
     }
     LaunchedEffect(sampling, parked, expanded, owner) {
@@ -138,10 +139,16 @@ internal fun RenderingLabPanel(parked: Boolean, accent: Color) {
                 Text(if (sampling) "Sampling for 10 seconds…" else "Sample window frame timing")
             }
             Text(timing, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            Text("Live Blender mesh", color = GlassWhite, style = MaterialTheme.typography.titleSmall)
+            Text("Actual model geometry with a depth buffer. Foreground preview only; no extra renderer in driving mode.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            TextButton(enabled = eligible, onClick = { meshPreview = !meshPreview; preview = false; effect = false }) {
+                Text(if (meshPreview) "Close 3D model" else "Open interactive 3D model", color = accent)
+            }
+            if (eligible && meshPreview) LiveVehicleMeshPreview(Modifier.fillMaxWidth().height(220.dp))
             Text("Experimental live-map lens", color = GlassWhite, style = MaterialTheme.typography.titleSmall)
             Text("Separate demo map, no journey data. Android 13+, hardware acceleration, stationary live GPS, no guidance, cool device and no battery saver or reduced motion. Effect is unvalidated on physical devices.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
             if (!eligible) Text("Preview unavailable under current safety or device policy.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-            TextButton(enabled = eligible, onClick = { preview = !preview; effect = false }) {
+            TextButton(enabled = eligible, onClick = { preview = !preview; effect = false; meshPreview = false }) {
                 Text(if (preview) "Close demo map" else "Open demo map")
             }
             if (preview && eligible) {
