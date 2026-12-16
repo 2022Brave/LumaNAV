@@ -13,8 +13,17 @@ internal object ProjectionGuidancePolicy {
         if (external && instruction.equals("Waiting for instruction", true)) {
             return Presentation(false, null, "WAITING FOR NEXT TURN")
         }
+        if (!external && instruction.equals("Waiting for GPS fix", true)) {
+            return Presentation(false, null, "WAITING FOR GPS")
+        }
         if (!external && instruction.equals("Rechecking route position", true)) {
-            return Presentation(false, null, "RECHECKING ROUTE POSITION")
+            val status = when {
+                source.equals("Rerouting", true) -> "CALCULATING NEW ROUTE"
+                source?.startsWith("Offline", true) == true -> "OFFLINE · ROUTE RETAINED"
+                source?.contains("unavailable", true) == true -> "ROUTE RETAINED · RETRYING"
+                else -> "RECHECKING ROUTE POSITION"
+            }
+            return Presentation(false, null, status)
         }
         val validDistance = distance?.trim()?.takeIf { it.isNotBlank() && it !in setOf("--", "—") }
         val status = if (external) source?.takeIf { it.isNotBlank() } ?: "EXTERNAL GUIDANCE" else "GUIDANCE"

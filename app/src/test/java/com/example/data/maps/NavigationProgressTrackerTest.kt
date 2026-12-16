@@ -54,6 +54,14 @@ class NavigationProgressTrackerTest {
         assertEquals(.05, tracker.progressFraction, .001)
         assertEquals("Turn left", tracker.update(match(.06), 8f, 940.0, 3000L)?.maneuver?.instruction)
     }
+    @Test fun rejectedFixCannotBecomeNewEvidenceOnDuplicateDelivery() {
+        val tracker = NavigationProgressTracker(1000.0,10,emptyList())
+        assertNotNull(tracker.update(match(.05),8f,950.0,1000L))
+        assertNull(tracker.update(match(.9),8f,100.0,2000L))
+        assertFalse(tracker.isNewObservation(2000L))
+        assertNull(tracker.update(match(.08),8f,920.0,2000L))
+        assertNotNull(tracker.update(match(.08),8f,920.0,3000L))
+    }
     @Test fun completedFinalTurnNoLongerDisplayed() {
         val tracker = NavigationProgressTracker(1000.0, 10, listOf(RouteManeuver(100.0,"A","Turn left")))
         assertNull(tracker.update(match(.13), 8f, 870.0, 1000L)!!.maneuver)

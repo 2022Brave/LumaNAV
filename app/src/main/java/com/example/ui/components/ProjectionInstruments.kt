@@ -181,7 +181,8 @@ internal fun ProjectionClock(accent: Color) {
             delay(60_000L - System.currentTimeMillis() % 60_000L)
         }
     }
-    Text(clock, color = accent, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    Text(clock, color = accent, style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+        fontWeight = FontWeight.SemiBold, maxLines = 1)
 }
 
 /** Non-navigation HUD uses measured trip data rather than an empty guidance slot. */
@@ -200,14 +201,14 @@ internal fun ProjectionIdleTrip(telemetry: VehicleTelemetry, accent: Color,
     )
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         if (maxHeight >= 96.dp) {
-            val valueFontSize = if (maxHeight >= 160.dp) 24.sp else 18.sp
+            val valueFontSize = if (maxHeight >= 160.dp) 28.sp else 19.sp
             val groups = values.take(if (showCompass) 4 else 3).chunked(2)
             Column(Modifier.fillMaxWidth(.88f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 groups.forEach { group ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         group.forEach { (label, value) ->
                             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(label, color = accent.copy(alpha = .68f), fontSize = 10.sp, maxLines = 1)
+                                Text(label, color = accent.copy(alpha = .90f), fontSize = 11.sp, maxLines = 1)
                                 Text(value, color = accent, fontSize = valueFontSize,
                                     fontFamily = SpaceGroteskFontFamily, style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
                                     fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -230,12 +231,12 @@ internal fun ProjectionJourney(telemetry: VehicleTelemetry, navigating: Boolean,
         if (useMetricUnits) formatNavigationDistance(it) else String.format(Locale.getDefault(), "%.1f mi", it * 0.621371f)
     }
     if (eta == null && remaining == null && (!showRemaining || telemetry.remainingMinutes <= 0)) return
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically) {
-        if (eta != null) Text("ETA $eta", color = accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+        if (eta != null) Text("ETA $eta", color = accent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
             style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (remaining != null) Text("$remaining LEFT", color = accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+        if (remaining != null) Text("$remaining LEFT", color = accent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
             style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (telemetry.remainingMinutes > 0 && showRemaining) {
@@ -324,9 +325,9 @@ internal fun ProjectionContextStrip(accent: Color, telemetry: VehicleTelemetry,
             verticalAlignment = Alignment.CenterVertically) {
             Text(SimpleDateFormat(if (wide) "HH:mm · dd MMM" else "HH:mm", Locale.getDefault()).format(Date(now)),
                 color = accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text(source, color = accent.copy(alpha = 0.78f), fontSize = 12.sp,
+            Text(source, color = accent.copy(alpha = 0.92f), fontSize = 13.sp,
                 modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (wide && temperature != null) Text(temperature, color = accent, fontSize = 12.sp, maxLines = 1)
+            if (wide && temperature != null) Text(temperature, color = accent, fontSize = 14.sp, maxLines = 1)
             if (wide && live && showCoordinates) location?.takeIf {
                 it.first.isFinite() && it.second.isFinite() && it.first in -90.0..90.0 && it.second in -180.0..180.0
             }?.let { Text(String.format(Locale.US, "%.3f, %.3f", it.first, it.second),

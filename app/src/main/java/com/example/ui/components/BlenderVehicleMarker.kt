@@ -57,7 +57,7 @@ internal object BlenderVehicleMarker {
                 val vx = c.x-a.x; val vy = c.y-a.y; val vz = c.z-a.z
                 val nx = uy*vz-uz*vy; val ny = uz*vx-ux*vz; val nz = ux*vy-uy*vx
                 val len = sqrt(nx*nx+ny*ny+nz*nz).coerceAtLeast(.00001f)
-                val light = (.62f + .38f * ((-.35f*nx-.35f*ny+.87f*nz)/len).coerceIn(0f,1f))
+                val light = (.54f + .46f * ((-.35f*nx-.35f*ny+.87f*nz)/len).coerceIn(0f,1f))
                 fun component(i: Int): Int {
                     val v = material.getDouble(i).toFloat()
                     require(v.isFinite() && v in 0f..1f)
@@ -65,14 +65,15 @@ internal object BlenderVehicleMarker {
                 }
                 Triangle(a,b,c,Color.rgb(component(0),component(1),component(2)))
             }.sortedBy { it.depth }
-            val width=80; val height=96
+            val width=88; val height=104
             val hi = Bitmap.createBitmap(width*2,height*2,Bitmap.Config.ARGB_8888)
             val canvas = Canvas(hi).apply { scale(2f,2f) }
             val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-            canvas.drawOval(17f,13f,63f,86f,paint.apply { color=Color.argb(52,0,217,245) })
+            canvas.drawOval(18f,17f,70f,94f,paint.apply { color=Color.argb(85,0,0,0) })
+            canvas.drawOval(18f,13f,70f,90f,paint.apply { color=Color.argb(68,0,217,245) })
             val path=Path()
-            fun px(v: V)=40f+v.x*23f
-            fun py(v: V)=52f-v.y*17f-v.z*11f
+            fun px(v: V)=44f+v.x*25f
+            fun py(v: V)=57f-v.y*18f-v.z*12f
             for (triangle in triangles) {
                 path.reset()
                 path.moveTo(px(triangle.a),py(triangle.a))

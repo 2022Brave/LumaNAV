@@ -312,9 +312,9 @@ fun HudScreen(
                             } else speed(Modifier.fillMaxSize())
                         } else if (showRibbon) {
                             when (speedPosition) {
-                                HudPosition.LEFT -> { speed(Modifier.weight(1.1f).fillMaxHeight()); guidance(Modifier.weight(1.0f).fillMaxHeight()); ribbon(Modifier.weight(1.55f).fillMaxHeight()) }
-                                HudPosition.RIGHT -> { ribbon(Modifier.weight(1.55f).fillMaxHeight()); guidance(Modifier.weight(1.0f).fillMaxHeight()); speed(Modifier.weight(1.1f).fillMaxHeight()) }
-                                HudPosition.CENTER -> { guidance(Modifier.weight(1.0f).fillMaxHeight()); speed(Modifier.weight(1.1f).fillMaxHeight()); ribbon(Modifier.weight(1.55f).fillMaxHeight()) }
+                                HudPosition.LEFT -> { speed(Modifier.weight(1.05f).fillMaxHeight()); guidance(Modifier.weight(1.15f).fillMaxHeight()); ribbon(Modifier.weight(1.8f).fillMaxHeight()) }
+                                HudPosition.RIGHT -> { ribbon(Modifier.weight(1.8f).fillMaxHeight()); guidance(Modifier.weight(1.15f).fillMaxHeight()); speed(Modifier.weight(1.05f).fillMaxHeight()) }
+                                HudPosition.CENTER -> { guidance(Modifier.weight(1.15f).fillMaxHeight()); speed(Modifier.weight(1.05f).fillMaxHeight()); ribbon(Modifier.weight(1.8f).fillMaxHeight()) }
                             }
                         } else if (speedPosition == HudPosition.RIGHT) {
                             guidance(Modifier.weight(1f).fillMaxHeight()); speed(Modifier.weight(1.25f).fillMaxHeight())
@@ -326,7 +326,7 @@ fun HudScreen(
                     Box(Modifier.weight(if (showRibbon) 1.05f else 1.35f).fillMaxWidth(), contentAlignment = portraitAlignment) {
                         speed(Modifier.fillMaxWidth(if (speedPosition == HudPosition.CENTER) 1f else 0.86f).fillMaxHeight())
                     }
-                    if (showRibbon) ribbon(Modifier.weight(if (isNavigating) 2.15f else 2.35f).fillMaxWidth())
+                    if (showRibbon) ribbon(Modifier.weight(if (isNavigating) 2.55f else 2.65f).fillMaxWidth())
                     if (isNavigating) guidance(Modifier.weight(1.15f).fillMaxWidth())
                     else if (!showRibbon && showContext && tallPortrait) {
                         com.example.ui.components.ProjectionIdleTrip(telemetry, hudAccent, settings.useMetricUnits,

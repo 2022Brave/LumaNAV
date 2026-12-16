@@ -352,7 +352,8 @@ private fun LandscapeCockpitSurface(
         }
         val instrumentWidth = (cockpitWidth * if (highway) 0.23f else instrumentWeight.coerceIn(0.25f, 0.38f))
             .coerceIn(92.dp, if (highway) 190.dp else 280.dp)
-        val instrumentHeight = (maxHeight - mediaInset - 62.dp).coerceIn(48.dp, if (highway) 180.dp else 245.dp)
+        val instrumentHeight = minOf(maxHeight - mediaInset - 62.dp, instrumentWidth * 0.86f)
+            .coerceIn(48.dp, if (highway) 165.dp else 215.dp)
         val guidanceWidth = minOf(cockpitWidth * 0.46f, (cockpitWidth - instrumentWidth - 82.dp).coerceAtLeast(80.dp), 400.dp)
         val live = telemetry.hasTrustedMapPosition
 
@@ -362,9 +363,9 @@ private fun LandscapeCockpitSurface(
         Box(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp)
             .width(instrumentWidth).height(instrumentHeight)
             .clip(RoundedCornerShape(26.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xDF080C0F), Color(0xCF101519), Color(0xDF080C0F))))
-            .opticalGlass(26.dp, GlassWhite, allowOptical = false)
-            .border(0.6.dp, GlassWhite.copy(alpha = 0.12f), RoundedCornerShape(26.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xCF080C0F), Color(0xA9101519), Color(0xD1080C0F))))
+            .opticalGlass(26.dp, GlassWhite, allowNativeBackdrop = true)
+            .border(0.8.dp, GlassWhite.copy(alpha = 0.24f), RoundedCornerShape(26.dp))
             .padding(5.dp)) {
             LandscapeTelemetryPager(
                 telemetry = telemetry,

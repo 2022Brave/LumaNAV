@@ -132,7 +132,7 @@ fun AodScreen(
     val live = telemetry.hasTrustedMapPosition
     val speedVal = if (!telemetry.isLiveGpsActive || telemetry.isLocationFallback || !telemetry.reliableSpeed) -1 else if (useMetricUnits) telemetry.speedKmh else (telemetry.speedKmh * 0.621371f).toInt()
     val unit = if (useMetricUnits) "KM/H" else "MPH"
-    val accent = ElectricCyan.copy(alpha = 0.78f)
+    val accent = ElectricCyan.copy(alpha = 0.88f)
     val warning = HudProjectionPolicy.isOverspeed(telemetry, overspeedThresholdKmh)
     val warningLabel = if (warning) "SET ALERT · ${if (useMetricUnits) overspeedThresholdKmh else (overspeedThresholdKmh * 0.621371f).toInt()} $unit" else ""
 
@@ -177,15 +177,19 @@ fun AodScreen(
                 }
             }
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (!compact) Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) { ProjectionClock(accent) }
+                if (!compact) com.example.ui.components.ProjectionContextStrip(
+                    accent = accent, telemetry = telemetry, location = currentLocation,
+                    source = navigationSourceLabel?.takeIf { isNavigating && it.isNotBlank() } ?: "LumaNAV",
+                    showCompass = true, metric = useMetricUnits, showCoordinates = false
+                )
                 if (wide) Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    speed(Modifier.weight(0.85f).fillMaxHeight())
-                    map(Modifier.weight(2.1f).fillMaxHeight())
-                    if (isNavigating) guidance(Modifier.weight(1.1f).fillMaxHeight())
+                    speed(Modifier.weight(0.90f).fillMaxHeight())
+                    map(Modifier.weight(2.4f).fillMaxHeight())
+                    if (isNavigating) guidance(Modifier.weight(1.2f).fillMaxHeight())
                 } else Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     speed(Modifier.weight(0.90f).fillMaxWidth())
-                    map(Modifier.weight(2.35f).fillMaxWidth())
+                    map(Modifier.weight(2.65f).fillMaxWidth())
                     if (isNavigating) guidance(Modifier.weight(1.10f).fillMaxWidth())
                 }
                 ProjectionJourney(telemetry, isNavigating, true, true, accent,
