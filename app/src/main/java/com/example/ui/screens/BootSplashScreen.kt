@@ -20,7 +20,10 @@ import com.example.ui.components.LumaNavLogo
 import com.example.ui.components.LumaMotion
 import com.example.ui.theme.LocalAuvionyxMotion
 import com.example.ui.theme.SpaceGroteskFontFamily
-import kotlinx.coroutines.delay
+import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.rememberLottieComposition
+import com.example.R
 
 @Composable
 fun BootSplashScreen(onBootComplete: () -> Unit, modifier: Modifier = Modifier) {
@@ -55,12 +58,22 @@ fun BootSplashScreen(onBootComplete: () -> Unit, modifier: Modifier = Modifier) 
                     translationY = (1f - p) * 5.dp.toPx()
                 })
             Spacer(Modifier.height(12.dp))
-            Canvas(Modifier.width(40.dp).height(2.dp)) {
-                val p = reveal.value.coerceIn(0f, 1f)
-                val extent = size.width * (.25f + .75f * p) / 2f
-                drawLine(Color(0xFF00D9F5).copy(alpha = .35f + .55f * p),
-                    Offset(center.x - extent, center.y), Offset(center.x + extent, center.y),
-                    strokeWidth = size.height, cap = StrokeCap.Round)
+            // Never await JSON loading or extend startup just for decoration.
+            val composition = if (!reduced) {
+                val asset by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.luma_splash_accent))
+                asset
+            } else null
+            Box(Modifier.size(width = 48.dp, height = 9.dp), contentAlignment = Alignment.Center) {
+                if (composition != null) {
+                    LottieAnimation(composition = composition, progress = { reveal.value.coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxSize())
+                } else Canvas(Modifier.width(40.dp).height(2.dp)) {
+                    val p = reveal.value.coerceIn(0f, 1f)
+                    val extent = size.width * (.25f + .75f * p) / 2f
+                    drawLine(Color(0xFF00D9F5).copy(alpha = .35f + .55f * p),
+                        Offset(center.x - extent, center.y), Offset(center.x + extent, center.y),
+                        strokeWidth = size.height, cap = StrokeCap.Round)
+                }
             }
         }
     }
