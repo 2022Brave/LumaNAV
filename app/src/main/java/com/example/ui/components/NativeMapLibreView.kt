@@ -203,6 +203,19 @@ fun NativeMapLibreView(
     var receivedFrame by remember(mapView) { mutableStateOf(false) }
     var styleError by remember(mapView) { mutableStateOf<String?>(null) }
     var cameraFollowEnabled by remember(mapView) { mutableStateOf(true) }
+    var gestureEpoch by remember(mapView) { mutableStateOf(0) }
+    var retainedMarkerBearing by remember(mapView) { mutableStateOf<Int?>(null) }
+    // Only retain an already measured course for brief missing-bearing gaps.
+    // A stale position clears it immediately; no extrapolation of location.
+    LaunchedEffect(livePosition, travelBearing, mapView) {
+        if (!livePosition) retainedMarkerBearing = null
+        else if (travelBearing != null) retainedMarkerBearing = travelBearing
+        else {
+            delay(2500L)
+            retainedMarkerBearing = null
+        }
+    }
+    val markerBearing = if (livePosition) travelBearing ?: retainedMarkerBearing else null
     var retryToken by remember(mapView) { mutableStateOf(0) }
     var hasCenteredOnFix by remember(mapView) { mutableStateOf(false) }
     var resumeEpoch by remember(mapView) { mutableStateOf(0) }
@@ -276,6 +289,7 @@ fun NativeMapLibreView(
         MapLibreMap.OnCameraMoveStartedListener { reason ->
             if (!forcedFollow && reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
                 cameraFollowEnabled = false
+                gestureEpoch++
                 cameraPolicy.reset()
                 cameraPacing.reset()
             }
@@ -288,6 +302,17 @@ fun NativeMapLibreView(
             isTiltGesturesEnabled = !locked && show3DBuildings
         }
         if (locked) {
+            cameraPolicy.reset()
+            cameraPacing.reset()
+            cameraFollowEnabled = true
+            resumeEpoch++
+        }
+    }
+    // Recover from an accidental pan during guidance while driving; parked
+    // exploration and explicit imported reference views remain untouched.
+    LaunchedEffect(cameraFollowEnabled, gestureEpoch, navigating, moving, livePosition, mapView) {
+        if (!cameraFollowEnabled && navigating && moving && livePosition) {
+            delay(8000L)
             cameraPolicy.reset()
             cameraPacing.reset()
             cameraFollowEnabled = true
@@ -610,7 +635,7 @@ fun NativeMapLibreView(
         }
     }
 
-    LaunchedEffect(loadedStyle, currentLocation, travelBearing, livePosition) {
+    LaunchedEffect(loadedStyle, currentLocation, markerBearing, livePosition) {
         val style = loadedStyle ?: return@LaunchedEffect
         if (mapLifecycle.isDestroyed) return@LaunchedEffect
         val positionSource = style.getSourceAs<GeoJsonSource>(POSITION_SOURCE_ID)
@@ -618,21 +643,21 @@ fun NativeMapLibreView(
             latitude.isFinite() && longitude.isFinite() && latitude in -90.0..90.0 && longitude in -180.0..180.0
         }?.let { (latitude, longitude) ->
             val feature = Feature.fromGeometry(Point.fromLngLat(longitude, latitude))
-            feature.addNumberProperty("bearing", travelBearing ?: 0)
+            feature.addNumberProperty("bearing", markerBearing ?: 0)
             FeatureCollection.fromFeatures(arrayOf(feature))
         } ?: emptyFeatureCollection())
     }
     // Update volume geometry and fallback visibility in the same effect. Never
     // hide the 2D marker merely because a volume layer exists: its source must
     // actually contain valid geometry and accept the current update.
-    LaunchedEffect(loadedStyle, currentLocation, travelBearing, livePosition, vehicle3D, framing.zoom, vehicleShapes, cameraFollowEnabled, routeOnlyReady) {
+    LaunchedEffect(loadedStyle, currentLocation, markerBearing, livePosition, vehicle3D, framing.zoom, vehicleShapes, cameraFollowEnabled, routeOnlyReady) {
         val style = loadedStyle ?: return@LaunchedEffect
         if (mapLifecycle.isDestroyed) return@LaunchedEffect
         val source = style.getSourceAs<GeoJsonSource>("lumanav-car-volume")
         val volume = style.getLayerAs<FillExtrusionLayer>("lumanav-car-volume-layer")
         val arrow = style.getLayerAs<SymbolLayer>("lumanav-bearing-layer")
         val location = currentLocation
-        val bearing = travelBearing
+        val bearing = markerBearing
         val parts = if (vehicle3D && cameraFollowEnabled && !routeOnlyReady && livePosition && location != null && bearing != null &&
             source != null && volume != null)
             BlenderMapVolume.parts(vehicleShapes, location.first, location.second, bearing, framing.zoom) else emptyList()
@@ -658,7 +683,7 @@ fun NativeMapLibreView(
             circleColor(if (livePosition) "#00D9F5" else "#89949B")
         )
     }
-    LaunchedEffect(loadedStyle, currentLocation, cameraHeading, cameraFollowEnabled, routePoints.firstOrNull(), framing, ambientMode, projectionMode, reducedMotion, moving, resumeEpoch) {
+    LaunchedEffect(loadedStyle, currentLocation, cameraHeading, cameraFollowEnabled, routePoints.firstOrNull(), framing, ambientMode, projectionMode, reducedMotion, moving, livePosition, resumeEpoch) {
         if (loadedStyle == null || mapLifecycle.isDestroyed || (!cameraFollowEnabled && !projectionMode && !ambientMode)) return@LaunchedEffect
         val map = mapLibreMap ?: return@LaunchedEffect
         if (currentLocation != null) {
@@ -668,8 +693,8 @@ fun NativeMapLibreView(
                 runCatching {
                     val point = map.projection.toScreenLocation(LatLng(latitude, longitude))
                     point.x.isFinite() && point.y.isFinite() &&
-                        (point.x < -mapView.width * .05f || point.x > mapView.width * 1.05f ||
-                         point.y < -mapView.height * .05f || point.y > mapView.height * 1.05f)
+                        (point.x < mapView.width * .10f || point.x > mapView.width * .90f ||
+                         point.y < mapView.height * .10f || point.y > mapView.height * .90f)
                 }.getOrDefault(false)
             val shouldMove = cameraPolicy.shouldUpdate(latitude, longitude, cameraHeading.toDouble(),
                 framing.tilt > 0.0, ambientMode, framing, moving)
