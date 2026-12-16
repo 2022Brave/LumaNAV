@@ -37,8 +37,11 @@ internal fun rememberLumaContinuityMotion(wide: Boolean, allowed: Boolean): Stat
         val changed = LumaContinuityPolicy.shouldAnimate(previous, wide, allowed)
         previous = wide
         if (changed) {
-            progress.snapTo(0f)
-            progress.animateTo(1f, tween(LumaContinuityPolicy.durationMs, easing = LumaMotion.LaminarEasing))
+            // A rapid rotation reversal must not flash back to the initial opacity.
+            // Continue the interrupted animation from its existing visual progress.
+            if (progress.value >= 0.999f) progress.snapTo(0f)
+            val duration = (LumaContinuityPolicy.durationMs * (1f - progress.value)).toInt().coerceIn(80, LumaContinuityPolicy.durationMs)
+            progress.animateTo(1f, tween(duration, easing = LumaMotion.LaminarEasing))
         } else progress.snapTo(1f)
     }
     return progress.asState()
