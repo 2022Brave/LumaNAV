@@ -1,0 +1,5 @@
+# Expressway follow-up: arrow-only navigation marker
+
+User preference supersedes the car model. Original Blender navigation dart, flat cyan face and ice-cyan bevel, +Y forward; GLB plus JSON generated in CI, maximum 64 triangles. Old car generator, marker, volume layer and tests removed. CI checks retired car assets are absent. All production maps use an arrow (compact native arrow for HUD/AOD/host and fallback). Circle only when trusted direction is unavailable. Interactive lab previews the arrow, no driving GL context. No claim of a fully integrated live GLB layer.
+
+Expressway video follow-up: use the arc's clear internal diameter for speed sizing, keep three digits stable; wider highway view at zoom 14.1, less aggressive high-speed junction zoom, preserve speed-based zoom through brief missing course while suppressing lookahead without verified direction. Compact truthful offline status. No new dependency or signing change. Further media artwork, external live route geometry, performance measurement and physical validation remain open.

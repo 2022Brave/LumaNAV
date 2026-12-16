@@ -748,12 +748,12 @@ fun NativeMapLibreView(
             ) {
                 Text(
                     when {
-                        routeOnlyReady && online -> "Route only · no roads · tap to retry map"
-                        routeOnlyReady -> "Offline · route only · no roads"
-                        !online -> "Offline · cached map may be incomplete"
-                        else -> "Map resources incomplete · retry"
+                        routeOnlyReady && online -> "Route only · retry map"
+                        routeOnlyReady -> "Offline · route only"
+                        !online -> "Offline · cached roads"
+                        else -> "Incomplete map · retry"
                     },
-                    color = Color.White, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    color = Color.White, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
                     maxLines = 2
                 )
