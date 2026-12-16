@@ -8,10 +8,14 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 
-/** Original small sprite allocated per style load, not per GPS tick. */
+/** Screen-space sprite allocated per style load, not per GPS tick. */
 internal fun createVehicleMarker(compact: Boolean): Bitmap {
-    val bitmap = Bitmap.createBitmap(44, 52, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
+    val width = if (compact) 44 else 64
+    val height = if (compact) 52 else 76
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+        density = android.util.DisplayMetrics.DENSITY_DEFAULT
+    }
+    val canvas = Canvas(bitmap).apply { scale(width / 44f, height / 52f) }
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     val cyan = Color.rgb(0, 217, 245)
     if (compact) {
