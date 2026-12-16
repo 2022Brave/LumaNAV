@@ -14,6 +14,11 @@ class MapWorkloadGuardTest {
         repeat(3) { assertTrue(guard.observe(fast,120,35000L+it*1000L)) }
         assertFalse(guard.observe(fast,120,38000))
     }
+    @Test fun limitedBudgetMatchesDeviceCapacity() {
+        assertEquals(60, MapWorkloadGuard.limitedFps(120))
+        assertEquals(45, MapWorkloadGuard.limitedFps(60))
+        assertEquals(30, MapWorkloadGuard.limitedFps(30))
+    }
     @Test fun regularButVerySlowFramesReduceWorkload() {
         val guard = MapWorkloadGuard()
         val lowThroughput = MapCadenceSummary(30, 25.0, 40.0)
