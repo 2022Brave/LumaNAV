@@ -5,7 +5,7 @@ class VehicleVolumeGeometryTest {
     @Test fun volumesAreClosedAndRotateWithCourse() {
         val north = VehicleVolumeGeometry.parts(30.0,78.0,0,16.0)
         val east = VehicleVolumeGeometry.parts(30.0,78.0,90,16.0)
-        assertEquals(10,north.size)
+        assertEquals(11,north.size)
         assertTrue(north.all { it.ring.first() == it.ring.last() && it.height > it.base })
         assertNotEquals(north,east)
         assertTrue(VehicleVolumeGeometry.parts(90.0,78.0,0,16.0).isEmpty())
@@ -22,7 +22,7 @@ class VehicleVolumeGeometryTest {
         for (zoom in listOf(12.0, 16.0, 20.0)) {
             for (bearing in listOf(0, 90, 180, 270, 359)) {
                 val parts = VehicleVolumeGeometry.parts(29.95, 78.16, bearing, zoom)
-                assertEquals(10, parts.size)
+                assertEquals(11, parts.size)
                 assertTrue(parts.all { part ->
                     part.height.isFinite() && part.base.isFinite() && part.height > part.base &&
                         part.ring.first() == part.ring.last() &&

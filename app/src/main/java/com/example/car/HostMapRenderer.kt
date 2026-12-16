@@ -2,6 +2,10 @@ package com.example.car
 
 import android.app.Presentation
 import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import com.example.data.maps.ROUTE_ONLY_STYLE
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.view.Surface
@@ -50,6 +54,10 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
     private var height = 0
     private var area: Rect? = null
     private var registered = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var styleTimeout: Runnable? = null
+    private var styleFallback = false
+    private var lastCameraBearing: Double? = null
     init { lifecycle.addObserver(this) }
 
     override fun onStart(owner: LifecycleOwner) {
@@ -68,7 +76,7 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
     }
     override fun onSurfaceAvailable(container: SurfaceContainer) {
         val supplied = container.surface ?: return
-        if (supplied == surface && width == container.width && height == container.height && display != null) return
+        if (supplied == surface && width == container.width && height == container.height && display != null && supplied.isValid) return
         // A resized callback can reuse the same Surface. Release only our display, not that Surface.
         if (supplied == surface) surface = null
         release()
@@ -95,7 +103,9 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
             output.show()
             native.onStart()
             native.onResume()
-            native.setMaximumFps(60)
+            val power = context.getSystemService(PowerManager::class.java)
+            val constrained = power?.isPowerSaveMode == true || (android.os.Build.VERSION.SDK_INT >= 29 && (power?.currentThermalStatus ?: 0) >= 2)
+            native.setMaximumFps(if (constrained) 30 else 60)
             native.getMapAsync { active ->
                 if (request != generation || view !== native) return@getMapAsync
                 map = active
@@ -108,7 +118,10 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         }.onFailure { release() }
     }
     private fun empty() = FeatureCollection.fromFeatures(emptyArray<Feature>())
-    private fun loadStyle(active: MapLibreMap) {
+    private fun loadStyle(active: MapLibreMap, fallback: Boolean = false) {
+        styleTimeout?.let(mainHandler::removeCallbacks)
+        styleTimeout = null
+        styleFallback = fallback
         val request = ++generation
         style = null
         previousRoute = null
@@ -116,8 +129,18 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         previousBearing = null
         val uri = if (context.isDarkMode) "https://tiles.openfreemap.org/styles/dark"
             else "https://tiles.openfreemap.org/styles/bright"
-        active.setStyle(Style.Builder().fromUri(uri)) { loaded ->
+        val builder = if (fallback) Style.Builder().fromJson(ROUTE_ONLY_STYLE) else Style.Builder().fromUri(uri)
+        if (!fallback) {
+            val timeout = Runnable {
+                if (request == generation && map === active && style == null) loadStyle(active, true)
+            }
+            styleTimeout = timeout
+            mainHandler.postDelayed(timeout, 12_000L)
+        }
+        active.setStyle(builder) { loaded ->
             if (request != generation || map !== active) return@setStyle
+            styleTimeout?.let(mainHandler::removeCallbacks)
+            styleTimeout = null
             loaded.addSource(GeoJsonSource("car-route", empty()))
             loaded.addLayer(LineLayer("car-route-line", "car-route").withProperties(
                 lineColor("#00D9F5"), lineWidth(5f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)))
@@ -129,9 +152,14 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
             render()
         }
     }
-    fun configurationChanged() { map?.let(::loadStyle) }
+    fun configurationChanged() { map?.let { loadStyle(it) } }
     fun update(snapshot: CarProjectionSnapshot?) { latest = snapshot; render() }
-    fun recenter() { following = true; centered = false; previousPosition = null; render() }
+    fun recenter() {
+        following = true; centered = false; previousPosition = null
+        val active = map
+        if (styleFallback && active != null && com.example.data.maps.hasValidatedInternet(context)) loadStyle(active)
+        else render()
+    }
     override fun onScroll(distanceX: Float, distanceY: Float) {
         if (!distanceX.isFinite() || !distanceY.isFinite()) return
         val active = map ?: return
@@ -169,8 +197,9 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
                     Feature.fromGeometry(Point.fromLngLat(it.second, it.first)))) } ?: empty())
             if (position == null) { centered = false; return }
             if (!following) return
+            if (bearing != null) lastCameraBearing = bearing.toDouble()
             val camera = CameraPosition.Builder().target(LatLng(position.first, position.second))
-                .zoom(16.0).bearing(bearing?.toDouble() ?: 0.0).tilt(0.0).build()
+                .zoom(16.0).bearing(lastCameraBearing ?: active.cameraPosition.bearing).tilt(0.0).build()
             val update = CameraUpdateFactory.newCameraPosition(camera)
             if (centered) active.easeCamera(update, 850, false) else active.moveCamera(update)
             centered = true
@@ -188,6 +217,8 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
     }
     private fun release() {
         generation++
+        styleTimeout?.let(mainHandler::removeCallbacks)
+        styleTimeout = null; styleFallback = false; lastCameraBearing = null
         map = null; style = null; centered = false; following = true
         previousRoute = null; previousPosition = null; previousBearing = null
         view?.let { native ->

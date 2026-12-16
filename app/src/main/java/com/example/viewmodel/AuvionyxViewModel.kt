@@ -889,6 +889,9 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                 DestinationSearchRepository.distanceMeters(reading.latitude, reading.longitude, it.first, it.second)
                             } ?: Double.POSITIVE_INFINITY
                             val guidance = tracker?.update(match, reading.accuracyMeters, distanceToEnd, now)
+                            val directionConflict = com.example.data.maps.RouteDirectionEvidence.contradicts(
+                                match, reading.accuracyMeters, reading.speedKmh.takeIf { reading.reliableSpeed },
+                                guidance?.distanceToManeuver?.takeIf { guidance.maneuver != null })
                             if (guidance != null) {
                                 if (!guidance.arrived) maybeLoadRoadLimits(match, reading.accuracyMeters, SystemClock.elapsedRealtime())
                                 val minutes = guidance.remainingMinutes
@@ -947,7 +950,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             } else if (guidance == null) _telemetry.update { it.copy(nextTurnLanes = emptyList()) }
                             if (_mapsPulse.value.isNavigating && routeJob?.isActive != true &&
                                 offRouteGuard.shouldReroute(match.distanceToRouteMeters, reading.accuracyMeters, now,
-                                    progressMismatch = tracker != null && guidance == null && match.distanceToRouteMeters <= maxOf(30.0, (reading.accuracyMeters ?: 35f) * 1.5))) {
+                                    progressMismatch = directionConflict || (tracker != null && guidance == null && match.distanceToRouteMeters <= maxOf(30.0, (reading.accuracyMeters ?: 35f) * 1.5)))) {
                                 retryExistingRoute = true
                                 routeState.confirmedDestination?.let { computeOsrmRouteToDestination(it) }
                             }

@@ -96,6 +96,8 @@ class MediaSessionBridge(private val context: Context) {
             val owner = mediaKeyOwner(manager)
             val playing = controllers.filter { isPlaying(it) }
             val selected = playing.firstOrNull { it.sessionToken == owner }
+                ?: playing.firstOrNull { it.sessionToken == selectedExternalController?.sessionToken && hasTitle(it) }
+                ?: playing.firstOrNull { hasTitle(it) }
                 ?: playing.firstOrNull { it.sessionToken == selectedExternalController?.sessionToken }
                 ?: playing.firstOrNull()
                 ?: controllers.firstOrNull { it.sessionToken == owner && hasTitle(it) }
@@ -168,6 +170,7 @@ class MediaSessionBridge(private val context: Context) {
                 val up = runCatching {
                     controller.dispatchMediaButtonEvent(KeyEvent(downTime, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, fallbackKey, 0))
                 }.getOrDefault(false)
+                // Some players act on key-up only. Never issue a second command if either event was accepted.
                 down || up
             },
             sendVerifiedSystemKey = { sendVerifiedSystemKey(controller, systemKey) }
@@ -205,7 +208,9 @@ class MediaSessionBridge(private val context: Context) {
         val basePosMs = pb?.position ?: PlaybackState.PLAYBACK_POSITION_UNKNOWN
         val effectivePosMs = if (basePosMs >= 0L && pb?.state == PlaybackState.STATE_PLAYING && pb.lastPositionUpdateTime > 0L && pb.playbackSpeed.isFinite()) {
             val elapsed = (SystemClock.elapsedRealtime() - pb.lastPositionUpdateTime).coerceAtLeast(0L)
-            basePosMs + (elapsed * pb.playbackSpeed).toLong()
+            // A valid playback state can report one position for an entire track.
+            // Only extrapolate forward when its timestamp and speed are usable.
+            basePosMs + (elapsed * pb.playbackSpeed.coerceIn(0f, 8f)).toLong()
         } else {
             basePosMs
         }
