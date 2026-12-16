@@ -1,9 +1,9 @@
 {
-  "versionCode": 179741389,
+  "versionCode": 179741471,
   "versionName": "3.3.0",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49765923455/LumaNAV-dev-3.3.0.apk",
-  "notes": "# What's New in This Update\n\n- Apply Tivollem LottieFiles motion design guidance to native OTA and continuity timing\n\n- Install NumPy required by Blender GLTF exporter and preflight embedded Python\n\n- Document asset provenance and native rendering acceptance gates\n\n- Validate actual Blender geometry, GLB header and packaged APK assets\n\n- Adapt production artwork glass transmission to source luminance\n\n- Keep orientation chrome opacity stable through rotation\n\n- Guard Android Auto viewport padding against invalid host geometry\n\n- Recover notification snapshots once after transient binder failure without periodic polling\n\n- Verify scoped skip fallback and exactly-once accepted dispatch\n\n- Prefer session-scoped physical skip fallback on legacy Android",
-  "commit": "8f946117ba018502cf0d2d48cdae27a8f95bde65",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49768409183/LumaNAV-dev-3.3.0.apk",
+  "notes": "# What's New in This Update\n\n- Cancel queued reroute on sustained verified route rejoin and document rendering gates\n\n- Add real controlled live-source AGSL refraction preview with drag and A/B toggle\n\n- Add interactive depth-tested GLES Blender mesh lab, render only on demand\n\n- Improve direction-aware matching, camera recovery, media resilience and adaptive host budgets\n\n- Apply Tivollem LottieFiles motion design guidance to native OTA and continuity timing\n\n- Install NumPy required by Blender GLTF exporter and preflight embedded Python\n\n- Document asset provenance and native rendering acceptance gates\n\n- Validate actual Blender geometry, GLB header and packaged APK assets\n\n- Adapt production artwork glass transmission to source luminance\n\n- Keep orientation chrome opacity stable through rotation",
+  "commit": "b7534c455dbf9aa3e83ad4eaaa8a569053b976de",
   "channel": "development",
-  "buildNumber": "814"
+  "buildNumber": "819"
 }
