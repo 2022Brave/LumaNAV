@@ -91,11 +91,13 @@ half4 main(float2 p) {
     float edge = edgeWeight(d);
     if (edge <= 0.001) return half4(artwork.eval(p).rgb * 0.24, 1.0);
     float2 n = edgeNormal(p);
-    float bend = edge * edge * (3.0 - 2.0 * edge) * bendLimit;
+    // Feather the edge before sampling to avoid abrupt colour changes at the clip.
+    float coverage = smoothstep(0.0, 1.5, -d);
+    float bend = edge * edge * (3.0 - 2.0 * edge) * bendLimit * coverage;
     float2 safeBounds = max(bounds - float2(1.0), float2(0.0));
     float2 warped = clamp(p - n * bend, float2(0.0), safeBounds);
     // Chromatic separation is strongest only at the rim, not across controls.
-    float2 shift = n * chromaLimit * edge * edge * edge;
+    float2 shift = n * chromaLimit * edge * edge * edge * coverage;
     half4 g = artwork.eval(warped);
     half red = g.r;
     half blue = g.b;
@@ -103,7 +105,7 @@ half4 main(float2 p) {
         red = artwork.eval(clamp(warped + shift, float2(0.0), safeBounds)).r;
         blue = artwork.eval(clamp(warped - shift, float2(0.0), safeBounds)).b;
     }
-    half3 rgb = half3(red, g.g, blue) * (0.24 + 0.025 * edge);
+    half3 rgb = half3(red, g.g, blue) * (0.24 + 0.025 * edge * coverage);
     return half4(rgb, 1.0);
 }
 """
