@@ -27,11 +27,9 @@ internal object MediaTransportDispatch {
         if (requestedAction == PlaybackState.ACTION_SKIP_TO_NEXT || requestedAction == PlaybackState.ACTION_SKIP_TO_PREVIOUS) {
             // Some players accept a Binder transport call but do not advance their queue.
             // The verified OS key owner is a stronger first path for physical skip semantics.
-            return sendVerifiedSystemKey() || if (prefersMediaButton(actions, requestedAction)) {
-                sendScopedKey() || sendCommand()
-            } else {
-                sendCommand() || sendScopedKey()
-            }
+            // When the global owner cannot be verified (notably Android 11),
+            // give the displayed session's own media-button callback priority.
+            return sendVerifiedSystemKey() || sendScopedKey() || sendCommand()
         }
         return if (prefersMediaButton(actions, requestedAction)) {
             sendScopedKey() || sendVerifiedSystemKey() || sendCommand()

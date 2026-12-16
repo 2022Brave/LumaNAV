@@ -407,7 +407,7 @@ fun NativeMapLibreView(
                 }
                 // Use a real travel bearing only; the circle is the fallback.
                 runCatching {
-                    val bitmap = createVehicleMarker(compact = ambientMode || wireframeMode || experimentalPreview)
+                    val bitmap = createVehicleMarker(compact = ambientMode || wireframeMode || experimentalPreview, context = context.applicationContext)
                     style.addImage("lumanav-bearing-arrow", bitmap)
                     style.addLayer(SymbolLayer("lumanav-bearing-layer", POSITION_SOURCE_ID).withProperties(
                         org.maplibre.android.style.layers.PropertyFactory.iconImage("lumanav-bearing-arrow"),

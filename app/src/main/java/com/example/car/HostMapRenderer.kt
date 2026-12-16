@@ -247,8 +247,12 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
     override fun onStableAreaChanged(stableArea: Rect) { if (area == null) { area = Rect(stableArea); applyPadding() } }
     private fun applyPadding() {
         val rect = area ?: return
-        map?.setPadding(rect.left.coerceIn(0,width), rect.top.coerceIn(0,height),
-            (width-rect.right).coerceIn(0,width), (height-rect.bottom).coerceIn(0,height))
+        if (width <= 0 || height <= 0) return
+        val safe = Rect(rect)
+        // Some hosts briefly report empty/out-of-range rectangles during resizing.
+        // Ignore them rather than collapsing the map's visible viewport.
+        if (!safe.intersect(0, 0, width, height) || safe.width() < 2 || safe.height() < 2) return
+        map?.setPadding(safe.left, safe.top, width-safe.right, height-safe.bottom)
     }
     override fun onSurfaceDestroyed(container: SurfaceContainer) {
         if (container.surface == surface) release()

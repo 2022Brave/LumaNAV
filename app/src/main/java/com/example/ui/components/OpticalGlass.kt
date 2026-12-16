@@ -86,10 +86,16 @@ private const val ART_SHADER = GLASS_GEOMETRY + """
 uniform shader artwork;
 uniform float bendLimit;
 uniform float chromaLimit;
+half3 readableTint(half3 rgb, float rim) {
+    float luma = dot(float3(rgb), float3(0.2126, 0.7152, 0.0722));
+    // Bright artwork is subdued more strongly to preserve control contrast.
+    float transmission = mix(0.32, 0.21, smoothstep(0.12, 0.85, luma));
+    return rgb * half(transmission + 0.022 * rim);
+}
 half4 main(float2 p) {
     float d = sd(p);
     float edge = edgeWeight(d);
-    if (edge <= 0.001) return half4(artwork.eval(p).rgb * 0.24, 1.0);
+    if (edge <= 0.001) return half4(readableTint(artwork.eval(p).rgb, 0.0), 1.0);
     float2 n = edgeNormal(p);
     // Feather the edge before sampling to avoid abrupt colour changes at the clip.
     float coverage = smoothstep(0.0, 1.5, -d);
@@ -105,7 +111,7 @@ half4 main(float2 p) {
         red = artwork.eval(clamp(warped + shift, float2(0.0), safeBounds)).r;
         blue = artwork.eval(clamp(warped - shift, float2(0.0), safeBounds)).b;
     }
-    half3 rgb = half3(red, g.g, blue) * (0.24 + 0.025 * edge * coverage);
+    half3 rgb = readableTint(half3(red, g.g, blue), edge * coverage);
     return half4(rgb, 1.0);
 }
 """

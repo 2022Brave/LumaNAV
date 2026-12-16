@@ -240,8 +240,20 @@ class AuvionyxNotificationListener : NotificationListenerService() {
     // NotificationListenerService delivers callbacks on the main thread. Retain
     // the last authoritative snapshot when a transient binder read fails.
     private val notificationCache = NotificationSnapshotCache<StatusBarNotification> { it.key }
-    private fun refreshNotifications(posted: StatusBarNotification? = null, removedKey: String? = null) {
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var retryScheduled = false
+    private val retrySnapshot = Runnable {
+        if (LiveGoogleMapsSyncBridge.isListenerConnected.value) refreshNotifications(allowRetry = false)
+    }
+    private fun refreshNotifications(posted: StatusBarNotification? = null, removedKey: String? = null, allowRetry: Boolean = true) {
         val fresh = runCatching { activeNotifications }.getOrNull()
+        if (fresh != null) {
+            handler.removeCallbacks(retrySnapshot)
+            retryScheduled = false
+        } else if (allowRetry && !retryScheduled && LiveGoogleMapsSyncBridge.isListenerConnected.value) {
+            retryScheduled = true
+            handler.postDelayed(retrySnapshot, 750L)
+        }
         val snapshot = notificationCache.update(fresh?.toList(), posted, removedKey)?.toTypedArray() ?: return
         MediaNotificationActions.update(snapshot)
         runCatching { LiveGoogleMapsSyncBridge.processActiveNotifications(snapshot, posted?.key) }
@@ -249,12 +261,16 @@ class AuvionyxNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        handler.removeCallbacks(retrySnapshot)
+        retryScheduled = false
         notificationCache.clear()
         LiveGoogleMapsSyncBridge.setListenerConnected(true)
         refreshNotifications()
     }
 
     override fun onListenerDisconnected() {
+        handler.removeCallbacks(retrySnapshot)
+        retryScheduled = false
         notificationCache.clear()
         MediaNotificationActions.clear()
         LiveGoogleMapsSyncBridge.setListenerConnected(false)

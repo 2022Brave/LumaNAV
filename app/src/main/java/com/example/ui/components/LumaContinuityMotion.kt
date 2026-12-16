@@ -61,5 +61,6 @@ internal fun Modifier.lumaContinuityChrome(progress: State<Float>, landscape: Bo
         val settle = 1f - 0.035f * remaining
         scaleX = settle
         scaleY = settle
-        alpha = 1f - 0.10f * remaining
+        // Keep glass chrome opaque during reparenting to avoid a visible flash.
+        alpha = 1f
     }
