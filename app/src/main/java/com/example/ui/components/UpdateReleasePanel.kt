@@ -1,6 +1,11 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import com.example.core.performance.LocalDisplayPerformance
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -48,9 +53,11 @@ internal fun UpdateReleaseDialog(state: AppUpdateState, onDismiss: () -> Unit, o
 internal fun UpdateReleasePanel(state: AppUpdateState, onAction: () -> Unit, onDismiss: (() -> Unit)? = null) {
     var expanded by remember(state.latestCode, state.latestVersion) { mutableStateOf(false) }
     val reduced = LocalAuvionyxMotion.current.reducedMotion
+    val perf = LocalDisplayPerformance.current
+    val constrained = perf.batterySaver || perf.thermalStatus >= 2 || perf.decision.mapFps <= 30
     val targetProgress = if (state.downloadReady) 1f else state.downloadProgress.coerceIn(0, 100) / 100f
     val progress = animateFloatAsState(targetProgress,
-        tween(if (reduced) 0 else 280, easing = LumaMotion.LaminarEasing), label = "updateDownloadProgress")
+        tween(LumaMotionTiming.duration(LumaMotionTiming.STANDARD, reduced, constrained), easing = LumaMotion.LaminarEasing), label = "updateDownloadProgress")
     val accent = ElectricCyan
     val progressBrush = remember(accent) { Brush.horizontalGradient(listOf(accent.copy(alpha = .65f), accent)) }
     val notes = remember(state.releaseNotes) {
@@ -103,7 +110,13 @@ internal fun UpdateReleasePanel(state: AppUpdateState, onAction: () -> Unit, onD
                 notes.take(3).forEach { note ->
                     Text("•  $note", color = GlassWhite, style = MaterialTheme.typography.bodySmall)
                 }
-                AnimatedVisibility(expanded) {
+                AnimatedVisibility(
+                    visible = expanded,
+                    enter = fadeIn(tween(LumaMotionTiming.duration(LumaMotionTiming.STANDARD, reduced, constrained))) +
+                        expandVertically(tween(LumaMotionTiming.duration(LumaMotionTiming.STANDARD, reduced, constrained), easing = LumaMotion.LaminarEasing)),
+                    exit = fadeOut(tween(LumaMotionTiming.duration(LumaMotionTiming.EXIT, reduced, constrained))) +
+                        shrinkVertically(tween(LumaMotionTiming.duration(LumaMotionTiming.EXIT, reduced, constrained)))
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         notes.drop(3).forEach { note -> Text("•  $note", color = GlassWhite, style = MaterialTheme.typography.bodySmall) }
                     }
