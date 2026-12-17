@@ -142,7 +142,8 @@ fun HudScreen(
     modifier: Modifier = Modifier,
     isNavigating: Boolean = routePoints.size >= 2,
     navigationSourceLabel: String? = null,
-    externalGuidance: Boolean = false
+    externalGuidance: Boolean = false,
+    routeProgressFraction: Double = telemetry.journeyProgress.toDouble()
 ) {
     val mirrorForWindshield = hudConfig.mirrorFlipForWindshield
     val landscapeProfile = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -269,6 +270,7 @@ fun HudScreen(
                     if (showRibbon) NativeMapLibreView(
                         currentLocation = currentLocation,
                         routePoints = routePoints.takeIf { isNavigating && !externalGuidance }.orEmpty(),
+                        routeProgressFraction = routeProgressFraction,
                         headingDegrees = headingDegrees,
                         accent = hudAccent,
                         travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing && live },

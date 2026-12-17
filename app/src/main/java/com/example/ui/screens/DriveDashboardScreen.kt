@@ -245,7 +245,9 @@ fun DriveDashboardScreen(
     val mapSlot = rememberMovableSlot<Pair<Boolean, Int>> { (wide, attribution) ->
         val live = telemetry.hasTrustedMapPosition
         NativeMapLibreView(
-            currentLocation = mapsPulse.currentLatLon, routePoints = mapsPulse.routePolylineGeo,
+            currentLocation = mapsPulse.currentLatLon,
+            routePoints = mapsPulse.routePolylineGeo.takeUnless { mapsPulse.isExternalGoogleMapsSyncActive }.orEmpty(),
+            routeProgressFraction = mapsPulse.routeProgressFraction,
             headingDegrees = telemetry.headingDegrees, accent = ElectricCyan,
             travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing && live },
             livePosition = live, navigating = mapsPulse.isNavigating,
