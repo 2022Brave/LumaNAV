@@ -353,7 +353,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         val t = _telemetry.value
         return com.example.core.cockpit.CarProjectionPolicy.snapshot(
             map.isNavigating, map.isExternalGoogleMapsSyncActive, map.navigationSourceLabel,
-            map.currentLatLon, lastTrustedFixElapsed, nowElapsed, t, map.routePolylineGeo)
+            map.currentLatLon, lastTrustedFixElapsed, nowElapsed, t, map.routePolylineGeo,
+             map.routeProgressFraction)
             .copy(destinationName = map.confirmedDestination?.name?.takeIf {
                 map.isNavigating && !map.isExternalGoogleMapsSyncActive })
     }

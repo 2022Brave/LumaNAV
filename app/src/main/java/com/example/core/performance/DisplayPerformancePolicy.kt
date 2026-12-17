@@ -1,5 +1,7 @@
 package com.example.core.performance
 
+import kotlin.math.roundToInt
+
 enum class PerformanceProfile(val label: String, val description: String) {
     ADAPTIVE("Intelligent adaptive", "High refresh at the current resolution; independent map FPS budget, reduced workload in AOD, battery saver or heat."),
     MAXIMUM("Maximum performance", "Request the fastest available display mode, preferring more pixels at equal refresh."),
@@ -23,6 +25,16 @@ data class PerformanceDecision(
 )
 
 object DisplayPerformancePolicy {
+    /** Host virtual display has its own budget; never infer phone panel refresh. */
+    internal fun hostMapFps(refreshHz: Float?, saver: Boolean, lowRam: Boolean, thermalStatus: Int): Int {
+        val refresh = refreshHz?.takeIf { it.isFinite() && it >= 1f }?.roundToInt() ?: 60
+        val cap = when {
+            thermalStatus >= 4 -> 20
+            saver || lowRam || thermalStatus >= 2 -> 30
+            else -> 60
+        }
+        return minOf(refresh, cap).coerceAtLeast(1)
+    }
     // Use the Android thermal status scale (0 none, 2 moderate, 3 serious).
     // Mode selection is pure so it can be tested without device-specific APIs.
     fun decide(
@@ -63,7 +75,7 @@ object DisplayPerformancePolicy {
             maximum -> Int.MAX_VALUE
             else -> 60
         }
-        val mapFps = minOf(selected.hz.toInt().coerceAtLeast(1), mapBudget)
+        val mapFps = minOf(selected.hz.roundToInt().coerceAtLeast(1), mapBudget)
         val reason = when {
             aod -> "AOD power saving"
             thermalStatus >= 3 -> "Thermal protection"
