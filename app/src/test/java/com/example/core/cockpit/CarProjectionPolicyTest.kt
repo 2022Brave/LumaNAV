@@ -18,6 +18,19 @@ class CarProjectionPolicyTest {
         assertNull(stale.speedKmh)
         assertNull(stale.instruction)
     }
+    @Test fun nativeProgressDoesNotAlterHostGuidanceGeometry() {
+        val fresh = CarProjectionPolicy.snapshot(true,false,"Valhalla",location,1000L,2000L,t,route,.5)
+        assertEquals(route, fresh.route)
+        assertEquals(.5, fresh.routeProgressFraction, 0.0)
+        val stale = CarProjectionPolicy.snapshot(true,false,"Valhalla",location,1000L,12000L,t,route,.5)
+        assertEquals(.5, stale.routeProgressFraction, 0.0)
+        assertNull(stale.position)
+        val arrived = CarProjectionPolicy.snapshot(true,false,"Valhalla",location,1000L,2000L,t,route,1.0)
+        assertEquals(1.0, arrived.routeProgressFraction, 0.0)
+        val external = CarProjectionPolicy.snapshot(true,true,"Google Maps Sync",location,1000L,2000L,t,route,.5)
+        assertTrue(external.route.isEmpty())
+        assertEquals(0.0, external.routeProgressFraction, 0.0)
+    }
     @Test fun externalRouteGeometryIsNeverExported() {
         val external = CarProjectionPolicy.snapshot(true,true,"Google Maps Sync",location,1000L,2000L,t,route)
         assertTrue(external.route.isEmpty())

@@ -18,6 +18,21 @@ class DisplayPerformancePolicyTest {
         assertEquals(60, result.mapFps)
     }
 
+    @Test fun fractionalDisplayRatesDoNotLoseNominalFrame() {
+        val fractional = DisplayModeSpec(5, 1080, 2400, 119.88f)
+        assertEquals(120, decide(PerformanceProfile.MAXIMUM, available = listOf(fractional)).mapFps)
+        val sixty = DisplayModeSpec(6, 1080, 2400, 59.94f)
+        assertEquals(60, DisplayPerformancePolicy.decide(PerformanceProfile.ADAPTIVE, sixty,
+            listOf(sixty), false, false, 0, false).mapFps)
+    }
+    @Test fun hostBudgetHonorsActualRefreshAndCriticalHeat() {
+        assertEquals(60, DisplayPerformancePolicy.hostMapFps(59.94f, false, false, 0))
+        assertEquals(24, DisplayPerformancePolicy.hostMapFps(24f, false, false, 0))
+        assertEquals(30, DisplayPerformancePolicy.hostMapFps(120f, true, false, 0))
+        assertEquals(30, DisplayPerformancePolicy.hostMapFps(120f, false, true, 0))
+        assertEquals(20, DisplayPerformancePolicy.hostMapFps(120f, false, false, 4))
+        assertEquals(20, DisplayPerformancePolicy.hostMapFps(null, true, false, 5))
+    }
     @Test fun maximumRetainsHighMapFrameBudget() {
         assertEquals(120, decide(PerformanceProfile.MAXIMUM).mapFps)
     }

@@ -17,6 +17,10 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import com.example.core.cockpit.CarProjectionSnapshot
+import com.example.core.performance.DisplayPerformancePolicy
+import com.example.core.performance.ThermalRecoveryGuard
+import com.example.data.maps.PreparedRoute
+import com.example.data.maps.RouteMatcher
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -48,6 +52,9 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
     private var style: Style? = null
     private var latest: CarProjectionSnapshot? = null
     private var previousRoute: List<Pair<Double, Double>>? = null
+    private var previousProgress: Double? = null
+    private var preparedRoute: PreparedRoute? = null
+    private val thermalRecovery = ThermalRecoveryGuard()
     private var previousPosition: Pair<Double, Double>? = null
     private var previousBearing: Int? = null
     private var centered = false
@@ -143,6 +150,8 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         val request = ++generation
         style = null
         previousRoute = null
+        previousProgress = null
+        preparedRoute = null
         previousPosition = null
         previousBearing = null
         val uri = if (context.isDarkMode) "https://tiles.openfreemap.org/styles/dark"
@@ -160,8 +169,11 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
             styleTimeout?.let(mainHandler::removeCallbacks)
             styleTimeout = null
             loaded.addSource(GeoJsonSource("car-route", empty()))
+            loaded.addLayer(LineLayer("car-route-glow", "car-route").withProperties(
+                lineColor("#00D9F5"), lineWidth(12f), lineBlur(1.5f), lineOpacity(.25f),
+                lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)))
             loaded.addLayer(LineLayer("car-route-line", "car-route").withProperties(
-                lineColor("#00D9F5"), lineWidth(5f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)))
+                lineColor("#00D9F5"), lineWidth(8f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)))
             loaded.addSource(GeoJsonSource("car-position", empty()))
             loaded.addLayer(CircleLayer("car-position-dot", "car-position").withProperties(
                 circleRadius(9f), circleColor("#00D9F5"), circleStrokeColor("#FFFFFF"), circleStrokeWidth(2f)))
@@ -176,6 +188,7 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
                     visibility(Property.NONE)))
             }
             style = loaded
+            applyRouteGlowBudget()
             centered = false
             render()
         }
@@ -188,16 +201,22 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         if (!force && lastBudgetCheck >= 0 && now - lastBudgetCheck < 5_000L) return
         lastBudgetCheck = now
         val power = context.getSystemService(PowerManager::class.java)
-        val constrained = power?.isPowerSaveMode == true || (android.os.Build.VERSION.SDK_INT >= 29 && (power?.currentThermalStatus ?: 0) >= 2)
-        val memory = context.getSystemService(android.app.ActivityManager::class.java)
-        val lowRam = memory?.isLowRamDevice == true
-        val hostHz = display?.display?.refreshRate?.takeIf { it.isFinite() && it >= 1f }
-            ?.let { kotlin.math.round(it).toInt() } ?: 60
-        val target = minOf(hostHz, if (constrained || lowRam) 30 else 60).coerceAtLeast(1)
+        val thermal = thermalRecovery.update(if (android.os.Build.VERSION.SDK_INT >= 29)
+            power?.currentThermalStatus ?: -1 else 0, now)
+        val lowRam = context.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice == true
+        val target = DisplayPerformancePolicy.hostMapFps(display?.display?.refreshRate,
+            power?.isPowerSaveMode == true, lowRam, thermal)
         if (target != appliedFps) {
             native.setMaximumFps(target)
             appliedFps = target
+            applyRouteGlowBudget()
         }
+    }
+    private fun applyRouteGlowBudget() {
+        val compact = appliedFps <= 30
+        style?.getLayerAs<LineLayer>("car-route-glow")?.setProperties(
+            lineWidth(if (compact) 12f else 18f), lineBlur(if (compact) 1.5f else 3.5f),
+            lineOpacity(if (compact) .25f else .38f))
     }
     fun recenter() {
         following = true; centered = false; previousPosition = null
@@ -227,10 +246,19 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         val route = snapshot?.route.orEmpty().takeIf { points ->
             points.all { (lat,lon) -> lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0 }
         }.orEmpty()
-        if (route != previousRoute) {
+        val geometryChanged = route != previousRoute
+        if (geometryChanged) {
             previousRoute = route
-            val feature = if (route.size >= 2) Feature.fromGeometry(
-                LineString.fromLngLats(route.map { Point.fromLngLat(it.second, it.first) })) else null
+            preparedRoute = RouteMatcher.prepare(route)
+        }
+        // Phone owns accepted geometric progress. Do not independently snap GPS or
+        // trim snapshot.route itself (the host guidance contract uses full geometry).
+        val progress = snapshot?.routeProgressFraction ?: 0.0
+        if (geometryChanged || previousProgress != progress) {
+            previousProgress = progress
+            val remaining = preparedRoute?.remainingPoints(progress).orEmpty()
+            val feature = if (remaining.size >= 2) Feature.fromGeometry(
+                LineString.fromLngLats(remaining.map { Point.fromLngLat(it.second, it.first) })) else null
             loaded.getSourceAs<GeoJsonSource>("car-route")?.setGeoJson(
                 feature?.let { FeatureCollection.fromFeatures(arrayOf(it)) } ?: empty())
         }
@@ -290,7 +318,8 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         styleTimeout?.let(mainHandler::removeCallbacks)
         styleTimeout = null; styleFallback = false; lastCameraBearing = null; cameraPacing.reset()
         map = null; style = null; centered = false; following = true
-        previousRoute = null; previousPosition = null; previousBearing = null
+        previousRoute = null; previousProgress = null; preparedRoute = null
+        previousPosition = null; previousBearing = null
         cadence.stop()?.let {
             com.example.ui.components.MapRenderDiagnostics.recordCadence(com.example.ui.components.MapDiagnosticKind.HOST, it)
         }
