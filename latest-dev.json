@@ -1,9 +1,9 @@
 {
-  "versionCode": 179746412,
+  "versionCode": 179747105,
   "versionName": "3.3.0",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49932840067/LumaNAV-dev-3.3.0.apk",
-  "notes": "# What's New in This Update\n\n- Fit three-digit HUD gauge, widen expressway framing and compact offline status\n\n- Retire car geometry and replace it with original Blender navigation arrow\n\n- Restore driving camera follow, stabilize marker and refine compact instrument layouts\n\n- Close reroute evidence gap, reject duplicate fix evidence and hide stale guidance estimates\n\n- Add sustained frame and battery measurements, Android Auto cadence and renderer integration gates\n\n- Add guarded public Android 37.2 native backdrop optics to floating dock and adaptive dock motion\n\n- Import explicit GPX route geometry as a distinct map reference without fabricated guidance\n\n- Prevent contrary-heading progress jumps before guidance update and cache segment geometry\n\n- Polish instrument typography and reduce shader churn and fractional refresh caps\n\n- Reject stale route responses and align media snapshot and Android Auto camera pacing",
-  "commit": "95023908183a6894d64661b4b13a3e24810a672c",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-49951156849/LumaNAV-dev-3.3.0.apk",
+  "notes": "# What's New in This Update\n\n- Highlight only verified remaining navigation route with shared adaptive cyan glow\n\n- Fit three-digit HUD gauge, widen expressway framing and compact offline status\n\n- Retire car geometry and replace it with original Blender navigation arrow\n\n- Restore driving camera follow, stabilize marker and refine compact instrument layouts\n\n- Close reroute evidence gap, reject duplicate fix evidence and hide stale guidance estimates\n\n- Add sustained frame and battery measurements, Android Auto cadence and renderer integration gates\n\n- Add guarded public Android 37.2 native backdrop optics to floating dock and adaptive dock motion\n\n- Import explicit GPX route geometry as a distinct map reference without fabricated guidance\n\n- Prevent contrary-heading progress jumps before guidance update and cache segment geometry\n\n- Polish instrument typography and reduce shader churn and fractional refresh caps",
+  "commit": "cca60b8a5821c8ef394f3872f790fce94c1f4d75",
   "channel": "development",
-  "buildNumber": "835"
+  "buildNumber": "837"
 }
