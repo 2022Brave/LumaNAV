@@ -22,12 +22,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.core.cockpit.DriveLayoutPolicy
 import com.example.core.cockpit.LocalCockpitAdaptation
 import com.example.core.cockpit.ProjectionGuidancePolicy
 import com.example.core.performance.LocalDisplayPerformance
 import com.example.data.model.AuvionyxModule
-import com.example.data.model.DriveLayoutStyle
 import com.example.data.model.VehicleTelemetry
 import com.example.data.preferences.AuvionyxSettingsState
 import com.example.ui.components.DriveMediaIsland
@@ -44,11 +42,6 @@ import com.example.ui.theme.TextSecondary
 import com.example.viewmodel.MapsAndPulseState
 import com.example.viewmodel.MediaPlayerState
 
-/**
- * The gallery owns presentation only. Exactly one movable map slot is placed
- * in a split or immersive container; no screenshots, duplicate maps, or
- * independent route/maneuver state. Each style adapts to actual constraints.
- */
 @Composable
 internal fun DriveLayoutGallery(
     mapSlot: @Composable (Pair<Boolean, Int>) -> Unit,
@@ -65,8 +58,6 @@ internal fun DriveLayoutGallery(
     onPrevious: () -> Unit,
     modifier: Modifier = Modifier,
     continuity: State<Float>,
-    onSelectDriveLayout: (DriveLayoutStyle) -> Unit,
-    onDriveMenuVisibilityChanged: (Boolean) -> Unit
 ) {
     val reduced = LocalAuvionyxMotion.current.reducedMotion
     val perf = LocalDisplayPerformance.current
@@ -77,154 +68,38 @@ internal fun DriveLayoutGallery(
         telemetry.speedKmh > settings.overspeedThresholdKmh
     val speedAccent = if (overspeed) Color(0xFFFF2A4B) else ElectricCyan
     var mediaExpanded by remember { mutableStateOf(false) }
-    BoxWithConstraints(
-        modifier.fillMaxSize().background(Color.Black)
-            .displayCutoutPadding().statusBarsPadding().navigationBarsPadding()
-            // Portrait Drive is behind the root dock. Reserve its touch area.
-            .padding(bottom = if (wide || idle) 0.dp else 64.dp)
-            .testTag("drive_layout_${settings.driveLayout.name}")
-    ) {
-        val canExpandMedia = !restricted && maxHeight >= 360.dp && maxWidth >= 320.dp
-        val expanded = canExpandMedia && mediaExpanded
-        val mediaHeight by animateDpAsState(
-            targetValue = if (expanded) 94.dp else 58.dp,
-            animationSpec = if (reduced || constrained || restricted) tween(0) else LumaMotion.IslandSpring,
-            label = "driveGalleryMedia"
-        )
-        Column(Modifier.fillMaxSize().padding(if (idle) 0.dp else 4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                val style = DriveLayoutPolicy.effective(settings.driveLayout, maxWidth.value, maxHeight.value)
-                val side = DriveLayoutPolicy.sideBySide(wide, maxWidth.value, maxHeight.value)
-                val studioWidth = maxWidth
-                val studioHeight = maxHeight
-                val compact = studioHeight < 300.dp || studioWidth < 340.dp
-
-                val speed: @Composable (Modifier, Boolean, Boolean) -> Unit = { m, analog, sport ->
-                    GallerySpeed(resolved, telemetry, liveSpeed, speedAccent, analog, sport,
-                        onOpenHud = { onSelectModule(AuvionyxModule.HUD) }, modifier = m)
-                }
-                val guidance: @Composable (Modifier, Boolean) -> Unit = { m, tight ->
-                    GalleryGuidance(settings, telemetry, mapsPulse, resolved, tight,
-                        onOpenMaps = { onSelectModule(AuvionyxModule.MAPS) }, modifier = m)
-                }
-                val map: @Composable (Modifier, Int) -> Unit = { m, attribution ->
-                    Box(m.clip(RoundedCornerShape(if (idle) 0.dp else 16.dp))
-                        .testTag("drive_gallery_map")) {
-                        val lowerPicker = style == DriveLayoutStyle.HORIZON || style == DriveLayoutStyle.GLASS
-                        mapSlot(wide to (if (lowerPicker && !idle) maxOf(attribution, 64) else attribution))
-                        val pickerAlignment = when {
-                            lowerPicker -> Alignment.BottomEnd
-                            style == DriveLayoutStyle.ZEN -> Alignment.TopEnd
-                            else -> Alignment.CenterEnd
-                        }
-                        if (!idle) DriveLayoutQuickPicker(settings.driveLayout, onSelectDriveLayout,
-                            Modifier.align(pickerAlignment).padding(8.dp),
-                            onMenuVisibilityChanged = onDriveMenuVisibilityChanged)
-                    }
-                }
-                when (style) {
-                    DriveLayoutStyle.ARC, DriveLayoutStyle.SPORT -> {
-                        val sport = style == DriveLayoutStyle.SPORT
-                        val instrumentFraction = DriveLayoutPolicy.speedWidthFraction(style)
-                        val instruments: @Composable (Modifier) -> Unit = { m ->
-                            GalleryPanel(m.lumaContinuityChrome(continuity, wide), glass = false,
-                                radius = if (sport) 16.dp else 24.dp) {
-                                Column(Modifier.fillMaxSize().padding(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    speed(Modifier.fillMaxWidth().weight(1f),
-                                        !sport && settings.hudConfig.driveAnalogSpeedometer, sport)
-                                    if (sport && !compact && telemetry.isTripActive) {
-                                        val tripDistance = if (settings.useMetricUnits) "${"%.1f".format(telemetry.tripDistanceKm)} km"
-                                            else "${"%.1f".format(telemetry.tripDistanceKm * .621371)} mi"
-                                        val average = if (settings.useMetricUnits) "${"%.0f".format(telemetry.tripAverageSpeedKmh)} km/h"
-                                            else "${"%.0f".format(telemetry.tripAverageSpeedKmh * .621371)} mph"
-                                        Text("Trip $tripDistance  ·  Avg $average", color = TextSecondary,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.padding(horizontal = 6.dp))
-                                    }
-                                    guidance(Modifier.fillMaxWidth(), compact)
-                                }
-                            }
-                        }
-                        if (side) {
-                            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                if (!sport) instruments(Modifier.weight(instrumentFraction).fillMaxHeight())
-                                map(Modifier.weight(1f - instrumentFraction).fillMaxHeight(), 6)
-                                if (sport) instruments(Modifier.weight(instrumentFraction).fillMaxHeight())
-                            }
-                        } else {
-                            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                if (sport) {
-                                    // Sport gives the numeral and speed band their own row;
-                                    // the map remains a full-width live region below it.
-                                    instruments(Modifier.fillMaxWidth()
-                                        .height((studioHeight * .43f).coerceIn(156.dp, 252.dp)))
-                                } else {
-                                    // Arc uses a large left-hand dial beside turn guidance.
-                                    GalleryPanel(Modifier.fillMaxWidth()
-                                        .height((studioHeight * .36f).coerceIn(120.dp, 218.dp))
-                                        .lumaContinuityChrome(continuity, wide), glass = false) {
-                                        Row(Modifier.fillMaxSize().padding(6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            speed(Modifier.weight(.43f).fillMaxHeight(),
-                                                settings.hudConfig.driveAnalogSpeedometer, false)
-                                            guidance(Modifier.weight(.57f), true)
-                                        }
-                                    }
-                                }
-                                map(Modifier.fillMaxWidth().weight(1f), 6)
-                            }
-                        }
-                    }
-                    DriveLayoutStyle.GLASS -> {
-                        val pod = minOf(studioHeight * .48f, studioWidth * .42f, 200.dp)
-                            .coerceAtLeast(92.dp)
-                        map(Modifier.fillMaxSize(), 8)
-                        GalleryPanel(Modifier.align(Alignment.TopEnd).padding(8.dp)
-                            .width(if (side) (studioWidth * .55f).coerceAtMost(420.dp)
-                                else (studioWidth - 16.dp).coerceAtLeast(0.dp))
-                            .lumaContinuityChrome(continuity, wide), glass = true) {
-                            guidance(Modifier.fillMaxWidth().padding(8.dp), compact)
-                        }
-                        GalleryPanel(Modifier.align(Alignment.BottomStart).padding(8.dp)
-                            .size(pod).lumaContinuityChrome(continuity, wide), glass = true) {
-                            speed(Modifier.fillMaxSize().padding(4.dp),
-                                settings.hudConfig.driveAnalogSpeedometer, false)
-                        }
-                    }
-                    // Horizon places its continuous instrument ribbon above the
-                    // map; Zen places a flat minimal ribbon below the map view.
-                    DriveLayoutStyle.HORIZON, DriveLayoutStyle.ZEN, DriveLayoutStyle.PRECISION -> {
-                        val zen = style == DriveLayoutStyle.ZEN
-                        val ribbonHeight = (if (compact) 112.dp else 124.dp)
-                            .coerceAtMost((studioHeight - 64.dp).coerceAtLeast(64.dp))
-                        val ribbonWidth = (studioWidth * .33f).coerceIn(86.dp, 182.dp)
-                        // Keep attribution inside the exposed map even for a lower ribbon.
-                        map(Modifier.fillMaxSize(), if (zen) ribbonHeight.value.toInt() + 14 else 6)
-                        GalleryPanel(Modifier.align(if (zen) Alignment.BottomCenter else Alignment.TopCenter)
-                            .padding(6.dp).fillMaxWidth().height(ribbonHeight)
-                            .lumaContinuityChrome(continuity, wide), glass = false,
-                            radius = if (zen) 12.dp else 22.dp, zen = zen) {
-                            Row(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                speed(Modifier.width(ribbonWidth).fillMaxHeight(), false, false)
-                                Box(Modifier.width(1.dp).fillMaxHeight(.7f).background(Color(0xFF34434A)))
-                                guidance(Modifier.weight(1f), true)
-                            }
-                        }
-                    }
-                }
+    val showMedia = mediaState.hasCockpitMedia && !idle
+    val dock = if (wide || idle) 0 else 64
+    Box(modifier.fillMaxSize().background(Color.Black).testTag("drive_layout_GLASS")) {
+        mapSlot(wide to (dock + if (showMedia) 104 else 12))
+        BoxWithConstraints(Modifier.fillMaxSize().displayCutoutPadding().statusBarsPadding()
+            .navigationBarsPadding().padding(bottom = dock.dp).padding(8.dp)) {
+            val compact = maxHeight < 340.dp || maxWidth < 340.dp
+            val canExpandMedia = !restricted && !compact && !mapsPulse.isNavigating
+            val expanded = canExpandMedia && mediaExpanded
+            val mediaHeight by animateDpAsState(
+                targetValue = if (expanded) 94.dp else 52.dp,
+                animationSpec = if (reduced || constrained || restricted) tween(0) else LumaMotion.IslandSpring,
+                label = "driveMedia"
+            )
+            val size = if (compact) 74.dp else 92.dp
+            GalleryPanel(Modifier.align(Alignment.TopStart).width(size)
+                .height(size + if (resolved.speedLimitDisplay != null) 20.dp else 0.dp)
+                .lumaContinuityChrome(continuity, wide), glass = true, radius = 18.dp) {
+                GallerySpeed(resolved, telemetry, liveSpeed, speedAccent,
+                    settings.hudConfig.driveAnalogSpeedometer,
+                    onOpenHud = { onSelectModule(AuvionyxModule.HUD) }, modifier = Modifier.fillMaxSize())
             }
-            if (mediaState.hasCockpitMedia) DriveMediaIsland(
+            GuidanceBanner(settings, telemetry, mapsPulse, resolved, compact,
+                { onSelectModule(AuvionyxModule.MAPS) },
+                Modifier.align(Alignment.TopStart).padding(start = size + 6.dp, end = 52.dp)
+                    .widthIn(max = 380.dp).lumaContinuityChrome(continuity, wide))
+            if (showMedia) DriveMediaIsland(
                 state = mediaState, accent = ElectricCyan, expanded = expanded,
                 canExpand = canExpandMedia, onExpand = { mediaExpanded = !mediaExpanded },
                 onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) },
                 onPrevious = onPrevious, onPlayPause = onPlayPause, onNext = onNext,
-                modifier = Modifier.fillMaxWidth().height(mediaHeight)
+                modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = 410.dp).fillMaxWidth().height(mediaHeight)
             )
         }
     }
@@ -247,7 +122,7 @@ private fun GalleryPanel(modifier: Modifier, glass: Boolean, radius: Dp = 24.dp,
 
 @Composable
 private fun GallerySpeed(resolved: ResolvedCockpitDisplay, telemetry: VehicleTelemetry,
-    live: Boolean, accent: Color, analog: Boolean, sport: Boolean,
+    live: Boolean, accent: Color, analog: Boolean,
     onOpenHud: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
@@ -260,14 +135,27 @@ private fun GallerySpeed(resolved: ResolvedCockpitDisplay, telemetry: VehicleTel
             unit = resolved.unitLabel, live = live, heading = resolved.headingCardinal,
             status = telemetry.speedQualityLabel, accent = accent, onOpenHud = onOpenHud,
             analog = analog, modifier = Modifier.fillMaxWidth().weight(1f))
-        if (sport) {
-            val filled = if (live) (resolved.speedDisplay.toFloat() /
-                resolved.maxSpeed.coerceAtLeast(1) * 12).toInt().coerceIn(0, 12) else 0
-            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                repeat(12) { i -> Box(Modifier.weight(1f).height(4.dp)
-                    .clip(CircleShape).background(if (i < filled) accent else Color(0xFF29343A))) }
+    }
+}
+
+@Composable
+internal fun GuidanceBanner(settings: AuvionyxSettingsState, telemetry: VehicleTelemetry,
+    mapsPulse: MapsAndPulseState, resolved: ResolvedCockpitDisplay, compact: Boolean,
+    onOpenMaps: () -> Unit, modifier: Modifier) {
+    GalleryPanel(modifier, glass = true, radius = 16.dp) {
+        if (mapsPulse.isNavigating) {
+            GalleryGuidance(settings, telemetry, mapsPulse, resolved, compact, onOpenMaps,
+                Modifier.fillMaxWidth().padding(4.dp))
+        } else {
+            val label = when {
+                mapsPulse.hasArrived -> "Destination reached"
+                mapsPulse.routeRequested -> mapsPulse.navigationSourceLabel
+                mapsPulse.confirmedDestination != null -> "Resume guidance"
+                else -> "Search destination"
             }
+            Text(label.orEmpty(), color = GlassWhite, style = MaterialTheme.typography.titleSmall,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clickable(onClick = onOpenMaps).heightIn(min = 48.dp).padding(12.dp))
         }
     }
 }

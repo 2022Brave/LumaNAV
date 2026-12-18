@@ -15,7 +15,9 @@ internal class RouteRetryPolicy {
     }
     fun succeeded(now: Long) {
         failures = 0
-        nextAllowedAt = now + 15_000L
+        // A confirmed wrong turn can occur immediately after departure.
+        // Failed calls still use the full exponential backoff.
+        nextAllowedAt = now + 4_000L
     }
     fun reset() { failures = 0; nextAllowedAt = null }
 }

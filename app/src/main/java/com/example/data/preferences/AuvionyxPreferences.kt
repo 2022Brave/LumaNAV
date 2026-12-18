@@ -50,7 +50,7 @@ data class AuvionyxSettingsState(
     val nightDimming: Boolean = false,
     val drivingFocus: Boolean = false,
     val routingPreferences: RoutingPreferences = RoutingPreferences(),
-    val driveLayout: DriveLayoutStyle = DriveLayoutStyle.PRECISION,
+    val driveLayout: DriveLayoutStyle = DriveLayoutStyle.GLASS,
 )
 
 class AuvionyxPreferencesRepository(private val context: Context) {
@@ -235,9 +235,6 @@ class AuvionyxPreferencesRepository(private val context: Context) {
         context.auvionyxDataStore.edit { it[Keys.PERFORMANCE_PROFILE] = profile.name }
     }
 
-    suspend fun setDriveLayout(style: DriveLayoutStyle) {
-        context.auvionyxDataStore.edit { it[Keys.DRIVE_LAYOUT] = style.name }
-    }
 
     suspend fun setDashboardRatio(ratio: DashboardSplitRatio) {
         context.auvionyxDataStore.edit { it[Keys.DASHBOARD_RATIO] = ratio.name }

@@ -108,7 +108,6 @@ fun SettingsScreen(
     onSetNightDimming: (Boolean) -> Unit = {},
     onSetDrivingFocus: (Boolean) -> Unit = {},
     onSetRouteAvoidance: (com.example.data.maps.RouteAvoidance, Boolean) -> Unit = { _, _ -> },
-    onSetDriveLayout: (com.example.data.model.DriveLayoutStyle) -> Unit = {}
 ) {
     val context = LocalContext.current
     val accent = LocalAuvionyxPalette.current.accentPrimary
@@ -278,26 +277,7 @@ fun SettingsScreen(
                 expanded = dashboardExpanded,
                 onToggle = { dashboardExpanded = !dashboardExpanded }
             ) {
-                Text("Drive layout", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
-                DriveLayoutSelector(settings.driveLayout, onSetDriveLayout)
-                Spacer(Modifier.height(12.dp))
-                Text("Precision landscape proportions", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
-                Text(
-                    "Map / instrument balance for the original Precision layout.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary
-                )
-                Spacer(Modifier.height(8.dp))
-                GlassSegmentedControl(
-                    labels = listOf("70:30", "60:40", "50:50", "Map focus", "Media focus"),
-                    selectedIndex = DashboardSplitRatio.entries.indexOf(settings.dashboardRatio),
-                    onSelect = { onSetDashboardRatio(DashboardSplitRatio.entries[it]) },
-                    testTags = DashboardSplitRatio.entries.map { "designer_ratio_${it.name}" }
-                )
-                Spacer(Modifier.height(12.dp))
                 Text("Drive speedometer", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
-                Text("Precision, Arc and Glass support both styles. Horizon, Sport and Zen use digital instruments.",
-                    color = TextSecondary, style = MaterialTheme.typography.labelSmall)
                 Spacer(Modifier.height(8.dp))
                 GlassSegmentedControl(
                     labels = listOf("Analog", "Digital"),

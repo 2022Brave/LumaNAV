@@ -205,6 +205,14 @@ fun MapsScreen(
         keyboardController?.hide()
         focusManager.clearFocus()
     }
+    LaunchedEffect(mapsPulse.isNavigating) {
+        if (mapsPulse.isNavigating && !searchActive && !mapsPulse.isExternalGoogleMapsSyncActive) {
+            keyboardController?.hide()
+            focusManager.clearFocus()
+            mapFullscreen = true
+        } else if (!mapsPulse.isNavigating) mapFullscreen = false
+    }
+    BackHandler(enabled = mapFullscreen && !searchActive) { mapFullscreen = false }
     LaunchedEffect(mapFullscreen) { onMapFullscreenChanged(mapFullscreen) }
     val mapStyles = listOf(
         "DARK" to "https://tiles.openfreemap.org/styles/dark",
@@ -230,7 +238,7 @@ fun MapsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            if (!drivingRestricted) {
+            if (!drivingRestricted && !mapsPulse.routeRequested && !mapsPulse.isNavigating) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { importGpx.launch(arrayOf("*/*")) }) { Text("Import GPX reference", color = accent) }
                     if (referenceTracks.isNotEmpty()) TextButton(onClick = {
@@ -757,7 +765,14 @@ fun MapsScreen(
     if (isLandscapeWide && mapFullscreen) {
         Box(modifier = modifier.fillMaxSize()) {
             mapSlot(Unit)
-            if (!drivingRestricted) GlassChoicePopover(
+            if (mapsPulse.isNavigating && !searchActive) {
+                GuidanceBanner(settings, telemetry, mapsPulse,
+                    resolveCockpitDisplay(settings, telemetry, mapsPulse), true,
+                    { mapFullscreen = false },
+                    Modifier.align(Alignment.TopCenter).statusBarsPadding()
+                        .padding(start = 8.dp, end = 64.dp, top = 8.dp)
+                        .width(420.dp))
+            } else if (!drivingRestricted) GlassChoicePopover(
                 title = "MAP",
                 labels = mapStyles.map { it.first },
                 selectedIndex = mapStyleIndex,
@@ -789,7 +804,14 @@ fun MapsScreen(
             }
             Box(modifier = Modifier.weight(1f).fillMaxHeight().zIndex(0f)) {
                 mapSlot(Unit)
-                if (!drivingRestricted) GlassChoicePopover(
+            if (mapsPulse.isNavigating && !searchActive) {
+                GuidanceBanner(settings, telemetry, mapsPulse,
+                    resolveCockpitDisplay(settings, telemetry, mapsPulse), true,
+                    { mapFullscreen = false },
+                    Modifier.align(Alignment.TopCenter).statusBarsPadding()
+                        .padding(start = 8.dp, end = 64.dp, top = 8.dp)
+                        .width(420.dp))
+            } else if (!drivingRestricted) GlassChoicePopover(
                 title = "MAP",
                 labels = mapStyles.map { it.first },
                 selectedIndex = mapStyleIndex,
@@ -810,7 +832,17 @@ fun MapsScreen(
         // Smartphone Portrait: Full-bleed interactive map beneath a velocity-responsive Draggable Laminar Sheet
         Box(modifier = modifier.fillMaxSize()) {
             mapSlot(Unit)
-            if (!isLandscapeWide && !drivingRestricted) {
+            if (mapFullscreen) {
+            if (mapsPulse.isNavigating && !searchActive) {
+                GuidanceBanner(settings, telemetry, mapsPulse,
+                    resolveCockpitDisplay(settings, telemetry, mapsPulse), true,
+                    { mapFullscreen = false },
+                    Modifier.align(Alignment.TopCenter).statusBarsPadding()
+                        .padding(start = 8.dp, end = 64.dp, top = 8.dp)
+                        .width(420.dp))
+            }
+            }
+            if (!mapFullscreen && !isLandscapeWide && !drivingRestricted) {
             BoxWithConstraints(
                 modifier = Modifier.fillMaxSize().imePadding().zIndex(4f)
             ) {
@@ -942,7 +974,7 @@ fun MapsScreen(
             }
             }
 
-            if (!searchActive && !drivingRestricted) GlassChoicePopover(
+            if (!mapFullscreen && !searchActive && !drivingRestricted) GlassChoicePopover(
                 title = "MAP",
                 labels = mapStyles.map { it.first },
                 selectedIndex = mapStyleIndex,
@@ -951,7 +983,7 @@ fun MapsScreen(
                 modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(14.dp).zIndex(2f)
             )
             Surface(
-                onClick = { mapFullscreen = !mapFullscreen },
+                onClick = { if (!searchActive) mapFullscreen = !mapFullscreen },
                 modifier = Modifier.align(Alignment.BottomEnd)
                     .padding(end = 14.dp, bottom = if (!mapFullscreen) 190.dp else 14.dp)
                     .zIndex(3f),
