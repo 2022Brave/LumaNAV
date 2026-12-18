@@ -36,6 +36,15 @@ class RoadLimitPolicyTest {
         assertFalse(RoadLimitPolicy.canRetryRegion(1,true,1000L,500000L))
         assertFalse(RoadLimitPolicy.canRetryRegion(1,false,null,500000L))
     }
+    @Test fun coverageCanReachTheDestinationWithoutUnnecessaryRefresh() {
+        val tail = RoadLimitPolicy.Window(90, 100)
+        assertTrue(tail.coversAhead(98, 100))
+        assertTrue(tail.coversAhead(99, 100))
+        assertFalse(tail.coversAhead(100, 100))
+        assertFalse(tail.coversAhead(98, 120))
+        assertTrue(RoadLimitPolicy.Window(40, 100).coversAhead(50, 120))
+    }
+
     @Test fun invalidMatchOrTurnNeverDisplaysLimit() {
         val limits = listOf(80,80,80)
         assertNull(RoadLimitPolicy.current(limits,RouteMatch(2.0,100.0,0.4,1),5f,false,Double.NaN))

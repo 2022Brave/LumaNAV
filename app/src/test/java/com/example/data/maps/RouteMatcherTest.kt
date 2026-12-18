@@ -47,6 +47,23 @@ class RouteMatcherTest {
         assertTrue(match.headingErrorDegrees!! < 10.0)
     }
 
+    @Test fun denseStraightVerticesRetainContraryHeadingEvidence() {
+        // Each segment is only ~6.7 m. There is no bend near the fix.
+        val route = RouteMatcher.prepare((0..20).map { 0.0 to it * .00006 })!!
+        val match = route.match(0.0, .00063, travelBearing = 270)!!
+        assertTrue(match.distanceFromSegmentEndMeters!! < 18.0)
+        assertEquals(18.0, match.straightCorridorClearanceMeters!!, .001)
+        assertTrue(RouteDirectionEvidence.contradicts(match, 5f, 40, 100.0))
+    }
+
+    @Test fun denseGeometryAtABendCannotSupplyStraightCorridorEvidence() {
+        val route = RouteMatcher.prepare((0..10).map { 0.0 to it * .00006 } +
+            (1..10).map { it * .00006 to .0006 })!!
+        val match = route.match(0.0, .00057, travelBearing = 270)!!
+        assertNull(match.straightCorridorClearanceMeters)
+        assertTrue(!RouteDirectionEvidence.contradicts(match, 5f, 40, 100.0))
+    }
+
     @Test fun antimeridianAndDuplicateGeometry() {
         val route = listOf(10.0 to 179.99, 10.0 to -179.99)
         val match = RouteMatcher.matchLocationToRoute(10.0, 180.0, route)!!

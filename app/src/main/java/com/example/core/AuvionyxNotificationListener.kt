@@ -187,16 +187,13 @@ object LiveGoogleMapsSyncBridge {
                     RegexOption.IGNORE_CASE
                 ).containsMatchIn(line)
             }
-            .joinToString(" · ")
-        val remainingKm = Regex(
-            """\b(\d+(?:[.,]\d+)?)\s*(km|mi|miles?)\b""",
-            RegexOption.IGNORE_CASE
-        ).find(remainingSource)?.let { match ->
-            val value = match.groupValues[1].replace(',', '.').toFloatOrNull()
-            value?.takeIf { it.isFinite() && it >= 0f }?.let {
-                if (match.groupValues[2].equals("km", ignoreCase = true)) it else it * 1.609344f
+            // An isolated expanded distance can be a subsequent turn. Require
+            // journey evidence in the same line before publishing total distance.
+            .filter { line ->
+                summarySignal.containsMatchIn(line) ||
+                    Regex("""\b\d{1,2}:\d{2}(?:\s*[APap][Mm])?\b""").containsMatchIn(line)
             }
-        }
+        val remainingKm = ExternalJourneyDistance.parse(remainingSource)
 
         val etaSource = summaryLines
             .firstOrNull {
@@ -249,6 +246,9 @@ class AuvionyxNotificationListener : NotificationListenerService() {
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private var retryScheduled = false
     private val retrySnapshot = Runnable {
+        // A failed retry must not permanently block a later event from
+        // scheduling its own bounded retry.
+        retryScheduled = false
         if (LiveGoogleMapsSyncBridge.isListenerConnected.value) refreshNotifications(allowRetry = false)
     }
     private fun refreshNotifications(posted: StatusBarNotification? = null, removedKey: String? = null, allowRetry: Boolean = true) {

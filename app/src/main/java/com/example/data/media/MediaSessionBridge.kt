@@ -94,8 +94,12 @@ class MediaSessionBridge(private val context: Context) {
             )?.filter { it.packageName != context.packageName }.orEmpty()
 
             val owner = mediaKeyOwner(manager)
-            val playing = controllers.filter { playbackStateCode(it) == PlaybackState.STATE_PLAYING }
-            val buffering = controllers.filter { playbackStateCode(it) == PlaybackState.STATE_BUFFERING }
+            // Capture one state per controller for this selection pass. A player
+            // changing from playing to buffering mid-scan must not appear in
+            // both lists (or neither), and repeated Binder reads are avoided.
+            val states = controllers.map { it to playbackStateCode(it) }
+            val playing = states.filter { it.second == PlaybackState.STATE_PLAYING }.map { it.first }
+            val buffering = states.filter { it.second == PlaybackState.STATE_BUFFERING }.map { it.first }
             // A buffering player must not steal the displayed session from a
             // genuinely playing player, even when it last held the system key.
             fun preferred(candidates: List<MediaController>): MediaController? =

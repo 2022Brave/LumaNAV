@@ -194,7 +194,14 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         }
     }
     fun configurationChanged() { map?.let { loadStyle(it) } }
-    fun update(snapshot: CarProjectionSnapshot?) { latest = snapshot; refreshFrameBudget(); render() }
+    fun update(snapshot: CarProjectionSnapshot?) {
+        // Thermal conditions evolve while stopped, even with an identical
+        // navigation snapshot. Keep the budget timer independent of geometry.
+        refreshFrameBudget()
+        if (snapshot == latest) return
+        latest = snapshot
+        render()
+    }
     private fun refreshFrameBudget(force: Boolean = false) {
         val native = view ?: return
         val now = android.os.SystemClock.elapsedRealtime()

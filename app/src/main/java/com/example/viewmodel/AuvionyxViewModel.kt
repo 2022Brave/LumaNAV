@@ -277,8 +277,14 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         val route = limitRoute ?: return
         val geometry = preparedRoute ?: return
         if (accuracy == null || accuracy !in 0f..10f || match.distanceToRouteMeters !in 0.0..8.0 ||
-            roadLimitJob?.isActive == true ||
-            (roadLimits?.window ?: roadStructureWindow)?.coversAhead(match.segmentIndex) == true) return
+            roadLimitJob?.isActive == true) return
+        val finalVertex = route.polylinePoints.lastIndex
+        fun hasBothAttributes(): Boolean =
+            roadLimits?.window?.coversAhead(match.segmentIndex, finalVertex) == true &&
+                roadStructureWindow?.coversAhead(match.segmentIndex, finalVertex) == true
+        // Structure and limit coverage are independent. A structure-only reply must
+        // not suppress the one permitted retry for missing tagged speed limits.
+        if (hasBothAttributes()) return
         if (lastLimitRequestAt?.let { now - it < 60_000L } == true) return
         val window = com.example.data.maps.RoadLimitPolicy.window(geometry, route.polylinePoints.size, match.segmentIndex) ?: return
         if (!destinationSearchRepo.isNetworkOnline()) return
@@ -299,11 +305,17 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             if (isActive && preparedRoute === geometry && limitRoute === route &&
                 _mapsPulse.value.isNavigating && !_mapsPulse.value.isExternalGoogleMapsSyncActive &&
                 attributes != null) {
-                roadLimits = attributes.limits?.takeIf { it.size == window.lastVertex - window.firstVertex }
-                    ?.let { com.example.data.maps.RoadLimitPolicy.Coverage(window, it) }
-                roadStructures = attributes.structures?.takeIf { it.size == window.lastVertex - window.firstVertex }
-                roadStructureWindow = window.takeIf { roadStructures != null }
-                limitAttemptSucceeded = roadLimits != null || roadStructures != null
+                val size = window.lastVertex - window.firstVertex
+                // Keep prior exact-shape evidence if a partial response supplies only
+                // the other attribute; each lookup still checks its own window.
+                attributes.limits?.takeIf { it.size == size }?.let {
+                    roadLimits = com.example.data.maps.RoadLimitPolicy.Coverage(window, it)
+                }
+                attributes.structures?.takeIf { it.size == size }?.let {
+                    roadStructures = it
+                    roadStructureWindow = window
+                }
+                limitAttemptSucceeded = hasBothAttributes()
             }
         }
     }
@@ -615,7 +627,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         restoreJourneyOffer()
     }
 
-    private fun syncExternalMediaSnapshot() {
+    private fun syncExternalMediaSnapshot(): Boolean {
         val snap = mediaSessionBridge.getExternalMediaSnapshot()
         // Reuse the same session snapshot; avoid two binder scans and mismatched owners.
         val status = mediaSessionBridge.getBridgeStatus(useDisplayedSnapshot = true)
@@ -643,6 +655,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 state.copy(
                     bridgeStatus = status,
                     isExternalSessionActive = false,
+                    activeSessionSource = if (state.isExternalSessionActive) MediaAppSource.LOCAL_PLAYER else state.activeSessionSource,
                     isPlaying = if (state.isExternalSessionActive) false else state.isPlaying,
                     externalTitle = null,
                     externalArtist = null,
@@ -655,6 +668,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 )
             }
         }
+        return snap != null
     }
 
     fun handleExternalMapsIntent(intent: Intent?) {
@@ -714,14 +728,13 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         val speechAvailable = voiceEngine.isSpeechRecognitionAvailable()
         val geocoderAvailable = destinationSearchRepo.isGeocoderAvailable()
         val networkOnline = destinationSearchRepo.isNetworkOnline()
-        val bridge = mediaSessionBridge.getBridgeStatus()
-
         _permissions.value = PermissionsSnapshot(
             locationGranted = locGranted,
             audioGranted = audGranted,
             notificationAccessGranted = notifGranted
         )
         syncExternalMediaSnapshot()
+        val bridge = _mediaState.value.bridgeStatus
         if (notifGranted) com.example.core.AuvionyxNotificationListener.requestReconnectIfNeeded(app)
         if (notifGranted) applyGoogleMapsLiveNavigation(LiveGoogleMapsSyncBridge.activeNavigation.value)
         else {
@@ -737,7 +750,6 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         }
         val locState = if (locGranted) ServiceAvailabilityState.LIVE else ServiceAvailabilityState.PERMISSION_DENIED
 
-        _mediaState.update { it.copy(bridgeStatus = bridge) }
         _mapsPulse.update {
             val hasLiveMaps = it.isExternalGoogleMapsSyncActive ||
                 it.routePolylineGeo.isNotEmpty() ||
@@ -1077,57 +1089,18 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             while (isActive) {
                 delay(1000L)
-                // Always prioritize live external MediaSession if connected
-                val externalSnap = mediaSessionBridge.getExternalMediaSnapshot()
-                if (externalSnap != null) {
-                    val status = mediaSessionBridge.getBridgeStatus()
-                    _mediaState.update { state ->
-                        state.copy(
-                            isPlaying = externalSnap.isPlaying,
-                            positionSec = externalSnap.positionSec,
-                            activeSessionSource = externalSnap.source,
-                            bridgeStatus = status,
-                            isExternalSessionActive = true,
-                            userStartedLocalPlayback = false,
-                            externalTitle = externalSnap.title,
-                            externalArtist = externalSnap.artist,
-                            externalAlbum = externalSnap.album,
-                            externalDurationSec = externalSnap.durationSec,
-                            externalPositionSec = externalSnap.positionSec,
-                            externalAppLabel = externalSnap.appLabel,
-                            externalArtwork = externalSnap.artwork,
-                            externalAccentArgb = externalSnap.artworkAccentArgb
-                        )
-                    }
-                } else {
-                    _mediaState.update { state ->
-                        if (state.isExternalSessionActive) {
-                            state.copy(
-                                isExternalSessionActive = false,
-                                externalTitle = null,
-                                externalArtist = null,
-                                externalAlbum = null,
-                                externalDurationSec = null,
-                                externalPositionSec = null,
-                                externalAppLabel = null,
-                                externalArtwork = null,
-                                externalAccentArgb = DEFAULT_ACCENT_ARGB,
-                                isPlaying = false
-                            )
-                        } else if (!state.isPlaying || !state.userStartedLocalPlayback) {
-                            state
-                        } else {
-                            val maxSec = state.currentTrack.durationSec
-                            if (state.positionSec + 1 >= maxSec) {
-                                if (state.isRepeat) {
-                                    state.copy(positionSec = 0)
-                                } else {
-                                    MediaPlaybackReducer.nextTrack(state)
-                                }
-                            } else {
-                                state.copy(positionSec = state.positionSec + 1)
-                            }
-                        }
+                // Every path publishes the same selected controller and clears stale
+                // artwork/bridge ownership on disappearance. Never rescan to find a
+                // different owner between metadata and playback controls.
+                if (syncExternalMediaSnapshot()) continue
+                _mediaState.update { state ->
+                    if (!state.isPlaying || !state.userStartedLocalPlayback) state
+                    else {
+                        val maxSec = state.currentTrack.durationSec
+                        if (state.positionSec + 1 >= maxSec) {
+                            if (state.isRepeat) state.copy(positionSec = 0)
+                            else MediaPlaybackReducer.nextTrack(state)
+                        } else state.copy(positionSec = state.positionSec + 1)
                     }
                 }
             }
