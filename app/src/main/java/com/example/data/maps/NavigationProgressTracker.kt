@@ -59,7 +59,7 @@ class NavigationProgressTracker(
     }
 
     fun update(match: RouteMatch, accuracy: Float?, distanceToEndpoint: Double, now: Long,
-        directionConflict: Boolean = false): NavigationProgress? {
+        directionConflict: Boolean = false, speedKmh: Int? = null): NavigationProgress? {
         if (!isNewObservation(now)) return null
         lastEvaluatedAt = now
         if (directionConflict) { invalidateFix(); return null }
@@ -90,7 +90,14 @@ class NavigationProgressTracker(
             stepIndex++
         }
         val remaining = (routeMeters - along).coerceAtLeast(0.0)
-        val nearEnd = remaining <= 35.0 && routeMeters - projected <= 35.0 && distanceToEndpoint.isFinite() && distanceToEndpoint in 0.0..35.0 && accuracy <= 20f
+        // Passing the pin at road speed or waiting at a junction before the
+        // final turn is not evidence of arrival.
+        val pendingTurn = steps.getOrNull(stepIndex)?.distanceFromStartMeters?.let {
+            it > along + 4.0 && it < routeMeters - 5.0
+        } == true
+        val nearEnd = !pendingTurn && (speedKmh == null || speedKmh in 0..15) &&
+            remaining <= 35.0 && routeMeters - projected <= 35.0 &&
+            distanceToEndpoint.isFinite() && distanceToEndpoint in 0.0..35.0 && accuracy <= 20f
         if (nearEnd) {
             if (nearEndSince == null) nearEndSince = now
             arrivalFixes++

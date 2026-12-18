@@ -909,7 +909,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                 match, reading.accuracyMeters, reading.speedKmh.takeIf { reading.reliableSpeed },
                                 tracker?.distanceToCurrentManeuver())
                             // Strong contrary heading must not advance maneuvers, ETA or arrival.
-                            val guidance = tracker?.update(match, reading.accuracyMeters, distanceToEnd, now, directionConflict)
+                            val guidance = tracker?.update(match, reading.accuracyMeters, distanceToEnd, now, directionConflict,
+                                speedKmh = reading.speedKmh.takeIf { reading.reliableSpeed })
                             if (guidance != null) {
                                 if (!guidance.arrived) maybeLoadRoadLimits(match, reading.accuracyMeters, SystemClock.elapsedRealtime())
                                 val minutes = guidance.remainingMinutes
@@ -929,7 +930,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                 } else null
                                 val followingHint = guidance.followingManeuver?.let { following ->
                                     guidance.gapToFollowingMeters?.let { gap ->
-                                        "then ${following.instruction} in ${DestinationSearchRepository.formatDistanceMeters(gap)}"
+                                        "then in ${DestinationSearchRepository.formatDistanceMeters(gap)} · ${following.instruction}"
                                     }
                                 }
                                 // Same accepted progress that drives maneuver/ETA; no raw GPS trim.
