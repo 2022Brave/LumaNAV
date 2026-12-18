@@ -4,8 +4,18 @@ package com.example.data.maps
 internal class RouteRetryPolicy {
     private var failures = 0
     private var nextAllowedAt: Long? = null
-    fun tryStart(now: Long): Boolean {
-        if (nextAllowedAt?.let { now < it } == true) return false
+    private var lastStartedAt: Long? = null
+
+    /**
+     * A real offline-to-online transition may shorten provider backoff, but
+     * the expedited reconnect path cannot issue requests faster than every 15 seconds.
+     * Ordinary provider failures retain exponential backoff.
+     */
+    fun tryStart(now: Long, reconnected: Boolean = false): Boolean {
+        if (now < 0L) return false
+        val mayRecover = reconnected && (lastStartedAt?.let { now >= it && now - it >= 15_000L } ?: true)
+        if (nextAllowedAt?.let { now < it } == true && !mayRecover) return false
+        lastStartedAt = now
         nextAllowedAt = now + 15_000L
         return true
     }
@@ -19,5 +29,5 @@ internal class RouteRetryPolicy {
         // Failed calls still use the full exponential backoff.
         nextAllowedAt = now + 4_000L
     }
-    fun reset() { failures = 0; nextAllowedAt = null }
+    fun reset() { failures = 0; nextAllowedAt = null; lastStartedAt = null }
 }

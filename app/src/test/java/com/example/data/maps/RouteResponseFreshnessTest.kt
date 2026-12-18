@@ -9,4 +9,13 @@ class RouteResponseFreshnessTest {
         assertFalse(RouteResponseFreshness.reject(180.0,120.0,70f))
         assertFalse(RouteResponseFreshness.reject(180.0,null,8f))
     }
+
+    @Test fun lateRouteCanBeRetainedWithoutPublishingStaleStartGuidance() {
+        assertTrue(RouteResponseFreshness.canUseStartGuidance(true, 8.0, 5.0, 9f))
+        assertFalse(RouteResponseFreshness.canUseStartGuidance(false, 8.0, 5.0, 9f))
+        assertFalse(RouteResponseFreshness.canUseStartGuidance(true, 80.0, 5.0, 9f))
+        assertFalse(RouteResponseFreshness.canUseStartGuidance(true, 8.0, 25.0, 9f))
+        assertFalse(RouteResponseFreshness.canUseStartGuidance(true, 8.0, 5.0, 30f))
+        assertFalse(RouteResponseFreshness.canUseStartGuidance(true, null, null, 9f))
+    }
 }

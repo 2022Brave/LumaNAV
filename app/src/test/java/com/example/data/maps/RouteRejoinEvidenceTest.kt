@@ -18,4 +18,15 @@ class RouteRejoinEvidenceTest {
         assertFalse(evidence.observe(true, 10000))
         assertTrue(evidence.observe(true, 11000))
     }
+
+    @Test fun nearbyStoppedOrContraryFixCannotCancelPendingReroute() {
+        val close = RouteMatch(8.0, 1200.0, .2, 1, headingErrorDegrees = 15.0)
+        assertTrue(RouteRejoinEvidence.hasDirectionalMatch(close, 8f, 24))
+        assertFalse(RouteRejoinEvidence.hasDirectionalMatch(close, 8f, 0))
+        assertFalse(RouteRejoinEvidence.hasDirectionalMatch(close, 8f, null))
+        assertFalse(RouteRejoinEvidence.hasDirectionalMatch(close.copy(headingErrorDegrees = null), 8f, 24))
+        assertFalse(RouteRejoinEvidence.hasDirectionalMatch(close.copy(headingErrorDegrees = 100.0), 8f, 24))
+        assertFalse(RouteRejoinEvidence.hasDirectionalMatch(close.copy(distanceToRouteMeters = 25.0), 8f, 24))
+        assertFalse(RouteRejoinEvidence.hasDirectionalMatch(close, 25f, 24))
+    }
 }
