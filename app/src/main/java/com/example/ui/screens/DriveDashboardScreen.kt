@@ -245,7 +245,8 @@ fun DriveDashboardScreen(
     onToggleFavorite: (String) -> Unit,
     onSeek: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    onSelectDriveLayout: (DriveLayoutStyle) -> Unit = {}
+    onSelectDriveLayout: (DriveLayoutStyle) -> Unit = {},
+    onDriveMenuVisibilityChanged: (Boolean) -> Unit = {}
 ) {
     val performance = com.example.core.performance.LocalDisplayPerformance.current
     val continuity = rememberLumaContinuityMotion(settings.driveLayout to isLandscapeWide,
@@ -274,7 +275,8 @@ fun DriveDashboardScreen(
                 mapsPulse = mapsPulse, resolved = resolveCockpitDisplay(settings, telemetry, mapsPulse),
                 onSelectModule = onSelectModule, onPlayPause = onPlayPause, onNext = onNextTrack,
                 onPrevious = onPrevTrack, modifier = Modifier.fillMaxSize(),
-                continuity = continuity, onSelectDriveLayout = onSelectDriveLayout
+                continuity = continuity, onSelectDriveLayout = onSelectDriveLayout,
+                onDriveMenuVisibilityChanged = onDriveMenuVisibilityChanged
             )
         } else if (isLandscapeWide) {
             LandscapeCockpitSurface(
@@ -298,7 +300,7 @@ fun DriveDashboardScreen(
             )
         } else {
             SmartphonePortraitDriveDashboard(
-                mapSlot = mapSlot, continuity = continuity,
+                mapSlot = mapSlot, continuity = continuity, isIdleCockpit = isIdleCockpit,
                 settings = settings,
                 telemetry = telemetry,
                 mediaState = mediaState,
@@ -318,9 +320,10 @@ fun DriveDashboardScreen(
                 modifier = Modifier.fillMaxSize()
             )
         }
-        if (settings.driveLayout == DriveLayoutStyle.PRECISION) {
+        if (!isIdleCockpit && settings.driveLayout == DriveLayoutStyle.PRECISION) {
             DriveLayoutQuickPicker(settings.driveLayout, onSelectDriveLayout,
-                Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
+                Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
+                onMenuVisibilityChanged = onDriveMenuVisibilityChanged)
         }
     }
 }
@@ -359,7 +362,7 @@ private fun LandscapeCockpitSurface(
     var mediaExpanded by remember(settings.dashboardRatio) { mutableStateOf(settings.dashboardRatio == DashboardSplitRatio.FULL_MUSIC) }
     BoxWithConstraints(
         modifier = modifier.fillMaxSize().displayCutoutPadding().navigationBarsPadding()
-            .background(Color.Black).padding(if (isIdleCockpit) 10.dp else 4.dp)
+            .background(Color.Black).padding(if (isIdleCockpit) 0.dp else 4.dp)
             .testTag(if (isIdleCockpit) "idle_cockpit_root" else "active_cockpit_root")
     ) {
         val cockpitWidth = maxWidth
@@ -510,6 +513,7 @@ private fun CockpitMetric(label: String, value: String) {
 private fun SmartphonePortraitDriveDashboard(
     mapSlot: @Composable (Pair<Boolean, Int>) -> Unit,
     continuity: State<Float>,
+    isIdleCockpit: Boolean,
     settings: AuvionyxSettingsState,
     telemetry: VehicleTelemetry,
     mediaState: MediaPlayerState,
@@ -545,7 +549,9 @@ private fun SmartphonePortraitDriveDashboard(
             label = "portraitDriveMediaIsland"
         )
 
-        mapSlot(false to 0)
+        val dockInset = if (isIdleCockpit) 0 else 64
+        val mediaInset = if (mediaState.hasCockpitMedia) (if (expanded) 108 else 64) else 0
+        mapSlot(false to (dockInset + mediaInset + 6))
 
         Row(
             modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding()
@@ -591,7 +597,7 @@ private fun SmartphonePortraitDriveDashboard(
             onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) },
             onPrevious = onPrevTrack, onPlayPause = onPlayPause, onNext = onNextTrack,
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .navigationBarsPadding().padding(horizontal = 8.dp).padding(bottom = 64.dp)
+                .navigationBarsPadding().padding(horizontal = 8.dp).padding(bottom = if (isIdleCockpit) 4.dp else 64.dp)
                 .height(animatedSheetHeight)
         )
     }

@@ -13,6 +13,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -128,10 +130,18 @@ private fun DriveLayoutSchematic(style: DriveLayoutStyle, modifier: Modifier) {
  * without leaving Drive or rebuilding the navigation state. */
 @Composable
 internal fun DriveLayoutQuickPicker(selected: DriveLayoutStyle, onSelect: (DriveLayoutStyle) -> Unit,
-    modifier: Modifier = Modifier) {
+    modifier: Modifier = Modifier, onMenuVisibilityChanged: (Boolean) -> Unit = {}) {
     var expanded by remember { mutableStateOf(false) }
+    val latestVisibility by rememberUpdatedState(onMenuVisibilityChanged)
+    DisposableEffect(Unit) {
+        onDispose { if (expanded) latestVisibility(false) }
+    }
+    fun showMenu(show: Boolean) {
+        expanded = show
+        latestVisibility(show)
+    }
     Box(modifier) {
-        Surface(onClick = { expanded = true }, modifier = Modifier.size(48.dp)
+        Surface(onClick = { showMenu(true) }, modifier = Modifier.size(48.dp)
             .testTag("drive_layout_quick_picker").semantics { contentDescription = "Choose Drive layout" },
             shape = RoundedCornerShape(16.dp), color = Color(0xEB0B1115),
             border = BorderStroke(.8.dp, Color(0xFF53646B))) {
@@ -146,11 +156,11 @@ internal fun DriveLayoutQuickPicker(selected: DriveLayoutStyle, onSelect: (Drive
                 }
             }
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenu(expanded = expanded, onDismissRequest = { showMenu(false) }) {
             DriveLayoutStyle.entries.forEach { style ->
                 DropdownMenuItem(
                     text = { Text(style.label, color = if (style == selected) ElectricCyan else GlassWhite) },
-                    onClick = { expanded = false; onSelect(style) },
+                    onClick = { showMenu(false); onSelect(style) },
                     modifier = Modifier.testTag("drive_quick_layout_${style.name}")
                 )
             }

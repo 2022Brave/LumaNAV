@@ -65,7 +65,8 @@ internal fun DriveLayoutGallery(
     onPrevious: () -> Unit,
     modifier: Modifier = Modifier,
     continuity: State<Float>,
-    onSelectDriveLayout: (DriveLayoutStyle) -> Unit
+    onSelectDriveLayout: (DriveLayoutStyle) -> Unit,
+    onDriveMenuVisibilityChanged: (Boolean) -> Unit
 ) {
     val reduced = LocalAuvionyxMotion.current.reducedMotion
     val perf = LocalDisplayPerformance.current
@@ -80,7 +81,7 @@ internal fun DriveLayoutGallery(
         modifier.fillMaxSize().background(Color.Black)
             .displayCutoutPadding().statusBarsPadding().navigationBarsPadding()
             // Portrait Drive is behind the root dock. Reserve its touch area.
-            .padding(bottom = if (wide) 0.dp else 64.dp)
+            .padding(bottom = if (wide || idle) 0.dp else 64.dp)
             .testTag("drive_layout_${settings.driveLayout.name}")
     ) {
         val canExpandMedia = !restricted && maxHeight >= 360.dp && maxWidth >= 320.dp
@@ -111,14 +112,15 @@ internal fun DriveLayoutGallery(
                     Box(m.clip(RoundedCornerShape(if (idle) 0.dp else 16.dp))
                         .testTag("drive_gallery_map")) {
                         val lowerPicker = style == DriveLayoutStyle.HORIZON || style == DriveLayoutStyle.GLASS
-                        mapSlot(wide to (if (lowerPicker) maxOf(attribution, 64) else attribution))
+                        mapSlot(wide to (if (lowerPicker && !idle) maxOf(attribution, 64) else attribution))
                         val pickerAlignment = when {
                             lowerPicker -> Alignment.BottomEnd
                             style == DriveLayoutStyle.ZEN -> Alignment.TopEnd
                             else -> Alignment.CenterEnd
                         }
-                        DriveLayoutQuickPicker(settings.driveLayout, onSelectDriveLayout,
-                            Modifier.align(pickerAlignment).padding(8.dp))
+                        if (!idle) DriveLayoutQuickPicker(settings.driveLayout, onSelectDriveLayout,
+                            Modifier.align(pickerAlignment).padding(8.dp),
+                            onMenuVisibilityChanged = onDriveMenuVisibilityChanged)
                     }
                 }
                 when (style) {
