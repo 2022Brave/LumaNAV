@@ -24,4 +24,12 @@ class ProjectionGuidancePolicyTest {
         assertEquals("W · 270°", MapFacingPolicy.display(MapFacingPolicy.choose(null,270,null)))
         assertEquals("N · 000°", MapFacingPolicy.display(MapFacingPolicy.choose(0,270,null)))
     }
+
+    @Test fun waitingForAcceptedNativePositionIsStatusNotAManeuver() {
+        val state = ProjectionGuidancePolicy.resolve(true, false, "Valhalla",
+            "Matching current route position", "120 m")
+        assertFalse(state.showManeuver)
+        assertNull(state.distance)
+        assertEquals("MATCHING ROUTE POSITION", state.status)
+    }
 }

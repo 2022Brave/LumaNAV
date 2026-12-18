@@ -36,7 +36,8 @@ internal object CarProjectionPolicy {
         val show = guidance.showManeuver && (external || position != null)
         val journey = navigating && (external || position != null) &&
             !source.equals("External sync interrupted", true) &&
-            !telemetry.nextTurnInstruction.equals("Rechecking route position", true)
+            !telemetry.nextTurnInstruction.equals("Rechecking route position", true) &&
+            (external || guidance.showManeuver)
         val speed = telemetry.speedKmh.takeIf { telemetry.reliableSpeed && telemetry.isLiveGpsActive &&
             !telemetry.isLocationFallback && telemetry.speedFixElapsedMillis >= 0 &&
             now - telemetry.speedFixElapsedMillis in 0L..10_000L && it in 0..300 }

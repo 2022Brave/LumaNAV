@@ -1,8 +1,10 @@
 package com.example.car
 
 import android.content.Context
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -14,7 +16,7 @@ import org.robolectric.annotation.Config
 
 /** Catch accidental removal of projection discovery declarations from the merged app. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [30, 34])
 class AndroidAutoRegistrationTest {
     private val context: Context
         get() = ApplicationProvider.getApplicationContext()
@@ -61,5 +63,16 @@ class AndroidAutoRegistrationTest {
             .requestedPermissions.orEmpty()
         assertTrue("androidx.car.app.NAVIGATION_TEMPLATES" in permissions)
         assertTrue("androidx.car.app.ACCESS_SURFACE" in permissions)
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun projectionUsesExistingAppIdentityAndPrivateLocationForegroundService() {
+        assertEquals("com.lumanav.navigation", context.packageName)
+        val service = context.packageManager.getServiceInfo(
+            ComponentName(context, NavigationForegroundService::class.java), 0)
+        assertTrue(service.enabled)
+        assertTrue("Location service must remain private", !service.exported)
+        assertTrue((service.foregroundServiceType and ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION) != 0)
     }
 }
