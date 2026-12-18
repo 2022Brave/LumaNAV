@@ -14,6 +14,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.AodStyle
 import com.example.data.model.AutomotiveThemePreset
 import com.example.data.model.DashboardSplitRatio
+import com.example.data.model.DriveLayoutStyle
 import com.example.data.model.HudAccentChoice
 import com.example.data.model.HudConfig
 import com.example.data.model.HudCockpitStyle
@@ -49,6 +50,7 @@ data class AuvionyxSettingsState(
     val nightDimming: Boolean = false,
     val drivingFocus: Boolean = false,
     val routingPreferences: RoutingPreferences = RoutingPreferences(),
+    val driveLayout: DriveLayoutStyle = DriveLayoutStyle.PRECISION,
 )
 
 class AuvionyxPreferencesRepository(private val context: Context) {
@@ -65,6 +67,7 @@ class AuvionyxPreferencesRepository(private val context: Context) {
         val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
         val PERFORMANCE_PROFILE = stringPreferencesKey("performance_profile")
         val DASHBOARD_RATIO = stringPreferencesKey("dashboard_ratio")
+        val DRIVE_LAYOUT = stringPreferencesKey("drive_layout_style")
         val HUD_LAYOUT = stringPreferencesKey("hud_layout")
         val HUD_ACCENT = stringPreferencesKey("hud_accent")
         val HUD_FONT_SCALE = floatPreferencesKey("hud_font_scale")
@@ -137,6 +140,7 @@ class AuvionyxPreferencesRepository(private val context: Context) {
             ),
             reducedMotion = prefs[Keys.REDUCED_MOTION] ?: false,
             performanceProfile = PerformanceProfile.fromStored(prefs[Keys.PERFORMANCE_PROFILE]),
+            driveLayout = DriveLayoutStyle.fromStored(prefs[Keys.DRIVE_LAYOUT]),
             dashboardRatio = prefs[Keys.DASHBOARD_RATIO]?.let {
                 runCatching { DashboardSplitRatio.valueOf(it) }.getOrNull()
             } ?: DashboardSplitRatio.RATIO_70_30,
@@ -229,6 +233,10 @@ class AuvionyxPreferencesRepository(private val context: Context) {
 
     suspend fun setPerformanceProfile(profile: PerformanceProfile) {
         context.auvionyxDataStore.edit { it[Keys.PERFORMANCE_PROFILE] = profile.name }
+    }
+
+    suspend fun setDriveLayout(style: DriveLayoutStyle) {
+        context.auvionyxDataStore.edit { it[Keys.DRIVE_LAYOUT] = style.name }
     }
 
     suspend fun setDashboardRatio(ratio: DashboardSplitRatio) {

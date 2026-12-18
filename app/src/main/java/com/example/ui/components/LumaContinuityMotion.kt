@@ -25,12 +25,12 @@ internal fun <T> rememberMovableSlot(content: @Composable (T) -> Unit): @Composa
 
 internal object LumaContinuityPolicy {
     const val durationMs = LumaMotionTiming.STANDARD
-    fun shouldAnimate(previousWide: Boolean, wide: Boolean, allowed: Boolean) =
+    fun <T> shouldAnimate(previousWide: T, wide: T, allowed: Boolean) =
         allowed && previousWide != wide
 }
 
 @Composable
-internal fun rememberLumaContinuityMotion(wide: Boolean, allowed: Boolean): State<Float> {
+internal fun <T> rememberLumaContinuityMotion(wide: T, allowed: Boolean): State<Float> {
     val progress = remember { Animatable(1f) }
     var previous by remember { mutableStateOf(wide) }
     LaunchedEffect(wide, allowed) {

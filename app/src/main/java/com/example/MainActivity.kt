@@ -7,7 +7,6 @@ import android.Manifest
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowCompat
-import androidx.compose.runtime.SideEffect
 import android.os.Build
 import android.content.Intent
 import android.net.Uri
@@ -94,6 +93,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.awaitCancellation
+import android.os.SystemClock
+import com.example.core.cockpit.DriveImmersionPolicy
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.LifecycleEventObserver
@@ -245,22 +247,54 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
     val isHudMode = activeModule == AuvionyxModule.HUD
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    SideEffect {
-        activity?.window?.let { window ->
-            val controller = WindowCompat.getInsetsController(window, window.decorView)
-            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            when {
-                isHudMode || activeModule == AuvionyxModule.AOD || showBootSplash -> controller.hide(WindowInsetsCompat.Type.systemBars())
-                isLandscape -> {
-                    controller.hide(WindowInsetsCompat.Type.statusBars())
-                    controller.show(WindowInsetsCompat.Type.navigationBars())
-                }
-                else -> controller.show(WindowInsetsCompat.Type.systemBars())
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var dismissedUpdateVersion by remember { mutableStateOf<Int?>(null) }
+    val updateDialogVisible = !cockpit.drivingRestricted && updateState.updateAvailable &&
+        dismissedUpdateVersion != updateState.latestCode
+    var lastInteractionTimeMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    var pointerDown by remember { mutableStateOf(false) }
+    var driveMenuOpen by remember { mutableStateOf(false) }
+    var isIdleCockpit by remember { mutableStateOf(false) }
+    val idleEligible = DriveImmersionPolicy.eligible(activeModule == AuvionyxModule.DRIVE,
+        showBootSplash, pointerDown, driveMenuOpen || updateDialogVisible)
+    val cockpitIdleActive = isIdleCockpit && idleEligible
+
+    // One foreground-only timer for every layout and orientation. Start after
+    // release, not while a finger is held on the map or a menu is open.
+    LaunchedEffect(lifecycleOwner, idleEligible, lastInteractionTimeMs) {
+        isIdleCockpit = false
+        if (idleEligible) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            try {
+                delay(DriveImmersionPolicy.TIMEOUT_MS)
+                isIdleCockpit = true
+                awaitCancellation()
+            } finally {
+                isIdleCockpit = false
             }
         }
     }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
+    // Do not reapply immersive mode on every GPS/media recomposition; Android's
+    // transient system-bar swipe must remain available. Reapply on foreground.
+    LaunchedEffect(lifecycleOwner, activity, isLandscape, activeModule, showBootSplash, cockpitIdleActive) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            activity?.window?.let { window ->
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                when {
+                    isHudMode || activeModule == AuvionyxModule.AOD || showBootSplash || cockpitIdleActive ->
+                        controller.hide(WindowInsetsCompat.Type.systemBars())
+                    isLandscape -> {
+                        controller.hide(WindowInsetsCompat.Type.statusBars())
+                        controller.show(WindowInsetsCompat.Type.navigationBars())
+                    }
+                    else -> controller.show(WindowInsetsCompat.Type.systemBars())
+                }
+            }
+            awaitCancellation()
+        }
+    }
+
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
@@ -274,7 +308,6 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
         telemetry = telemetry, onActivate = { if (viewModel.activeModule.value == AuvionyxModule.DRIVE) viewModel.navigateTo(AuvionyxModule.HUD) })
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    var dismissedUpdateVersion by remember { mutableStateOf<Int?>(null) }
     var askedInitialLocation by remember { mutableStateOf(false) }
     var isMapsFullscreen by remember { mutableStateOf(false) }
 
@@ -340,7 +373,7 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
             return@AuvionyxTheme
         }
 
-        if (!cockpit.drivingRestricted && updateState.updateAvailable && dismissedUpdateVersion != updateState.latestCode) {
+        if (updateDialogVisible) {
             com.example.ui.components.UpdateReleaseDialog(
                 state = updateState,
                 onDismiss = { dismissedUpdateVersion = updateState.latestCode },
@@ -375,9 +408,6 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
             viewModel.navigateTo(AuvionyxModule.DRIVE)
         }
 
-        // Visual Reconstruction: 6-second inactivity timer for Immersive Idle Cockpit
-        var lastInteractionTimeMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-        var isIdleCockpit by remember { mutableStateOf(false) }
         var isMusicChromeVisible by remember { mutableStateOf(true) }
 
         LaunchedEffect(lastInteractionTimeMs, activeModule) {
@@ -407,16 +437,21 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                     .background(ObsidianBlack)
                     .padding(innerPadding)
                     .pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                if (event.changes.any { it.pressed }) {
-                                    lastInteractionTimeMs = System.currentTimeMillis()
-                                    if (isIdleCockpit) {
+                        try {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val pressed = event.changes.any { it.pressed }
+                                    if (pressed || pointerDown) {
+                                        lastInteractionTimeMs = SystemClock.elapsedRealtime()
                                         isIdleCockpit = false
                                     }
+                                    pointerDown = pressed
                                 }
                             }
+                        } finally {
+                            // A module/window change can cancel a gesture.
+                            pointerDown = false
                         }
                     }
             ) {
@@ -424,38 +459,25 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                 val isLandscapeWide = isLandscape && (maxWidth >= 480.dp)
                 val compactLandscape = maxHeight < 310.dp || maxWidth < 680.dp
 
-                // Automatically enter Immersive Idle Cockpit after 6s untouched on landscape Drive Cockpit
-                LaunchedEffect(lastInteractionTimeMs, activeModule, isLandscapeWide) {
-                    if (activeModule != AuvionyxModule.DRIVE || !isLandscapeWide) {
-                        isIdleCockpit = false
-                    } else {
-                        val interactionAtStart = lastInteractionTimeMs
-                        delay(6_000L)
-                        if (
-                            lastInteractionTimeMs == interactionAtStart &&
-                            activeModule == AuvionyxModule.DRIVE &&
-                            isLandscapeWide
-                        ) {
-                            isIdleCockpit = true
-                        }
-                    }
-                }
-
                 val continuity = rememberLumaContinuityMotion(isLandscapeWide,
                     !chromeReduced && activeModule != AuvionyxModule.HUD)
                 val moduleSlot = rememberMovableSlot<Pair<Boolean, Boolean>> { (wide, idle) ->
                     ModuleContentRouter(
                         activeModule = activeModule, isLandscapeWide = wide, isIdleCockpit = idle,
                         viewModel = viewModel, onMapsFullscreenChanged = { isMapsFullscreen = it },
+                        onDriveMenuVisibilityChanged = {
+                            driveMenuOpen = it
+                            lastInteractionTimeMs = SystemClock.elapsedRealtime()
+                            if (it) isIdleCockpit = false
+                        },
                         onMusicChromeInteraction = {
-                            lastInteractionTimeMs = System.currentTimeMillis()
+                            lastInteractionTimeMs = SystemClock.elapsedRealtime()
                             isMusicChromeVisible = true
                         }
                     )
                 }
                 Column(modifier = Modifier.fillMaxSize()) {
                     if (isLandscapeWide) {
-                        val cockpitIdleActive = isIdleCockpit && activeModule == AuvionyxModule.DRIVE
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -502,9 +524,9 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                     } else {
                         if (activeModule == AuvionyxModule.DRIVE) {
                             Box(Modifier.fillMaxSize()) {
-                                moduleSlot(false to false)
+                                moduleSlot(false to cockpitIdleActive)
                                 androidx.compose.animation.AnimatedVisibility(
-                                    visible = !isHudMode,
+                                    visible = !isHudMode && !cockpitIdleActive,
                                     modifier = Modifier.align(Alignment.BottomCenter)
                                         .lumaContinuityChrome(continuity, landscape = false),
                                     enter = if (chromeReduced) EnterTransition.None else fadeIn(tween(LumaMotion.StandardDurationMs, easing = LumaMotion.LaminarEasing)) +
@@ -551,6 +573,7 @@ private fun ModuleContentRouter(
     isIdleCockpit: Boolean,
     viewModel: AuvionyxViewModel,
     onMapsFullscreenChanged: (Boolean) -> Unit,
+    onDriveMenuVisibilityChanged: (Boolean) -> Unit,
     onMusicChromeInteraction: () -> Unit,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -596,7 +619,9 @@ private fun ModuleContentRouter(
                 onToggleShuffle = { viewModel.toggleShuffle() },
                 onToggleRepeat = { viewModel.toggleRepeat() },
                 onToggleFavorite = { viewModel.toggleFavorite(it) },
-                onSeek = { viewModel.seekTo(it) }
+                onSeek = { viewModel.seekTo(it) },
+                onSelectDriveLayout = { viewModel.setDriveLayout(it) },
+                onDriveMenuVisibilityChanged = onDriveMenuVisibilityChanged
             )
 
             AuvionyxModule.MAPS -> MapsScreen(
@@ -688,6 +713,7 @@ private fun ModuleContentRouter(
                     telemetry.isLiveGpsActive && telemetry.reliableSpeed && telemetry.speedKmh == 0 &&
                     android.os.SystemClock.elapsedRealtime() - telemetry.speedFixElapsedMillis in 0L..5_000L,
                 onSetDashboardRatio = { viewModel.setDashboardRatio(it) },
+                onSetDriveLayout = { viewModel.setDriveLayout(it) },
                 onSetHudConfig = { viewModel.updateHudConfig(it) },
                 onSetMetricUnits = { viewModel.setMetricUnits(it) },
                 onSetTrafficOverlay = { viewModel.setTrafficOverlay(it) },
