@@ -50,4 +50,15 @@ class CarProjectionPolicyTest {
         assertNull(stale.retainedBearing)
         assertNull(stale.position)
     }
+
+    @Test fun routeMatchingWithoutAcceptedGuidanceSuppressesPreviousEstimates() {
+        val waiting = t.copy(nextTurnInstruction = "Matching current route position", remainingMinutes = 12)
+        val snapshot = CarProjectionPolicy.snapshot(true, false, "Valhalla", location, 1000L, 2000L, waiting, route)
+        assertEquals(location, snapshot.position)
+        assertEquals(route, snapshot.route)
+        assertNull(snapshot.instruction)
+        assertNull(snapshot.eta)
+        assertNull(snapshot.remainingKm)
+        assertNull(snapshot.remainingMinutes)
+    }
 }

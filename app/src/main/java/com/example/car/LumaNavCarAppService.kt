@@ -10,20 +10,13 @@ import androidx.car.app.SessionInfo
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.Distance
-import androidx.car.app.model.DateTimeWithZone
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.Row
 import androidx.car.app.model.SearchTemplate
-import androidx.car.app.navigation.model.Destination
-import androidx.car.app.navigation.model.TravelEstimate
-import androidx.car.app.navigation.model.Trip
 import com.example.data.model.DestinationCandidate
-import java.util.TimeZone
 import kotlinx.coroutines.Job
 import androidx.car.app.model.MessageTemplate
 import androidx.car.app.model.Template
-import androidx.car.app.navigation.NavigationManager
-import androidx.car.app.navigation.NavigationManagerCallback
 import androidx.car.app.navigation.model.NavigationTemplate
 import androidx.car.app.navigation.model.RoutingInfo
 import androidx.car.app.navigation.model.Step
@@ -34,6 +27,8 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.core.cockpit.CarProjectionSnapshot
+import com.example.core.cockpit.HostTripPolicy
+import com.example.core.cockpit.HostTripUpdate
 import com.example.core.cockpit.NavigationFramingPolicy
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -45,14 +40,34 @@ class LumaNavCarAppService : CarAppService() {
     override fun onCreateSession(sessionInfo: SessionInfo): Session = object : Session() {
         private var screen: ProjectionScreen? = null
         private val lease = Any()
+        private var tripPublisher: HostTripPublisher? = null
         override fun onCreateScreen(intent: Intent): Screen {
-            PhoneNavigationOwner.acquire(carContext.applicationContext as android.app.Application, lease)
-            lifecycle.addObserver(object : DefaultLifecycleObserver {
-                override fun onDestroy(owner: LifecycleOwner) {
-                    PhoneNavigationOwner.release(lease)
-                    owner.lifecycle.removeObserver(this)
+            if (tripPublisher == null) {
+                PhoneNavigationOwner.acquire(carContext.applicationContext as android.app.Application, lease)
+                val publisher = HostTripPublisher(carContext)
+                tripPublisher = publisher
+                lifecycle.addObserver(object : DefaultLifecycleObserver {
+                    override fun onDestroy(owner: LifecycleOwner) {
+                        publisher.close()
+                        PhoneNavigationOwner.release(lease)
+                        tripPublisher = null
+                        screen = null
+                        owner.lifecycle.removeObserver(this)
+                    }
+                })
+                // A car's cluster may still need navigation while its main display
+                // shows music or another app. Only the map renderer follows visibility.
+                lifecycleScope.launch {
+                    lifecycle.repeatOnLifecycle(Lifecycle.State.CREATED) {
+                        while (true) {
+                            val snapshot = PhoneNavigationOwner.snapshot()
+                            publisher.update(snapshot)
+                            screen?.updateWhenVisible(snapshot)
+                            delay(1000L)
+                        }
+                    }
                 }
-            })
+            }
             return ProjectionScreen(carContext).also { screen = it }
         }
         override fun onCarConfigurationChanged(newConfiguration: Configuration) {
@@ -64,89 +79,48 @@ class LumaNavCarAppService : CarAppService() {
 
 private class ProjectionScreen(context: CarContext) : Screen(context) {
     private val renderer = HostMapRenderer(carContext, lifecycle)
-    private val manager = carContext.getCarService(NavigationManager::class.java)
     private var latest: CarProjectionSnapshot? = null
-    private var hostStarted = false
     private var templateKey: List<Any?>? = null
-    private var tripKey: List<Any?>? = null
     private var searchOpen = false
     private var searchJob: Job? = null
     private var searchResults: List<DestinationCandidate> = emptyList()
     private var searchLoading = false
     init {
-        manager.setNavigationManagerCallback(object : NavigationManagerCallback {
-            override fun onStopNavigation() = PhoneNavigationOwner.stopNative()
-        })
         lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                updateWhenVisible(PhoneNavigationOwner.snapshot())
+            }
             override fun onStop(owner: LifecycleOwner) {
-                endHostNavigation()
+                latest = null
                 searchJob?.cancel()
                 searchOpen = false
                 searchLoading = false
                 searchResults = emptyList()
                 templateKey = null
-                tripKey = null
             }
-            override fun onDestroy(owner: LifecycleOwner) { endHostNavigation() }
         })
-        lifecycleScope.launch {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                while (true) {
-                    val snapshot = PhoneNavigationOwner.snapshot()
-                    latest = snapshot
-                    renderer.update(snapshot)
-                    // Never claim native navigation ownership for an external app's notification.
-                    val native = snapshot?.navigating == true && snapshot.route.size >= 2
-                    if (native && !hostStarted) {
-                        runCatching { manager.navigationStarted() }.onSuccess { hostStarted = true }
-                    } else if (!native) endHostNavigation()
-                    if (native && hostStarted && snapshot != null) syncTrip(snapshot)
-                    val parked = PhoneNavigationOwner.canSearch()
-                    if (searchOpen && !parked) {
-                        searchJob?.cancel()
-                        searchOpen = false
-                        searchLoading = false
-                        searchResults = emptyList()
-                    }
-                    val key = listOf(snapshot != null, native, snapshot?.instruction, snapshot?.turnDistance,
-                        snapshot?.position != null, snapshot?.source, snapshot?.remainingKm,
-                        snapshot?.remainingMinutes, snapshot?.destinationName, parked, searchOpen,
-                        PhoneNavigationOwner.locationAuthorized())
-                    if (key != templateKey) {
-                        templateKey = key
-                        invalidate()
-                    }
-                    delay(1000L)
-                }
-            }
-        }
-    }
-    private fun endHostNavigation() {
-        if (hostStarted) {
-            runCatching { manager.navigationEnded() }
-            hostStarted = false
-        }
-        tripKey = null
     }
 
-    private fun estimate(state: CarProjectionSnapshot): TravelEstimate? {
-        val km = state.remainingKm ?: return null
-        val minutes = state.remainingMinutes ?: return null
-        if (state.route.size < 2 || state.position == null || !km.isFinite() || km <= 0f ||
-            minutes !in 1..10080) return null
-        return TravelEstimate.Builder(Distance.create(km.toDouble(), Distance.UNIT_KILOMETERS_P1),
-            DateTimeWithZone.create(System.currentTimeMillis() + minutes * 60_000L, TimeZone.getDefault()))
-            .setRemainingTimeSeconds(minutes * 60L).build()
-    }
-
-    private fun syncTrip(state: CarProjectionSnapshot) {
-        val name = state.destinationName?.takeIf { it.isNotBlank() } ?: return
-        val estimate = estimate(state) ?: return
-        val key = listOf(name, state.remainingKm?.let { (it * 10).toInt() }, state.remainingMinutes)
-        if (tripKey == key) return
-        runCatching { manager.updateTrip(Trip.Builder()
-            .addDestination(Destination.Builder().setName(name).build(), estimate).build()) }
-            .onSuccess { tripKey = key }
+    fun updateWhenVisible(snapshot: CarProjectionSnapshot?) {
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        latest = snapshot
+        renderer.update(snapshot)
+        val native = snapshot?.navigating == true && snapshot.route.size >= 2
+        val parked = PhoneNavigationOwner.canSearch()
+        if (searchOpen && !parked) {
+            searchJob?.cancel()
+            searchOpen = false
+            searchLoading = false
+            searchResults = emptyList()
+        }
+        val key = listOf(snapshot != null, native, snapshot?.instruction, snapshot?.turnDistance,
+            snapshot?.position != null, snapshot?.source, snapshot?.remainingKm,
+            snapshot?.remainingMinutes, snapshot?.eta, snapshot?.destinationName, parked, searchOpen,
+            PhoneNavigationOwner.locationAuthorized())
+        if (key != templateKey) {
+            templateKey = key
+            invalidate()
+        }
     }
 
     private fun searchTemplate(): Template {
@@ -220,7 +194,10 @@ private class ProjectionScreen(context: CarContext) : Screen(context) {
                 .setOnClickListener { PhoneNavigationOwner.stopNative() }.build())
         val builder = NavigationTemplate.Builder().setActionStrip(actions.build())
         if (carContext.carAppApiLevel >= 2) builder.setMapActionStrip(ActionStrip.Builder().addAction(Action.PAN).build())
-        estimate(snapshot)?.let { builder.setDestinationTravelEstimate(it) }
+        val tripPlan = HostTripPolicy.resolve(snapshot)
+        (tripPlan as? HostTripUpdate.Estimate)?.let {
+            builder.setDestinationTravelEstimate(it.toTravelEstimate())
+        }
         val instruction = snapshot.instruction
         val meters = NavigationFramingPolicy.distanceMeters(snapshot.turnDistance)
         if (snapshot.navigating && snapshot.position != null && snapshot.route.size >= 2 &&
@@ -228,6 +205,8 @@ private class ProjectionScreen(context: CarContext) : Screen(context) {
             builder.setNavigationInfo(RoutingInfo.Builder()
                 .setCurrentStep(Step.Builder(instruction).build(),
                     Distance.create(meters, Distance.UNIT_METERS)).build())
+        } else if (tripPlan == HostTripUpdate.Loading) {
+            builder.setNavigationInfo(RoutingInfo.Builder().setLoading(true).build())
         }
         return builder.build()
     }

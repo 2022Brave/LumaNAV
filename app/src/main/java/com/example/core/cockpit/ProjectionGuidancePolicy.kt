@@ -16,6 +16,9 @@ internal object ProjectionGuidancePolicy {
         if (!external && instruction.equals("Waiting for GPS fix", true)) {
             return Presentation(false, null, "WAITING FOR GPS")
         }
+        if (!external && instruction.equals("Matching current route position", true)) {
+            return Presentation(false, null, "MATCHING ROUTE POSITION")
+        }
         if (!external && instruction.equals("Rechecking route position", true)) {
             val status = when {
                 source.equals("Rerouting", true) -> "CALCULATING NEW ROUTE"
