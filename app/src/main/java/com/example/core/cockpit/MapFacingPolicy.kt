@@ -11,6 +11,11 @@ internal object MapFacingPolicy {
         last != null -> Facing(last.mod(360), "LAST HEADING")
         else -> Facing(null, "HEADING UNAVAILABLE")
     }
+    // A course describes the vehicle. A compass describes the device and is
+    // useful only before the first measured course of a live session.
+    fun marker(live: Boolean, course: Int?, retained: Int?, facing: Int): Int? =
+        if (live) (course ?: retained ?: facing).mod(360) else null
+
     fun display(facing: Facing): String {
         val degrees = facing.degrees ?: return "UNAVAILABLE"
         val compass = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")

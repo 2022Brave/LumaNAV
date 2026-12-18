@@ -16,4 +16,10 @@ class MapFacingPolicyTest {
         assertEquals(0, MapFacingPolicy.smooth(355,8))
         assertEquals(270, MapFacingPolicy.smooth(null,-90))
     }
+    @Test fun markerSurvivesStopsButClearsOnFixLoss() {
+        assertEquals(90, MapFacingPolicy.marker(true, 90, 45, 10))
+        assertEquals(45, MapFacingPolicy.marker(true, null, 45, 10))
+        assertEquals(350, MapFacingPolicy.marker(true, null, null, -10))
+        assertEquals(null, MapFacingPolicy.marker(false, 90, 45, 10))
+    }
 }

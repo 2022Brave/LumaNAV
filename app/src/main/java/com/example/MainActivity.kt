@@ -253,10 +253,9 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
         dismissedUpdateVersion != updateState.latestCode
     var lastInteractionTimeMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var pointerDown by remember { mutableStateOf(false) }
-    var driveMenuOpen by remember { mutableStateOf(false) }
     var isIdleCockpit by remember { mutableStateOf(false) }
     val idleEligible = DriveImmersionPolicy.eligible(activeModule == AuvionyxModule.DRIVE,
-        showBootSplash, pointerDown, driveMenuOpen || updateDialogVisible)
+        showBootSplash, pointerDown, updateDialogVisible)
     val cockpitIdleActive = isIdleCockpit && idleEligible
 
     // One foreground-only timer for every layout and orientation. Start after
@@ -465,11 +464,6 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
                     ModuleContentRouter(
                         activeModule = activeModule, isLandscapeWide = wide, isIdleCockpit = idle,
                         viewModel = viewModel, onMapsFullscreenChanged = { isMapsFullscreen = it },
-                        onDriveMenuVisibilityChanged = {
-                            driveMenuOpen = it
-                            lastInteractionTimeMs = SystemClock.elapsedRealtime()
-                            if (it) isIdleCockpit = false
-                        },
                         onMusicChromeInteraction = {
                             lastInteractionTimeMs = SystemClock.elapsedRealtime()
                             isMusicChromeVisible = true
@@ -573,7 +567,6 @@ private fun ModuleContentRouter(
     isIdleCockpit: Boolean,
     viewModel: AuvionyxViewModel,
     onMapsFullscreenChanged: (Boolean) -> Unit,
-    onDriveMenuVisibilityChanged: (Boolean) -> Unit,
     onMusicChromeInteraction: () -> Unit,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -607,21 +600,10 @@ private fun ModuleContentRouter(
                 telemetry = telemetry,
                 mediaState = mediaState,
                 mapsPulse = mapsPulse,
-                notificationAccessGranted = permissions.notificationAccessGranted,
-                onSelectRatio = { viewModel.setDashboardRatio(it) },
                 onSelectModule = { viewModel.navigateTo(it) },
-                onSelectMarker = { viewModel.selectMarker(it) },
-                onToggleTraffic = { viewModel.setTrafficOverlay(!settings.showTrafficOverlay) },
-                onToggleSatellite = { viewModel.setSatelliteGrid(!settings.showSatelliteGrid) },
                 onPlayPause = { viewModel.togglePlayPause() },
                 onNextTrack = { viewModel.nextTrack() },
                 onPrevTrack = { viewModel.previousTrack() },
-                onToggleShuffle = { viewModel.toggleShuffle() },
-                onToggleRepeat = { viewModel.toggleRepeat() },
-                onToggleFavorite = { viewModel.toggleFavorite(it) },
-                onSeek = { viewModel.seekTo(it) },
-                onSelectDriveLayout = { viewModel.setDriveLayout(it) },
-                onDriveMenuVisibilityChanged = onDriveMenuVisibilityChanged
             )
 
             AuvionyxModule.MAPS -> MapsScreen(
@@ -713,7 +695,6 @@ private fun ModuleContentRouter(
                     telemetry.isLiveGpsActive && telemetry.reliableSpeed && telemetry.speedKmh == 0 &&
                     android.os.SystemClock.elapsedRealtime() - telemetry.speedFixElapsedMillis in 0L..5_000L,
                 onSetDashboardRatio = { viewModel.setDashboardRatio(it) },
-                onSetDriveLayout = { viewModel.setDriveLayout(it) },
                 onSetHudConfig = { viewModel.updateHudConfig(it) },
                 onSetMetricUnits = { viewModel.setMetricUnits(it) },
                 onSetTrafficOverlay = { viewModel.setTrafficOverlay(it) },

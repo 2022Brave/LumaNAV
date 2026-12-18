@@ -962,7 +962,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                     retryExistingRoute = false
                                     if (_mapsPulse.value.resumeDestination != null) saveJourney(JourneyPhase.PIT_STOP_REACHED) else discardJourney()
                                     _telemetry.update { it.copy(remainingDistanceKm = 0f, remainingMinutes = 0,
-                                        journeyProgress = 1f, nextTurnDistanceLabel = "--", nextTurnInstruction = "Destination reached") }
+                                        journeyProgress = 1f, nextTurnDistanceLabel = "--", nextTurnInstruction = "Destination reached", nextTurnLanes = emptyList(), etaTimeLabel = "--:--", speedLimitKmh = null) }
                                 }
                             }
                             if (guidance == null) _telemetry.update { it.copy(
@@ -987,6 +987,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                 offRouteGuard.shouldReroute(match.distanceToRouteMeters, reading.accuracyMeters, now,
                                     progressMismatch = directionConflict || (tracker != null && guidance == null))) {
                                 retryExistingRoute = true
+                                _mapsPulse.update { it.copy(navigationSourceLabel = "Rerouting") }
                                 routeState.confirmedDestination?.let { computeOsrmRouteToDestination(it) }
                             }
                         } else if (match == null) {
@@ -1525,7 +1526,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 preparedRoute = geometry
                 navigationProgress = NavigationProgressTracker(liveRoute.distanceKm * 1000.0, liveRoute.durationMinutes, liveRoute.maneuvers, now)
                 // A successful new route is new evidence. The provider retry policy
-                // still enforces its 15-second request floor; do not retain the old
+                // still limits subsequent requests; do not retain the old
                 // route's separate 45-second reroute cooldown.
                 offRouteGuard.resetForNewJourney()
                 _mapsPulse.update { it.copy(routePolylineGeo = liveRoute.polylinePoints, routeProgressFraction = 0.0, routes = cards, isNavigating = true, routeOffline = false, mapsServiceState = ServiceAvailabilityState.LIVE, navigationSourceLabel = "LumaNAV · ${liveRoute.routingProvider}", destinationSearchMessage = "Route ready · " + routeDistanceKm + " km · " + liveRoute.durationMinutes + " min" + if (preferences.hasAvoidance) " · Avoidance preferred, not guaranteed" else "") }
@@ -1655,9 +1656,6 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { prefsRepo.setPerformanceProfile(profile) }
     }
 
-    fun setDriveLayout(style: com.example.data.model.DriveLayoutStyle) {
-        viewModelScope.launch { prefsRepo.setDriveLayout(style) }
-    }
 
     fun setDashboardRatio(ratio: DashboardSplitRatio) {
         viewModelScope.launch { prefsRepo.setDashboardRatio(ratio) }

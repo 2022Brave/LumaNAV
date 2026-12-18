@@ -3,6 +3,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RouteRetryPolicyTest {
+    @Test fun allowsConfirmedEarlyWrongTurnAfterSuccess() {
+        val policy = RouteRetryPolicy()
+        policy.succeeded(1000)
+        assertFalse(policy.tryStart(4999))
+        assertTrue(policy.tryStart(5000))
+        assertFalse(policy.tryStart(5001))
+    }
+
     @Test fun backsOffAndCapsRetries() {
         val policy = RouteRetryPolicy()
         assertTrue(policy.tryStart(0))

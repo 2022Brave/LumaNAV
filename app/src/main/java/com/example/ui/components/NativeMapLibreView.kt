@@ -196,17 +196,12 @@ fun NativeMapLibreView(
     var cameraFollowEnabled by remember(mapView) { mutableStateOf(true) }
     var gestureEpoch by remember(mapView) { mutableStateOf(0) }
     var retainedMarkerBearing by remember(mapView) { mutableStateOf<Int?>(null) }
-    // Only retain an already measured course for brief missing-bearing gaps.
-    // A stale position clears it immediately; no extrapolation of location.
     LaunchedEffect(livePosition, travelBearing, mapView) {
         if (!livePosition) retainedMarkerBearing = null
         else if (travelBearing != null) retainedMarkerBearing = travelBearing
-        else {
-            delay(2500L)
-            retainedMarkerBearing = null
-        }
     }
-    val markerBearing = if (livePosition) travelBearing ?: retainedMarkerBearing else null
+    val markerBearing = com.example.core.cockpit.MapFacingPolicy.marker(
+        livePosition, travelBearing, retainedMarkerBearing, facing.degrees ?: cameraHeading)
     var retryToken by remember(mapView) { mutableStateOf(0) }
     var hasCenteredOnFix by remember(mapView) { mutableStateOf(false) }
     var resumeEpoch by remember(mapView) { mutableStateOf(0) }
@@ -295,6 +290,14 @@ fun NativeMapLibreView(
         if (locked) {
             cameraPolicy.reset()
             cameraPacing.reset()
+            cameraFollowEnabled = true
+            resumeEpoch++
+        }
+    }
+    // A new route supersedes a pan or an imported-track overview, even at a stop.
+    LaunchedEffect(navigating, routePoints, mapView) {
+        if (navigating) {
+            cameraPolicy.reset()
             cameraFollowEnabled = true
             resumeEpoch++
         }
@@ -440,19 +443,22 @@ fun NativeMapLibreView(
                     style.addLayer(
                         CircleLayer(POSITION_LAYER_ID, POSITION_SOURCE_ID).withProperties(
                             circleRadius(if (ambientMode) 8.5f else if (wireframeMode) 10f else 10.5f),
-                            circleColor("#00D9F5"),
+                            visibility(Property.NONE),
+                            circleColor("#89949B"),
                             circleStrokeColor("#FFFFFF"),
                             circleStrokeWidth(2.2f)
                         )
                     )
                 }
-                // Use a real travel bearing only; the circle is the fallback.
+                // Keep a neutral last-position circle only for stale fixes or a failed symbol layer.
                 runCatching {
-                    val bitmap = createVehicleMarker(compact = ambientMode || wireframeMode || experimentalPreview, context = context.applicationContext)
+                    val bitmap = runCatching {
+                        createVehicleMarker(compact = ambientMode || wireframeMode || experimentalPreview, context = context.applicationContext)
+                    }.getOrElse { createVehicleMarker(compact = true) }
                     style.addImage("lumanav-bearing-arrow", bitmap)
                     style.addLayer(SymbolLayer("lumanav-bearing-layer", POSITION_SOURCE_ID).withProperties(
                         org.maplibre.android.style.layers.PropertyFactory.iconImage("lumanav-bearing-arrow"),
-                        org.maplibre.android.style.layers.PropertyFactory.iconSize(if (ambientMode) 1.30f else if (wireframeMode) 1.50f else 1.20f),
+                        org.maplibre.android.style.layers.PropertyFactory.iconSize(if (ambientMode) 1.05f else if (wireframeMode) 1.15f else .92f),
                         org.maplibre.android.style.layers.PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
                         org.maplibre.android.style.layers.PropertyFactory.iconRotate(Expression.get("bearing")),
                         org.maplibre.android.style.layers.PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
@@ -577,6 +583,7 @@ fun NativeMapLibreView(
 
     // Prepare the route once per replacement, then trim only from the accepted
     // along-route fraction. No new GPS matching, per-frame loop, or style reload.
+    var routeGeometry by remember(routePoints) { mutableStateOf<com.example.data.maps.PreparedRoute?>(null) }
     val latestRouteRenderState by rememberUpdatedState(routePoints to routeProgressFraction)
     LaunchedEffect(loadedStyle, routePoints) {
         val style = loadedStyle ?: return@LaunchedEffect
@@ -587,6 +594,7 @@ fun NativeMapLibreView(
         val prepared = withContext(Dispatchers.Default) {
             com.example.data.maps.RouteMatcher.prepare(routePoints)
         } ?: return@LaunchedEffect
+        routeGeometry = prepared
         snapshotFlow { latestRouteRenderState }.collectLatest { (geometry, fraction) ->
             if (geometry != routePoints) return@collectLatest
             val features = withContext(Dispatchers.Default) {
@@ -649,11 +657,23 @@ fun NativeMapLibreView(
         }
     }
 
-    LaunchedEffect(loadedStyle, currentLocation, markerBearing, livePosition) {
+    // Display-only correction. Never feed this point back into routing or arrival.
+    val markerLocation = remember(currentLocation, routeGeometry, routeProgressFraction, navigating, livePosition) {
+        val raw = currentLocation
+        val geometry = routeGeometry
+        if (raw != null && geometry != null && navigating && livePosition &&
+            routeProgressFraction in 0.0..1.0 && routeProgressFraction > 0.0) {
+            val snapped = geometry.pointAtFraction(routeProgressFraction)
+            val delta = com.example.data.maps.DestinationSearchRepository.distanceMeters(
+                raw.first, raw.second, snapped.first, snapped.second)
+            if (delta in 0.0..8.0) snapped else raw
+        } else raw
+    }
+    LaunchedEffect(loadedStyle, markerLocation, markerBearing, livePosition) {
         val style = loadedStyle ?: return@LaunchedEffect
         if (mapLifecycle.isDestroyed) return@LaunchedEffect
         val positionSource = style.getSourceAs<GeoJsonSource>(POSITION_SOURCE_ID)
-        positionSource?.setGeoJson(currentLocation?.takeIf { (latitude, longitude) ->
+        positionSource?.setGeoJson(markerLocation?.takeIf { (latitude, longitude) ->
             latitude.isFinite() && longitude.isFinite() && latitude in -90.0..90.0 && longitude in -180.0..180.0
         }?.let { (latitude, longitude) ->
             val feature = Feature.fromGeometry(Point.fromLngLat(longitude, latitude))
@@ -661,11 +681,11 @@ fun NativeMapLibreView(
             FeatureCollection.fromFeatures(arrayOf(feature))
         } ?: emptyFeatureCollection())
     }
-    LaunchedEffect(loadedStyle, markerBearing, livePosition) {
+    LaunchedEffect(loadedStyle, livePosition) {
         val style = loadedStyle ?: return@LaunchedEffect
         if (mapLifecycle.isDestroyed) return@LaunchedEffect
         val arrow = style.getLayerAs<SymbolLayer>("lumanav-bearing-layer")
-        val showArrow = livePosition && markerBearing != null && arrow != null
+        val showArrow = livePosition && arrow != null
         arrow?.setProperties(visibility(if (showArrow) Property.VISIBLE else Property.NONE))
         style.getLayerAs<CircleLayer>(POSITION_LAYER_ID)?.setProperties(
             visibility(if (showArrow) Property.NONE else Property.VISIBLE),
