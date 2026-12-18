@@ -1,9 +1,9 @@
 {
-  "versionCode": 179761365,
-  "versionName": "3.4.0",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-50345600731/LumaNAV-dev-3.4.0.apk",
-  "notes": "# What's New in This Update\n\n- Test marker snap limits and exclude completed routes\n\n- Make Glass the only Drive layout, retain live arrows and restore fullscreen guidance and early rerouting\n\n- Unify six-second immersive Drive mode across all layouts and orientations\n\n- Add five adaptive Drive cockpit layouts, persistent visual selector and Luma continuity switching\n\n- Improve dense-road navigation evidence, road attribute retries, external media and host thermal cadence\n\n- Share accepted route glow with Android Auto and refine thermal frame budgets\n\n- Highlight only verified remaining navigation route with shared adaptive cyan glow\n\n- Fit three-digit HUD gauge, widen expressway framing and compact offline status\n\n- Retire car geometry and replace it with original Blender navigation arrow\n\n- Restore driving camera follow, stabilize marker and refine compact instrument layouts",
-  "commit": "cac9897376a8d9cf9d1446fd8b4be14d8efeb986",
+  "versionCode": 179761420,
+  "versionName": "3.4.1",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-50347406084/LumaNAV-dev-3.4.1.apk",
+  "notes": "# What's New in This Update\n\n- Keep close turns visible, preserve roundabout exits and guard against premature arrival\n\n- Test marker snap limits and exclude completed routes\n\n- Make Glass the only Drive layout, retain live arrows and restore fullscreen guidance and early rerouting\n\n- Unify six-second immersive Drive mode across all layouts and orientations\n\n- Add five adaptive Drive cockpit layouts, persistent visual selector and Luma continuity switching\n\n- Improve dense-road navigation evidence, road attribute retries, external media and host thermal cadence\n\n- Share accepted route glow with Android Auto and refine thermal frame budgets\n\n- Highlight only verified remaining navigation route with shared adaptive cyan glow\n\n- Fit three-digit HUD gauge, widen expressway framing and compact offline status\n\n- Retire car geometry and replace it with original Blender navigation arrow",
+  "commit": "a2aa3d2277b4e82ad83b3cc4a4c029344fb3cbb5",
   "channel": "development",
-  "buildNumber": "846"
+  "buildNumber": "848"
 }
