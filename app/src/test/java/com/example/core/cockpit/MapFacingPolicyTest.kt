@@ -16,6 +16,13 @@ class MapFacingPolicyTest {
         assertEquals(0, MapFacingPolicy.smooth(355,8))
         assertEquals(270, MapFacingPolicy.smooth(null,-90))
     }
+    @Test fun snapOnlyToNearbyAcceptedProgress() {
+        assertTrue(MapFacingPolicy.canSnap(.3, 8.0))
+        assertFalse(MapFacingPolicy.canSnap(.3, 8.1))
+        assertFalse(MapFacingPolicy.canSnap(.3, Double.NaN))
+        assertFalse(MapFacingPolicy.canSnap(0.0, 1.0))
+        assertFalse(MapFacingPolicy.canSnap(1.0, 1.0))
+    }
     @Test fun markerSurvivesStopsButClearsOnFixLoss() {
         assertEquals(90, MapFacingPolicy.marker(true, 90, 45, 10))
         assertEquals(45, MapFacingPolicy.marker(true, null, 45, 10))

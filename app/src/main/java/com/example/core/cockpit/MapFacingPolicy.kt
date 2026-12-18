@@ -16,6 +16,9 @@ internal object MapFacingPolicy {
     fun marker(live: Boolean, course: Int?, retained: Int?, facing: Int): Int? =
         if (live) (course ?: retained ?: facing).mod(360) else null
 
+    fun canSnap(progress: Double, offsetMeters: Double): Boolean =
+        progress > 0.0 && progress < 1.0 && offsetMeters in 0.0..8.0
+
     fun display(facing: Facing): String {
         val degrees = facing.degrees ?: return "UNAVAILABLE"
         val compass = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")

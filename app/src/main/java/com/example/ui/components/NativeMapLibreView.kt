@@ -666,7 +666,7 @@ fun NativeMapLibreView(
             val snapped = geometry.pointAtFraction(routeProgressFraction)
             val delta = com.example.data.maps.DestinationSearchRepository.distanceMeters(
                 raw.first, raw.second, snapped.first, snapped.second)
-            if (delta in 0.0..8.0) snapped else raw
+            if (com.example.core.cockpit.MapFacingPolicy.canSnap(routeProgressFraction, delta)) snapped else raw
         } else raw
     }
     LaunchedEffect(loadedStyle, markerLocation, markerBearing, livePosition) {
