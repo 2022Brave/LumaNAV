@@ -16,4 +16,17 @@ internal class RouteRejoinEvidence {
         return true
     }
     fun reset() { first = null }
+
+    companion object {
+        /** Passing close to the old route is insufficient on parallel or stacked roads.
+         * A moving, course-aligned, accurate match is necessary to cancel a queued retry.
+         * This does not claim to identify road level or lane.
+         */
+        fun hasDirectionalMatch(match: RouteMatch, accuracy: Float?, reliableSpeedKmh: Int?): Boolean =
+            accuracy != null && accuracy.isFinite() && accuracy in 0f..15f &&
+                reliableSpeedKmh != null && reliableSpeedKmh in 12..300 &&
+                match.distanceToRouteMeters.isFinite() &&
+                match.distanceToRouteMeters in 0.0..maxOf(12.0, accuracy.toDouble()) &&
+                match.headingErrorDegrees?.let { it.isFinite() && it in 0.0..60.0 } == true
+    }
 }

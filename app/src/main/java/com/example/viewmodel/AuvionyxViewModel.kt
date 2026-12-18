@@ -985,9 +985,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             val rejoined = routeRejoinEvidence.observe(
                                 retryExistingRoute && routeJob?.isActive != true &&
                                     guidance != null && !guidance.arrived && !directionConflict &&
-                                    (reading.accuracyMeters ?: Float.MAX_VALUE) in 0f..15f &&
-                                    match.distanceToRouteMeters <= maxOf(12.0, (reading.accuracyMeters ?: 15f).toDouble()) &&
-                                    (match.headingErrorDegrees ?: 0.0) <= 60.0, now)
+                                    com.example.data.maps.RouteRejoinEvidence.hasDirectionalMatch(match,
+                                        reading.accuracyMeters, reading.speedKmh.takeIf { reading.reliableSpeed }), now)
                             if (rejoined) {
                                 retryExistingRoute = false
                                 routeRetry.reset()
@@ -1475,7 +1474,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             _mapsPulse.update { it.copy(routeOffline = true, navigationSourceLabel = if (it.isNavigating) "Offline · retained route" else "Offline · waiting for connection", destinationSearchMessage = "Internet unavailable. Journey retained; routing resumes when connected.") }
             return
         }
-        if (!routeRetry.tryStart(now)) return
+        if (!routeRetry.tryStart(now, reconnected = _mapsPulse.value.routeOffline)) return
         routeJob = viewModelScope.launch {
             val retainingRoute = _mapsPulse.value.isNavigating && _mapsPulse.value.routePolylineGeo.size >= 2
             val preferences = settings.value.routingPreferences
@@ -1504,19 +1503,25 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 val responsePosition = _mapsPulse.value.currentLatLon
                 val responseAge = lastTrustedFixElapsed?.let { SystemClock.elapsedRealtime() - it } ?: Long.MAX_VALUE
                 val responseAccuracy = _telemetry.value.gpsAccuracyMeters
-                if (responsePosition != null && _telemetry.value.isLiveGpsActive && !_telemetry.value.isLocationFallback &&
-                    isTrustedNavigationFix(true, responseAge, responseAccuracy)) {
-                    val moved = DestinationSearchRepository.distanceMeters(currentGeo.first, currentGeo.second,
-                        responsePosition.first, responsePosition.second)
-                    if (com.example.data.maps.RouteResponseFreshness.reject(moved,
-                        geometry.match(responsePosition.first, responsePosition.second)?.distanceToRouteMeters, responseAccuracy)) {
-                        routeRetry.failed(SystemClock.elapsedRealtime())
-                        retryExistingRoute = retainingRoute
-                        _mapsPulse.update { it.copy(navigationSourceLabel = "Refreshing route from current position",
-                            destinationSearchMessage = "Vehicle moved during route calculation · retrying") }
-                        return@launch
-                    }
+                val responseTrusted = responsePosition != null && _telemetry.value.isLiveGpsActive &&
+                    !_telemetry.value.isLocationFallback && isTrustedNavigationFix(true, responseAge, responseAccuracy)
+                val responseDisplacement = responsePosition?.takeIf { responseTrusted }?.let {
+                    DestinationSearchRepository.distanceMeters(currentGeo.first, currentGeo.second, it.first, it.second)
                 }
+                val responseCrossTrack = responsePosition?.takeIf { responseTrusted }?.let {
+                    geometry.match(it.first, it.second)?.distanceToRouteMeters
+                }
+                if (responseDisplacement != null && com.example.data.maps.RouteResponseFreshness.reject(
+                        responseDisplacement, responseCrossTrack, responseAccuracy)) {
+                    routeRetry.failed(SystemClock.elapsedRealtime())
+                    retryExistingRoute = retainingRoute
+                    _mapsPulse.update { it.copy(navigationSourceLabel = "Refreshing route from current position",
+                        destinationSearchMessage = "Vehicle moved during route calculation · retrying") }
+                    return@launch
+                }
+                val startGuidanceCurrent = com.example.data.maps.RouteResponseFreshness.canUseStartGuidance(
+                    responseTrusted, responseDisplacement, responseCrossTrack, responseAccuracy)
+                val waitingForPosition = if (responseTrusted) "Matching current route position" else "Waiting for GPS fix"
                 // Both provider parsers return kilometres; magnitude is not a unit indicator.
                 val routeDistanceKm = liveRoute.distanceKm
                 val offer = com.example.data.maps.RouteChoiceOffer(currentGeo, now, preferences,
@@ -1539,8 +1544,23 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 // still limits subsequent requests; do not retain the old
                 // route's separate 45-second reroute cooldown.
                 offRouteGuard.resetForNewJourney()
-                _mapsPulse.update { it.copy(routePolylineGeo = liveRoute.polylinePoints, routeProgressFraction = 0.0, routes = cards, isNavigating = true, routeOffline = false, mapsServiceState = ServiceAvailabilityState.LIVE, navigationSourceLabel = "LumaNAV · ${liveRoute.routingProvider}", destinationSearchMessage = "Route ready · " + routeDistanceKm + " km · " + liveRoute.durationMinutes + " min" + if (preferences.hasAvoidance) " · Avoidance preferred, not guaranteed" else "") }
-                _telemetry.update { it.copy(nextTurnDistanceLabel = liveRoute.nextTurnDistanceLabel, nextTurnRoad = liveRoute.nextTurnRoad, nextTurnInstruction = liveRoute.nextTurnInstruction, nextTurnLanes = emptyList(), speedLimitKmh = null, remainingDistanceKm = routeDistanceKm, remainingMinutes = liveRoute.durationMinutes, etaTimeLabel = liveRoute.etaTimeLabel, journeyProgress = 0f) }
+                val routeReadyMessage = if (startGuidanceCurrent)
+                    "Route ready · " + routeDistanceKm + " km · " + liveRoute.durationMinutes + " min"
+                else "Route ready · guidance follows GPS"
+                _mapsPulse.update { it.copy(routePolylineGeo = liveRoute.polylinePoints, routeProgressFraction = 0.0,
+                    routes = cards, isNavigating = true, routeOffline = false, mapsServiceState = ServiceAvailabilityState.LIVE,
+                    navigationSourceLabel = "LumaNAV · ${liveRoute.routingProvider}",
+                    destinationSearchMessage = routeReadyMessage + if (preferences.hasAvoidance) " · Avoidance preferred, not guaranteed" else "") }
+                // A route response may arrive while GPS is suspended, or after driving
+                // several junctions. Keep its geometry, but not obsolete instructions or ETA.
+                _telemetry.update { it.copy(
+                    nextTurnDistanceLabel = if (startGuidanceCurrent) liveRoute.nextTurnDistanceLabel else "--",
+                    nextTurnRoad = if (startGuidanceCurrent) liveRoute.nextTurnRoad else "",
+                    nextTurnInstruction = if (startGuidanceCurrent) liveRoute.nextTurnInstruction else waitingForPosition,
+                    nextTurnLanes = emptyList(), speedLimitKmh = null,
+                    remainingDistanceKm = if (startGuidanceCurrent) routeDistanceKm else 0f,
+                    remainingMinutes = if (startGuidanceCurrent) liveRoute.durationMinutes else 0,
+                    etaTimeLabel = if (startGuidanceCurrent) liveRoute.etaTimeLabel else "--:--", journeyProgress = 0f) }
                 loadRoadLimits(liveRoute, geometry)
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
