@@ -1,9 +1,9 @@
 {
-  "versionCode": 179763459,
-  "versionName": "3.4.3",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-50405870524/LumaNAV-dev-3.4.3.apk",
-  "notes": "# What's New in This Update\n\n- Guard delayed route guidance, require directional route rejoin and expedite network recovery\n\n- Retain vehicle heading across renderers, expire stale GPS and constrain route jumps with measured motion\n\n- Keep close turns visible, preserve roundabout exits and guard against premature arrival\n\n- Test marker snap limits and exclude completed routes\n\n- Make Glass the only Drive layout, retain live arrows and restore fullscreen guidance and early rerouting\n\n- Unify six-second immersive Drive mode across all layouts and orientations\n\n- Add five adaptive Drive cockpit layouts, persistent visual selector and Luma continuity switching\n\n- Improve dense-road navigation evidence, road attribute retries, external media and host thermal cadence\n\n- Share accepted route glow with Android Auto and refine thermal frame budgets\n\n- Highlight only verified remaining navigation route with shared adaptive cyan glow",
-  "commit": "1f5c8adf0591549123ca3b268ca64480a6a1242b",
+  "versionCode": 179763648,
+  "versionName": "3.4.4",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-50410392706/LumaNAV-dev-3.4.4.apk",
+  "notes": "# What's New in This Update\n\n- Keep Android Auto trip ownership session-scoped and clear stale cluster estimates\n\n- Guard delayed route guidance, require directional route rejoin and expedite network recovery\n\n- Retain vehicle heading across renderers, expire stale GPS and constrain route jumps with measured motion\n\n- Keep close turns visible, preserve roundabout exits and guard against premature arrival\n\n- Test marker snap limits and exclude completed routes\n\n- Make Glass the only Drive layout, retain live arrows and restore fullscreen guidance and early rerouting\n\n- Unify six-second immersive Drive mode across all layouts and orientations\n\n- Add five adaptive Drive cockpit layouts, persistent visual selector and Luma continuity switching\n\n- Improve dense-road navigation evidence, road attribute retries, external media and host thermal cadence\n\n- Share accepted route glow with Android Auto and refine thermal frame budgets",
+  "commit": "56ae73e986109d162760c0efca3b77e14f12d737",
   "channel": "development",
-  "buildNumber": "852"
+  "buildNumber": "854"
 }
