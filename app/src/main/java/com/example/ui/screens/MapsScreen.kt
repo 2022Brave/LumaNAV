@@ -751,6 +751,7 @@ fun MapsScreen(
             routeProgressFraction = mapsPulse.routeProgressFraction,
             headingDegrees = telemetry.headingDegrees,
             travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing },
+                        retainedTravelBearing = telemetry.lastTravelBearingDegrees,
             livePosition = telemetry.hasTrustedMapPosition,
             navigating = mapsPulse.isNavigating,
             trustedSpeedKmh = telemetry.speedKmh.takeIf { telemetry.reliableSpeed },

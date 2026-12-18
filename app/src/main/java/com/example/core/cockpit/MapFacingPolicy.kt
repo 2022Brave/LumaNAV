@@ -5,8 +5,9 @@ import kotlin.math.roundToInt
 
 internal object MapFacingPolicy {
     data class Facing(val degrees: Int?, val label: String)
-    fun choose(course: Int?, compass: Int?, last: Int?): Facing = when {
+    fun choose(course: Int?, compass: Int?, last: Int?, retainedCourse: Int? = null): Facing = when {
         course != null -> Facing(course.mod(360), "TRAVEL UP")
+        retainedCourse != null -> Facing(retainedCourse.mod(360), "LAST TRAVEL HEADING")
         compass != null -> Facing(compass.mod(360), "COMPASS UP")
         last != null -> Facing(last.mod(360), "LAST HEADING")
         else -> Facing(null, "HEADING UNAVAILABLE")

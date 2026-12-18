@@ -272,7 +272,7 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         val position = snapshot?.position?.takeIf { (lat,lon) ->
             lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0
         }
-        val bearing = snapshot?.bearing?.takeIf { it in 0..359 }
+        val bearing = (snapshot?.bearing ?: snapshot?.retainedBearing)?.takeIf { it in 0..359 }
         val outside = following && centered && position != null && width > 0 && height > 0 && runCatching {
             val p = active.projection.toScreenLocation(LatLng(position.first,position.second))
             p.x.isFinite() && p.y.isFinite() &&
@@ -284,11 +284,12 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
             loaded.getSourceAs<GeoJsonSource>("car-position")?.setGeoJson(
                 position?.let { FeatureCollection.fromFeatures(arrayOf(
                     Feature.fromGeometry(Point.fromLngLat(it.second, it.first)).apply {
-                        addNumberProperty("bearing", bearing ?: 0)
+                        addNumberProperty("bearing", bearing ?: active.cameraPosition.bearing)
                     })) } ?: empty())
             val arrow = loaded.getLayerAs<SymbolLayer>("car-heading-layer")
-            val showArrow = position != null && bearing != null && arrow != null
-            arrow?.setProperties(visibility(if (showArrow) Property.VISIBLE else Property.NONE))
+            val showArrow = position != null && arrow != null
+            arrow?.setProperties(visibility(if (showArrow) Property.VISIBLE else Property.NONE),
+                iconOpacity(if (bearing != null) 1f else .60f))
             loaded.getLayerAs<CircleLayer>("car-position-dot")?.setProperties(
                 visibility(if (showArrow) Property.NONE else Property.VISIBLE))
             if (position == null) { centered = false; cameraPacing.reset(); return }
@@ -297,7 +298,7 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
             val camera = CameraPosition.Builder().target(LatLng(position.first, position.second))
                 .zoom(16.0).bearing(lastCameraBearing ?: active.cameraPosition.bearing).tilt(0.0).build()
             val update = CameraUpdateFactory.newCameraPosition(camera)
-            val duration = cameraPacing.duration(android.os.SystemClock.elapsedRealtime(), bearing != null)
+            val duration = cameraPacing.duration(android.os.SystemClock.elapsedRealtime(), snapshot?.bearing != null)
             if (centered && !outside) {
                 cadence.open(android.os.SystemClock.elapsedRealtimeNanos(), duration)
                 active.easeCamera(update, duration, false)

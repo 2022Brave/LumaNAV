@@ -12,7 +12,7 @@ data class NavigationProgress(
 )
 
 fun isTrustedNavigationFix(fresh: Boolean, ageMillis: Long, accuracyMeters: Float?): Boolean =
-    fresh && ageMillis in 0..10_000L && accuracyMeters != null && accuracyMeters.isFinite() && accuracyMeters in 0f..35f
+    fresh && ageMillis in 0..com.example.data.sensor.GpsReadingPolicy.LIVE_FIX_FRESHNESS_MILLIS && accuracyMeters != null && accuracyMeters.isFinite() && accuracyMeters in 0f..35f
 
 /** Provider distances are mapped onto geometric progress. Reject abrupt forward jumps
  * (loops/parallel roads), preserve monotonic progress, and require sustained endpoint proximity.
@@ -28,6 +28,7 @@ class NavigationProgressTracker(
         it.distanceFromStartMeters in 0.0..(routeMeters + 100.0) }.sortedBy { it.distanceFromStartMeters }
     private var along = 0.0
     private var lastAcceptedAt: Long? = null
+    private var lastAcceptedSpeed: Int? = null
     private var lastEvaluatedAt: Long? = null
     fun isNewObservation(now: Long): Boolean = now >= 0L &&
         (routeRequestedAt == null || now >= routeRequestedAt) &&
@@ -37,14 +38,24 @@ class NavigationProgressTracker(
     private var stepIndex = 0
     val progressFraction: Double get() = if (routeMeters > 0.0) along / routeMeters else 0.0
 
-    private fun allowedAdvance(now: Long): Double {
-        val previous = lastAcceptedAt ?: routeRequestedAt
-        return if (previous == null) 200.0 else 200.0 + ((now - previous) / 1000.0).coerceIn(0.0, 120.0) * 55.0
+    private fun allowedAdvance(now: Long, speed: Int?, accuracy: Float?): Double {
+        val previous = lastAcceptedAt ?: routeRequestedAt ?: return 200.0
+        val dt = ((now - previous) / 1000.0).coerceIn(0.0, 120.0)
+        val broadLimit = 200.0 + dt * 55.0
+        // Keep the broad recovery window across outages and initial route responses.
+        // Within a continuous run, however, a nearby folded leg must be physically
+        // reachable at the measured speeds (with generous acceleration/GPS slack).
+        val oldSpeed = lastAcceptedSpeed
+        if (lastAcceptedAt == null || oldSpeed == null || speed == null ||
+            oldSpeed !in 0..300 || speed !in 0..300 || dt > 10.0 ||
+            accuracy == null || accuracy !in 0f..35f) return broadLimit
+        return minOf(broadLimit, 30.0 + accuracy * 2.0 +
+            dt * (maxOf(oldSpeed, speed) / 3.6 * 1.6 + 8.0))
     }
 
-    fun matchWindow(now: Long): ClosedFloatingPointRange<Double> {
+    fun matchWindow(now: Long, speedKmh: Int? = null, accuracy: Float? = null): ClosedFloatingPointRange<Double> {
         if (!routeMeters.isFinite() || routeMeters <= 0.0) return 0.0..1.0
-        return ((along - 80.0) / routeMeters).coerceIn(0.0, 1.0)..((along + allowedAdvance(now)) / routeMeters).coerceIn(0.0, 1.0)
+        return ((along - 80.0) / routeMeters).coerceIn(0.0, 1.0)..((along + allowedAdvance(now, speedKmh, accuracy)) / routeMeters).coerceIn(0.0, 1.0)
     }
 
     /** Evaluate direction against the current unadvanced maneuver, not a turn
@@ -74,14 +85,18 @@ class NavigationProgressTracker(
         val previous = lastAcceptedAt
         if (previous != null && now <= previous) return null
         if (now < 0L || (routeRequestedAt != null && now < routeRequestedAt)) return null
-        val allowed = allowedAdvance(now)
+        val allowed = allowedAdvance(now, speedKmh, accuracy)
         if (projected > along + allowed || projected < along - 80.0) {
             invalidateFix()
             return null
         }
         if (previous != null && now - previous > 10_000L) invalidateFix()
+        val stationary = previous != null && now - previous in 1L..10_000L &&
+            lastAcceptedSpeed == 0 && speedKmh == 0
         lastAcceptedAt = now
-        along = maxOf(along, projected)
+        lastAcceptedSpeed = speedKmh
+        // Do not repeatedly ratchet travelled distance forward from stopped GPS drift.
+        if (!stationary) along = maxOf(along, projected)
         while (stepIndex < steps.size) {
             val step = steps[stepIndex]
             val gap = steps.getOrNull(stepIndex + 1)?.let { it.distanceFromStartMeters - step.distanceFromStartMeters }

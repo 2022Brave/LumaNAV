@@ -15,7 +15,8 @@ internal data class CarProjectionSnapshot(
     val route: List<Pair<Double, Double>>,
     val remainingMinutes: Int? = null,
     val destinationName: String? = null,
-    val routeProgressFraction: Double = 0.0
+    val routeProgressFraction: Double = 0.0,
+    val retainedBearing: Int? = null
 )
 
 /** Read-only host contract. Never synthesize geometry or publish an untrusted position. */
@@ -47,6 +48,7 @@ internal object CarProjectionPolicy {
             telemetry.remainingDistanceKm.takeIf { journey && it.isFinite() && it > 0f },
             nativeRoute,
             telemetry.remainingMinutes.takeIf { journey && it > 0 },
-            routeProgressFraction = if (nativeRoute.isEmpty()) 0.0 else routeProgressFraction)
+            routeProgressFraction = if (nativeRoute.isEmpty()) 0.0 else routeProgressFraction,
+            retainedBearing = telemetry.lastTravelBearingDegrees?.takeIf { position != null && it in 0..359 })
     }
 }

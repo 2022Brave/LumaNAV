@@ -123,7 +123,9 @@ class TelemetryProvider(private val context: Context) {
                 while (acceptedSpeedSamples.size > 3) acceptedSpeedSamples.removeFirst()
                 GpsReadingPolicy.displaySpeed(acceptedSpeedSamples.average().toFloat())
             }
-            val hasBearing = location.hasBearing() && location.bearing.isFinite()
+            val bearingAccuracy = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && location.hasBearingAccuracy())
+                location.bearingAccuracyDegrees else null
+            val hasBearing = GpsReadingPolicy.isReliableBearing(location.hasBearing(), location.bearing, bearingAccuracy)
             trySend(
                 LiveGpsReading(
                     speedKmh = speedKmh,

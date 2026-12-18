@@ -710,14 +710,24 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         lastTrustedFixElapsed = null
         lastReverseGeocodeLatLon = null
         offRouteGuard.reset()
+        routeRejoinEvidence.reset()
         navigationProgress?.invalidateFix()
         tripLogger.invalidateFix()
         _telemetry.update { it.copy(isLiveGpsActive = false, isLocationFallback = true,
-            reliableSpeed = false, speedFixElapsedMillis = -1L, hasLiveTravelBearing = false,
+            reliableSpeed = false, speedFixElapsedMillis = -1L, hasLiveTravelBearing = false, lastTravelBearingDegrees = null,
             speedKmh = 0, gpsAccuracyMeters = null, altitudeMeters = null,
             speedLimitKmh = null, nextTurnLanes = emptyList(),
             currentLocationLabel = "Open LumaNAV on phone to enable live GPS") }
+        clearNativeGuidanceWhileAwaitingGps()
         _mapsPulse.update { it.copy(gpsServiceState = ServiceAvailabilityState.API_UNAVAILABLE) }
+    }
+
+    private fun clearNativeGuidanceWhileAwaitingGps() {
+        if (_mapsPulse.value.isNavigating && !_mapsPulse.value.isExternalGoogleMapsSyncActive) {
+            _telemetry.update { it.copy(nextTurnDistanceLabel = "--", nextTurnRoad = "",
+                nextTurnInstruction = "Waiting for GPS fix", remainingDistanceKm = 0f,
+                remainingMinutes = 0, etaTimeLabel = "--:--", nextTurnLanes = emptyList(), speedLimitKmh = null) }
+        }
     }
 
     fun refreshPermissionsAndGps() {
@@ -806,12 +816,13 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         tripLogger.invalidateFix()
         lastReverseGeocodeLatLon = null
         _telemetry.update { it.copy(isLiveGpsActive = false, isLocationFallback = true, reliableSpeed = false,
-            speedFixElapsedMillis = -1L, hasLiveTravelBearing = false, speedKmh = 0, gpsAccuracyMeters = null, altitudeMeters = null, nextTurnLanes = emptyList(),
+            speedFixElapsedMillis = -1L, hasLiveTravelBearing = false, lastTravelBearingDegrees = null, speedKmh = 0, gpsAccuracyMeters = null, altitudeMeters = null, nextTurnLanes = emptyList(),
             currentLocationLabel = when {
                 !locGranted -> "Location Permission Required"
                 !locationAuthorized -> "Open LumaNAV on phone to enable live GPS"
                 else -> "GPS pending"
             }) }
+        clearNativeGuidanceWhileAwaitingGps()
         _mapsPulse.update { it.copy(gpsServiceState = if (locGranted) ServiceAvailabilityState.API_UNAVAILABLE
             else ServiceAvailabilityState.PERMISSION_DENIED) }
         if (locGranted && locationAuthorized) {
@@ -844,6 +855,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                 reliableSpeed = isFreshLiveFix && reading.reliableSpeed,
                                 speedFixElapsedMillis = if (isFreshLiveFix && reading.reliableSpeed) reading.fixElapsedMillis else -1L,
                                 hasLiveTravelBearing = hasTravelBearing,
+                                lastTravelBearingDegrees = if (hasTravelBearing) stableHeading else current.lastTravelBearingDegrees,
                                 headingDegrees = stableHeading,
                                 headingCardinal = bearingToCardinal(stableHeading),
                                 gpsAccuracyMeters = reading.accuracyMeters,
@@ -896,7 +908,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                         val now = reading.fixElapsedMillis
                         val tracker = navigationProgress
                         val match = if (trusted && routeState.isNavigating && !routeState.isExternalGoogleMapsSyncActive)
-                            preparedRoute?.match(reading.latitude, reading.longitude, tracker?.progressFraction, tracker?.matchWindow(now),
+                            preparedRoute?.match(reading.latitude, reading.longitude, tracker?.progressFraction, tracker?.matchWindow(now, reading.speedKmh.takeIf { reading.reliableSpeed }, reading.accuracyMeters),
                                 reading.bearingDeg.mod(360).takeIf { reading.hasBearing && reading.reliableSpeed && reading.speedKmh >= 12 &&
                                     (reading.accuracyMeters ?: Float.MAX_VALUE) <= 15f })
                         else null
@@ -1013,6 +1025,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                         }
                     } else {
                         lastTrustedFixElapsed = null
+                        routeRejoinEvidence.reset()
                         clearRouteOffer()
                         offRouteGuard.reset()
                         navigationProgress?.invalidateFix()
@@ -1023,11 +1036,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                 reliableSpeed = false, speedFixElapsedMillis = -1L, hasLiveTravelBearing = false, nextTurnLanes = emptyList(), speedLimitKmh = null,
                                 gpsAccuracyMeters = null, altitudeMeters = null, currentLocationLabel = "GPS signal lost")
                         }
-                        if (_mapsPulse.value.isNavigating && !_mapsPulse.value.isExternalGoogleMapsSyncActive) {
-                            _telemetry.update { it.copy(nextTurnDistanceLabel = "--", nextTurnRoad = "",
-                                nextTurnInstruction = "Waiting for GPS fix", remainingDistanceKm = 0f,
-                                remainingMinutes = 0, etaTimeLabel = "--:--") }
-                        }
+                        clearNativeGuidanceWhileAwaitingGps()
                         _mapsPulse.update {
                             it.copy(
                                 gpsServiceState = ServiceAvailabilityState.API_UNAVAILABLE

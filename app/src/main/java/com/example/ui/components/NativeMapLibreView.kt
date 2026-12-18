@@ -121,11 +121,12 @@ fun NativeMapLibreView(
     forwardLook: Boolean = false,
     projectionMode: Boolean = false,
     referenceTracks: List<List<Pair<Double, Double>>> = emptyList(),
-    routeProgressFraction: Double = 0.0
+    routeProgressFraction: Double = 0.0,
+    retainedTravelBearing: Int? = null
 ) {
     val context = LocalContext.current
     val facing = LocalMapFacing.current ?: rememberMapFacing(travelBearing.takeIf { livePosition }, currentLocation,
-        enabled = !experimentalPreview)
+        enabled = !experimentalPreview, retainedCourse = retainedTravelBearing.takeIf { navigating })
     val cameraHeading = if (experimentalPreview) headingDegrees else facing.degrees ?: headingDegrees
     val framingPolicy = remember { com.example.core.cockpit.NavigationFramingPolicy() }
     val framing = remember(navigating, livePosition, trustedSpeedKmh, nextTurnDistance, travelBearing,
@@ -201,7 +202,8 @@ fun NativeMapLibreView(
         else if (travelBearing != null) retainedMarkerBearing = travelBearing
     }
     val markerBearing = com.example.core.cockpit.MapFacingPolicy.marker(
-        livePosition, travelBearing, retainedMarkerBearing, facing.degrees ?: cameraHeading)
+        livePosition, travelBearing, retainedTravelBearing ?: retainedMarkerBearing, facing.degrees ?: cameraHeading)
+    val courseKnown = travelBearing != null || retainedTravelBearing != null || retainedMarkerBearing != null
     var retryToken by remember(mapView) { mutableStateOf(0) }
     var hasCenteredOnFix by remember(mapView) { mutableStateOf(false) }
     var resumeEpoch by remember(mapView) { mutableStateOf(0) }
@@ -681,12 +683,13 @@ fun NativeMapLibreView(
             FeatureCollection.fromFeatures(arrayOf(feature))
         } ?: emptyFeatureCollection())
     }
-    LaunchedEffect(loadedStyle, livePosition) {
+    LaunchedEffect(loadedStyle, livePosition, courseKnown) {
         val style = loadedStyle ?: return@LaunchedEffect
         if (mapLifecycle.isDestroyed) return@LaunchedEffect
         val arrow = style.getLayerAs<SymbolLayer>("lumanav-bearing-layer")
         val showArrow = livePosition && arrow != null
-        arrow?.setProperties(visibility(if (showArrow) Property.VISIBLE else Property.NONE))
+        arrow?.setProperties(visibility(if (showArrow) Property.VISIBLE else Property.NONE),
+            org.maplibre.android.style.layers.PropertyFactory.iconOpacity(if (courseKnown || experimentalPreview) 1f else .60f))
         style.getLayerAs<CircleLayer>(POSITION_LAYER_ID)?.setProperties(
             visibility(if (showArrow) Property.NONE else Property.VISIBLE),
             circleColor(if (livePosition) "#00D9F5" else "#89949B"))

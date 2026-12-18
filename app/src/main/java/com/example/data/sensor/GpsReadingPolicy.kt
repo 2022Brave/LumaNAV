@@ -10,7 +10,7 @@ object GpsReadingPolicy {
     const val MAX_ACCURACY_METERS = 250f
     const val MAX_LAST_KNOWN_AGE_MILLIS = 30 * 60 * 1000L
     const val MAX_LIVE_FIX_AGE_MILLIS = 2 * 60 * 1000L
-    const val LIVE_FIX_FRESHNESS_MILLIS = 15_000L
+    const val LIVE_FIX_FRESHNESS_MILLIS = 10_000L
     private const val MIN_BEARING_SPEED_KMH = 5
 
     fun isAcceptableFix(
@@ -48,6 +48,11 @@ object GpsReadingPolicy {
             (speedKmh == 0f || speedKmh > 3f ||
                 (speedAccuracy != null && speedAccuracy * 3.6f < speedKmh))
 
+    /** Missing vendor bearing uncertainty is allowed; reported poor uncertainty is not. */
+    fun isReliableBearing(hasBearing: Boolean, degrees: Float, accuracyDegrees: Float?): Boolean =
+        hasBearing && degrees.isFinite() && degrees in 0f..360f &&
+            (accuracyDegrees == null || (accuracyDegrees.isFinite() && accuracyDegrees in 0f..45f))
+
     /** A bounded fresh-fix request supplements, never replaces, continuous GNSS updates. */
     fun shouldRequestRecovery(now: Long, lastTrusted: Long?, lastRequest: Long?): Boolean =
         now >= 0L && (lastTrusted == null || now - lastTrusted >= 20_000L) &&
@@ -79,7 +84,8 @@ object GpsReadingPolicy {
         if (speedKmh < MIN_BEARING_SPEED_KMH) return previous.roundToInt() % 360
         val target = normalizeBearing(targetDegrees.toFloat())
         val shortestDelta = ((target - previous + 540f) % 360f) - 180f
-        return normalizeBearing(previous + shortestDelta * 0.28f).roundToInt() % 360
+        val response = if (kotlin.math.abs(shortestDelta) >= 45f) 0.65f else 0.28f
+        return normalizeBearing(previous + shortestDelta * response).roundToInt() % 360
     }
 
     private fun normalizeBearing(value: Float): Float = ((value % 360f) + 360f) % 360f

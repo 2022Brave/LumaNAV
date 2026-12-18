@@ -96,4 +96,23 @@ class NavigationProgressTrackerTest {
         assertFalse(tracker.update(match(.98), 6f, 2.0, 8000L, speedKmh = 0)!!.arrived)
         assertTrue(tracker.update(match(.98), 6f, 2.0, 10000L, speedKmh = 0)!!.arrived)
     }
+
+    @Test fun stoppedFixesCannotJumpToNearbyLaterLegOrRatchetForward() {
+        val t = NavigationProgressTracker(1000.0, 10, listOf(RouteManeuver(100.0, "A", "Turn left")))
+        assertNotNull(t.update(match(.05), 5f, 950.0, 1000L, speedKmh = 0))
+        assertTrue(t.matchWindow(2000L, 0, 5f).endInclusive < .11)
+        assertNull(t.update(match(.19), 5f, 810.0, 2000L, speedKmh = 0))
+        assertEquals(.05, t.progressFraction, .0001)
+        assertNotNull(t.update(match(.07), 5f, 930.0, 3000L, speedKmh = 0))
+        assertNotNull(t.update(match(.08), 5f, 920.0, 4000L, speedKmh = 0))
+        assertEquals(.05, t.progressFraction, .0001)
+        assertNotNull(t.update(match(.09), 5f, 910.0, 5000L, speedKmh = 36))
+        assertEquals(.09, t.progressFraction, .0001)
+    }
+
+    @Test fun longGpsOutageRetainsRecoveryWindow() {
+        val t = NavigationProgressTracker(1000.0, 10, emptyList())
+        assertNotNull(t.update(match(.05), 8f, 950.0, 1000L, speedKmh = 60))
+        assertNotNull(t.update(match(.40), 8f, 600.0, 25000L, speedKmh = 30))
+    }
 }

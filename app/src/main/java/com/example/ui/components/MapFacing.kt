@@ -23,7 +23,7 @@ import kotlin.math.roundToInt
  * compass orientation. Never use compass orientation as vehicle travel bearing. */
 @Composable
 internal fun rememberMapFacing(travelBearing: Int?, location: Pair<Double, Double>?,
-    enabled: Boolean = true): MapFacingPolicy.Facing {
+    enabled: Boolean = true, retainedCourse: Int? = null): MapFacingPolicy.Facing {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val view = LocalView.current
@@ -38,9 +38,9 @@ internal fun rememberMapFacing(travelBearing: Int?, location: Pair<Double, Doubl
     LaunchedEffect(travelBearing) {
         if (travelBearing != null) lastHeading = travelBearing
     }
-    LaunchedEffect(owner, context, view, enabled, travelBearing != null) {
+    LaunchedEffect(owner, context, view, enabled, travelBearing != null, retainedCourse != null) {
         compass = null
-        if (!enabled || travelBearing != null) return@LaunchedEffect
+        if (!enabled || travelBearing != null || retainedCourse != null) return@LaunchedEffect
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return@repeatOnLifecycle
             val sensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) ?: return@repeatOnLifecycle
@@ -95,7 +95,7 @@ internal fun rememberMapFacing(travelBearing: Int?, location: Pair<Double, Doubl
             }
         }
     }
-    return MapFacingPolicy.choose(travelBearing, compass.takeIf { enabled }, lastHeading)
+    return MapFacingPolicy.choose(travelBearing, compass.takeIf { enabled }, lastHeading, retainedCourse)
 }
 
 // The provider stays alive when the user changes tabs. The sensor itself runs only
@@ -106,8 +106,8 @@ internal val LocalCameraMotionReduced = compositionLocalOf<Boolean?> { null }
 
 @Composable
 internal fun ProvideMapFacing(travelBearing: Int?, location: Pair<Double, Double>?,
-    enabled: Boolean, reduceCameraMotion: Boolean = false, content: @Composable () -> Unit) {
-    val facing = rememberMapFacing(travelBearing, location, enabled)
+    enabled: Boolean, reduceCameraMotion: Boolean = false, retainedCourse: Int? = null, content: @Composable () -> Unit) {
+    val facing = rememberMapFacing(travelBearing, location, enabled, retainedCourse)
     CompositionLocalProvider(LocalMapFacing provides facing,
         LocalCameraMotionReduced provides reduceCameraMotion, content = content)
 }

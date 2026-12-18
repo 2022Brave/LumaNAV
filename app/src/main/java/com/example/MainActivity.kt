@@ -354,6 +354,7 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
             telemetry.hasTrustedMapPosition },
         location = mapsPulse.currentLatLon,
         reduceCameraMotion = settings.reducedMotion,
+        retainedCourse = telemetry.lastTravelBearingDegrees.takeIf { mapsPulse.isNavigating },
         enabled = !showBootSplash && activeModule in setOf(AuvionyxModule.DRIVE, AuvionyxModule.MAPS,
             AuvionyxModule.HUD, AuvionyxModule.AOD)
     ) {

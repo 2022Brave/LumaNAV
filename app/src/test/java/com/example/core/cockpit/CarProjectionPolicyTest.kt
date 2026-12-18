@@ -39,4 +39,15 @@ class CarProjectionPolicyTest {
         assertNull(lost.instruction)
         assertNull(lost.eta)
     }
+
+    @Test fun parkedArrowRetainsActualCourseAcrossHostRecreationWithoutClaimingLiveBearing() {
+        val stopped = t.copy(hasLiveTravelBearing = false, lastTravelBearingDegrees = 122, speedKmh = 0)
+        val fresh = CarProjectionPolicy.snapshot(true, false, "Valhalla", location, 1000L, 2000L, stopped, route)
+        assertNull(fresh.bearing)
+        assertEquals(122, fresh.retainedBearing)
+        assertEquals(location, fresh.position)
+        val stale = CarProjectionPolicy.snapshot(true, false, "Valhalla", location, 1000L, 12000L, stopped, route)
+        assertNull(stale.retainedBearing)
+        assertNull(stale.position)
+    }
 }
