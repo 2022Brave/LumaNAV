@@ -165,6 +165,9 @@ private fun GalleryGuidance(settings: AuvionyxSettingsState, telemetry: VehicleT
     mapsPulse: MapsAndPulseState, resolved: ResolvedCockpitDisplay, compact: Boolean,
     onOpenMaps: () -> Unit, modifier: Modifier = Modifier) {
     val instruction = telemetry.nextTurnInstruction.ifBlank { resolved.nextTurnRoad }
+    val following = if (mapsPulse.isExternalGoogleMapsSyncActive) ""
+        else instruction.substringAfter(" · then in ", "")
+    val primary = if (following.isEmpty()) instruction else instruction.substringBefore(" · then in ")
     val guidance = ProjectionGuidancePolicy.resolve(mapsPulse.isNavigating,
         mapsPulse.isExternalGoogleMapsSyncActive, mapsPulse.navigationSourceLabel,
         instruction, resolved.nextTurnDistance)
@@ -172,18 +175,22 @@ private fun GalleryGuidance(settings: AuvionyxSettingsState, telemetry: VehicleT
         verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (guidance.showManeuver) Icon(maneuverIcon(instruction), "Next manoeuvre",
+            if (guidance.showManeuver) Icon(maneuverIcon(primary), "Next manoeuvre",
                 tint = ElectricCyan, modifier = Modifier.size(if (compact) 28.dp else 38.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 guidance.distance?.let { Text(it, style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold, color = ElectricCyan, maxLines = 1) }
-                Text(if (guidance.showManeuver) instruction else guidance.status,
+                Text(if (guidance.showManeuver) primary else guidance.status,
                     color = GlassWhite, style = if (compact) MaterialTheme.typography.bodyMedium
                     else MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (mapsPulse.isExternalGoogleMapsSyncActive && guidance.showManeuver && !compact)
                     Text(guidance.status, color = TextSecondary, style = MaterialTheme.typography.labelSmall,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+        }
+        if (guidance.showManeuver && following.isNotEmpty()) {
+            Text("Then in $following", color = ElectricCyan,
+                style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         val compactSource = guidance.status.takeIf {
             compact && mapsPulse.isExternalGoogleMapsSyncActive && guidance.showManeuver }

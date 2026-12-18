@@ -48,7 +48,9 @@ internal object RoadStructurePolicy {
             if (segment.tunnel == true) return null
             // Require a contiguous ramp-to-bridge transition. An unrelated
             // bridge farther along the route is not corroborating evidence.
-            if ((rampSeen || segment.ramp == true) && segment.bridge == true)
+            // A ramp belonging to a later junction must not describe this turn.
+            val entersRamp = segment.ramp == true && start <= turn + 35.0 && end >= turn - 25.0
+            if ((rampSeen || entersRamp) && segment.bridge == true)
                 return "Ramp leads onto mapped bridge"
             // Explicitly leaving a bridge for an attributed non-bridge ramp
             // near this maneuver is useful at stacked-road junctions. A
@@ -56,7 +58,7 @@ internal object RoadStructurePolicy {
             if (bridgeSeen && segment.ramp == true && segment.bridge == false &&
                 start in (turn - 25.0)..(turn + 60.0))
                 return "Exit mapped bridge via ramp"
-            rampSeen = segment.ramp == true
+            rampSeen = entersRamp || (rampSeen && segment.ramp == true)
             bridgeSeen = segment.bridge == true
         }
         return null

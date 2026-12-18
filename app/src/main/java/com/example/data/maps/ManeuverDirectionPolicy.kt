@@ -14,7 +14,7 @@ internal object ManeuverDirectionPolicy {
         RegexOption.IGNORE_CASE
     )
     private val directionalBranch = Regex(
-        """^(?:keep|bear|fork|merge|exit|take\s+(?:the\s+)?(?:exit|ramp))\s+(left|right)\b""",
+        """^(?:keep|bear|fork|merge|exit|take\s+(?:the\s+)?(?:exit ramp|flyover ramp|exit|ramp))\s+(?:(?:to|on)\s+(?:the\s+)?)?(?:slight(?:ly)?\s+)?(left|right)\b""",
         RegexOption.IGNORE_CASE
     )
     private val uTurn = Regex(
@@ -37,10 +37,17 @@ internal object ManeuverDirectionPolicy {
         RegexOption.IGNORE_CASE)
     private val exitNumber = Regex("""\b(?:take\s+(?:the\s+)?|exit\s+(?:number\s+)?)(\d{1,2}(?:st|nd|rd|th)?|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)(?:\s+exit\b|\b)""", RegexOption.IGNORE_CASE)
     private val ordinalWords = listOf("first","second","third","fourth","fifth","sixth","seventh","eighth","ninth","tenth")
+    fun circleInstruction(exit: Int?, target: String): String {
+        val action = if (exit != null && exit in 1..20)
+            "At the roundabout, take exit $exit" else "Enter the roundabout"
+        return action + target
+    }
+
     fun isRoundabout(instruction: String): Boolean = roundabout.containsMatchIn(GuidanceText.withoutLeadingDistance(instruction))
     fun roundaboutExit(instruction: String): Int? {
         if (!isRoundabout(instruction)) return null
-        val text = GuidanceText.withoutLeadingDistance(instruction).substringBefore(" then ", missingDelimiterValue = GuidanceText.withoutLeadingDistance(instruction))
+        val text = GuidanceText.withoutLeadingDistance(instruction).substringBefore(" · ")
+            .substringBefore(" then ").substringBefore(" onto ")
         val match = exitNumber.find(text) ?: return null
         val raw = match.groupValues[1].lowercase()
         return (raw.takeWhile { it.isDigit() }.toIntOrNull() ?: (ordinalWords.indexOf(raw) + 1)).takeIf { it in 1..20 }

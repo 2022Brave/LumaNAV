@@ -51,4 +51,19 @@ class ManeuverDirectionPolicyTest {
         }
         assertEquals(ManeuverDirection.UNKNOWN, ManeuverDirectionPolicy.resolve("Turn right", active = false))
     }
+
+    @Test fun mappedRampsAndForksRetainTheLeadingSide() {
+        assertEquals(ManeuverDirection.SLIGHT_RIGHT, ManeuverDirectionPolicy.resolve("Take the flyover ramp slight right onto NH 9"))
+        assertEquals(ManeuverDirection.SLIGHT_LEFT, ManeuverDirectionPolicy.resolve("Take the exit ramp left onto Sector 18"))
+        assertEquals(ManeuverDirection.SLIGHT_RIGHT, ManeuverDirectionPolicy.resolve("Keep to the right at the fork"))
+        assertEquals(ManeuverDirection.UNKNOWN, ManeuverDirectionPolicy.resolve("Take the ramp onto Left Bank Road"))
+    }
+
+    @Test fun circleExitComesFromThisManeuverOnly() {
+        val label = ManeuverDirectionPolicy.circleInstruction(3, " onto NH 9")
+        assertEquals("At the roundabout, take exit 3 onto NH 9", label)
+        assertEquals(3, ManeuverDirectionPolicy.roundaboutExit(label))
+        assertEquals(null, ManeuverDirectionPolicy.roundaboutExit("Enter the roundabout · then take exit 2"))
+        assertEquals("Enter the roundabout", ManeuverDirectionPolicy.circleInstruction(-1, ""))
+    }
 }

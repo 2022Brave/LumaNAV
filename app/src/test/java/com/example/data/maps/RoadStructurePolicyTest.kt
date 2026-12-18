@@ -59,4 +59,15 @@ class RoadStructurePolicyTest {
             RoadStructurePolicy.Edge(2, 5, false, "road")
         )))
     }
+
+    @Test fun laterRampDoesNotDescribeTheCurrentJunction() {
+        val values = RoadStructurePolicy.segments(6, listOf(
+            RoadStructurePolicy.Edge(0, 3, false, "road"),
+            RoadStructurePolicy.Edge(3, 4, false, "ramp"),
+            RoadStructurePolicy.Edge(4, 5, true, "road")
+        ))!!
+        assertNull(RoadStructurePolicy.hint(window, values, route, match, 8f, 30.0))
+        assertEquals("Ramp leads onto mapped bridge",
+            RoadStructurePolicy.hint(window, values, route, match, 8f, 100.0))
+    }
 }

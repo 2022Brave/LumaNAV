@@ -571,6 +571,9 @@ class DestinationSearchRepository(private val context: Context) {
         val flyover = Regex("""\b(?:flyover|overpass)\b""", RegexOption.IGNORE_CASE).containsMatchIn(name)
         val target = if (name.isBlank()) "" else " onto $name"
         return when (type) {
+            "roundabout", "rotary" -> ManeuverDirectionPolicy.circleInstruction(
+                maneuver?.optInt("exit", -1), target)
+            "exit roundabout", "exit rotary" -> "Exit the roundabout$target"
             "on ramp" -> if (flyover) "Take the flyover ramp $modifier$target".replace(Regex(" +"), " ").trim()
                 else "Take the ramp $modifier$target".replace(Regex(" +"), " ").trim()
             "off ramp" -> "Take the exit ramp $modifier$target".replace(Regex(" +"), " ").trim()

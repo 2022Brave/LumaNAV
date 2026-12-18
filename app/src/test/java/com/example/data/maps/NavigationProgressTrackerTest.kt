@@ -81,4 +81,19 @@ class NavigationProgressTrackerTest {
         assertFalse(isTrustedNavigationFix(true, 12_000L, 5f))
         assertFalse(isTrustedNavigationFix(false, 0L, 5f))
     }
+
+    @Test fun trafficLightBeforeLastTurnCannotFinishJourney() {
+        val tracker = NavigationProgressTracker(100.0, 1, listOf(RouteManeuver(85.0, "B", "Turn left")))
+        for (t in listOf(1000L, 3000L, 5000L))
+            assertFalse(tracker.update(match(.72), 6f, 22.0, t)!!.arrived)
+    }
+
+    @Test fun passingPinAtSpeedDoesNotCountTowardStoppedArrival() {
+        val tracker = NavigationProgressTracker(100.0, 1, emptyList())
+        for (t in listOf(1000L, 3000L, 5000L))
+            assertFalse(tracker.update(match(.95), 6f, 5.0, t, speedKmh = 42)!!.arrived)
+        assertFalse(tracker.update(match(.98), 6f, 2.0, 6000L, speedKmh = 0)!!.arrived)
+        assertFalse(tracker.update(match(.98), 6f, 2.0, 8000L, speedKmh = 0)!!.arrived)
+        assertTrue(tracker.update(match(.98), 6f, 2.0, 10000L, speedKmh = 0)!!.arrived)
+    }
 }
