@@ -107,7 +107,8 @@ fun SettingsScreen(
     onSetAutomaticDayNight: (Boolean) -> Unit = {},
     onSetNightDimming: (Boolean) -> Unit = {},
     onSetDrivingFocus: (Boolean) -> Unit = {},
-    onSetRouteAvoidance: (com.example.data.maps.RouteAvoidance, Boolean) -> Unit = { _, _ -> }
+    onSetRouteAvoidance: (com.example.data.maps.RouteAvoidance, Boolean) -> Unit = { _, _ -> },
+    onSetDriveLayout: (com.example.data.model.DriveLayoutStyle) -> Unit = {}
 ) {
     val context = LocalContext.current
     val accent = LocalAuvionyxPalette.current.accentPrimary
@@ -273,13 +274,16 @@ fun SettingsScreen(
         item {
             ExpandableGlassPanel(
                 title = "Drive & HUD",
-                subtitle = "Adaptive screen layout · ${settings.dashboardRatio.label} landscape layout · ${settings.hudConfig.cockpitStyle.label} HUD",
+                subtitle = "${settings.driveLayout.label} · ${settings.hudConfig.cockpitStyle.label} HUD",
                 expanded = dashboardExpanded,
                 onToggle = { dashboardExpanded = !dashboardExpanded }
             ) {
-                Text("Landscape cockpit proportions", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
+                Text("Drive layout", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
+                DriveLayoutSelector(settings.driveLayout, onSetDriveLayout)
+                Spacer(Modifier.height(12.dp))
+                Text("Precision landscape proportions", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
                 Text(
-                    "Map / instrument balance on wide screens. Map focus and Media focus retain essential speed and navigation.",
+                    "Map / instrument balance for the original Precision layout.",
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary
                 )
@@ -292,6 +296,8 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 Text("Drive speedometer", style = MaterialTheme.typography.labelLarge, color = GlassWhite)
+                Text("Precision, Arc and Glass support both styles. Horizon, Sport and Zen use digital instruments.",
+                    color = TextSecondary, style = MaterialTheme.typography.labelSmall)
                 Spacer(Modifier.height(8.dp))
                 GlassSegmentedControl(
                     labels = listOf("Analog", "Digital"),

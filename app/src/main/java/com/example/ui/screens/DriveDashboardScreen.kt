@@ -1,6 +1,10 @@
 package com.example.ui.screens
 
 import com.example.ui.components.rememberMovableSlot
+import com.example.ui.components.rememberLumaContinuityMotion
+import com.example.ui.components.lumaContinuityChrome
+import com.example.data.model.DriveLayoutStyle
+import androidx.compose.runtime.State
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -161,7 +165,7 @@ private fun CockpitNativeMapPanel(
     }
 }
 
-private data class ResolvedCockpitDisplay(
+internal data class ResolvedCockpitDisplay(
     val speedDisplay: Int,
     val unitLabel: String,
     val maxSpeed: Int,
@@ -240,8 +244,14 @@ fun DriveDashboardScreen(
     onToggleRepeat: () -> Unit,
     onToggleFavorite: (String) -> Unit,
     onSeek: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSelectDriveLayout: (DriveLayoutStyle) -> Unit = {}
 ) {
+    val performance = com.example.core.performance.LocalDisplayPerformance.current
+    val continuity = rememberLumaContinuityMotion(settings.driveLayout to isLandscapeWide,
+        !LocalAuvionyxMotion.current.reducedMotion && !performance.batterySaver &&
+            performance.thermalStatus < 2 && performance.decision.mapFps > 30 &&
+            !com.example.core.cockpit.LocalCockpitAdaptation.current.drivingRestricted)
     val mapSlot = rememberMovableSlot<Pair<Boolean, Int>> { (wide, attribution) ->
         val live = telemetry.hasTrustedMapPosition
         NativeMapLibreView(
@@ -256,47 +266,62 @@ fun DriveDashboardScreen(
             attributionBottomMarginDp = attribution, modifier = Modifier.fillMaxSize()
         )
     }
-    if (isLandscapeWide) {
-        LandscapeCockpitSurface(
-            mapSlot = mapSlot,
-            isIdleCockpit = isIdleCockpit,
-            settings = settings,
-            telemetry = telemetry,
-            mediaState = mediaState,
-            mapsPulse = mapsPulse,
-            onSelectModule = onSelectModule,
-            onSelectMarker = onSelectMarker,
-            onToggleTraffic = onToggleTraffic,
-            onToggleSatellite = onToggleSatellite,
-            onPlayPause = onPlayPause,
-            onNextTrack = onNextTrack,
-            onPrevTrack = onPrevTrack,
-            onToggleShuffle = onToggleShuffle,
-            onToggleFavorite = onToggleFavorite,
-            onSeek = onSeek,
-            modifier = modifier
-        )
-    } else {
-        SmartphonePortraitDriveDashboard(
-            mapSlot = mapSlot,
-            settings = settings,
-            telemetry = telemetry,
-            mediaState = mediaState,
-            mapsPulse = mapsPulse,
-            notificationAccessGranted = notificationAccessGranted,
-            onSelectModule = onSelectModule,
-            onSelectMarker = onSelectMarker,
-            onToggleTraffic = onToggleTraffic,
-            onToggleSatellite = onToggleSatellite,
-            onPlayPause = onPlayPause,
-            onNextTrack = onNextTrack,
-            onPrevTrack = onPrevTrack,
-            onToggleShuffle = onToggleShuffle,
-            onToggleRepeat = onToggleRepeat,
-            onToggleFavorite = onToggleFavorite,
-            onSeek = onSeek,
-            modifier = modifier
-        )
+    Box(modifier.fillMaxSize()) {
+        if (settings.driveLayout != DriveLayoutStyle.PRECISION) {
+            DriveLayoutGallery(
+                mapSlot = mapSlot, wide = isLandscapeWide, idle = isIdleCockpit,
+                settings = settings, telemetry = telemetry, mediaState = mediaState,
+                mapsPulse = mapsPulse, resolved = resolveCockpitDisplay(settings, telemetry, mapsPulse),
+                onSelectModule = onSelectModule, onPlayPause = onPlayPause, onNext = onNextTrack,
+                onPrevious = onPrevTrack, modifier = Modifier.fillMaxSize(),
+                continuity = continuity, onSelectDriveLayout = onSelectDriveLayout
+            )
+        } else if (isLandscapeWide) {
+            LandscapeCockpitSurface(
+                mapSlot = mapSlot, continuity = continuity,
+                isIdleCockpit = isIdleCockpit,
+                settings = settings,
+                telemetry = telemetry,
+                mediaState = mediaState,
+                mapsPulse = mapsPulse,
+                onSelectModule = onSelectModule,
+                onSelectMarker = onSelectMarker,
+                onToggleTraffic = onToggleTraffic,
+                onToggleSatellite = onToggleSatellite,
+                onPlayPause = onPlayPause,
+                onNextTrack = onNextTrack,
+                onPrevTrack = onPrevTrack,
+                onToggleShuffle = onToggleShuffle,
+                onToggleFavorite = onToggleFavorite,
+                onSeek = onSeek,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            SmartphonePortraitDriveDashboard(
+                mapSlot = mapSlot, continuity = continuity,
+                settings = settings,
+                telemetry = telemetry,
+                mediaState = mediaState,
+                mapsPulse = mapsPulse,
+                notificationAccessGranted = notificationAccessGranted,
+                onSelectModule = onSelectModule,
+                onSelectMarker = onSelectMarker,
+                onToggleTraffic = onToggleTraffic,
+                onToggleSatellite = onToggleSatellite,
+                onPlayPause = onPlayPause,
+                onNextTrack = onNextTrack,
+                onPrevTrack = onPrevTrack,
+                onToggleShuffle = onToggleShuffle,
+                onToggleRepeat = onToggleRepeat,
+                onToggleFavorite = onToggleFavorite,
+                onSeek = onSeek,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        if (settings.driveLayout == DriveLayoutStyle.PRECISION) {
+            DriveLayoutQuickPicker(settings.driveLayout, onSelectDriveLayout,
+                Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
+        }
     }
 }
 
@@ -310,6 +335,7 @@ fun DriveDashboardScreen(
 @Composable
 private fun LandscapeCockpitSurface(
     mapSlot: @Composable (Pair<Boolean, Int>) -> Unit,
+    continuity: State<Float>,
     isIdleCockpit: Boolean,
     settings: AuvionyxSettingsState,
     telemetry: VehicleTelemetry,
@@ -364,6 +390,7 @@ private fun LandscapeCockpitSurface(
         mapSlot(true to (mediaInset.value.toInt() + 6))
         Box(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp)
             .width(instrumentWidth).height(instrumentHeight)
+            .lumaContinuityChrome(continuity, true)
             .clip(RoundedCornerShape(26.dp))
             .background(Brush.verticalGradient(listOf(Color(0xCF080C0F), Color(0xA9101519), Color(0xD1080C0F))))
             .opticalGlass(26.dp, GlassWhite, allowNativeBackdrop = true)
@@ -393,7 +420,7 @@ private fun LandscapeCockpitSurface(
         }
         if (mapsPulse.isNavigating) {
             Surface(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 64.dp)
-                .width(guidanceWidth), shape = RoundedCornerShape(20.dp),
+                .width(guidanceWidth).lumaContinuityChrome(continuity, true), shape = RoundedCornerShape(20.dp),
                 color = Color(0xE5091014), border = BorderStroke(0.7.dp, GlassWhite.copy(alpha = 0.18f))) {
                 Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -482,6 +509,7 @@ private fun CockpitMetric(label: String, value: String) {
 @Composable
 private fun SmartphonePortraitDriveDashboard(
     mapSlot: @Composable (Pair<Boolean, Int>) -> Unit,
+    continuity: State<Float>,
     settings: AuvionyxSettingsState,
     telemetry: VehicleTelemetry,
     mediaState: MediaPlayerState,
@@ -521,7 +549,8 @@ private fun SmartphonePortraitDriveDashboard(
 
         Row(
             modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding()
-                .fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                .fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)
+                .lumaContinuityChrome(continuity, false),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.Top
         ) {

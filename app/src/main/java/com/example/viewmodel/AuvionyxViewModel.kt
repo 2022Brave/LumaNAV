@@ -1655,6 +1655,10 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { prefsRepo.setPerformanceProfile(profile) }
     }
 
+    fun setDriveLayout(style: com.example.data.model.DriveLayoutStyle) {
+        viewModelScope.launch { prefsRepo.setDriveLayout(style) }
+    }
+
     fun setDashboardRatio(ratio: DashboardSplitRatio) {
         viewModelScope.launch { prefsRepo.setDashboardRatio(ratio) }
     }

@@ -596,7 +596,8 @@ private fun ModuleContentRouter(
                 onToggleShuffle = { viewModel.toggleShuffle() },
                 onToggleRepeat = { viewModel.toggleRepeat() },
                 onToggleFavorite = { viewModel.toggleFavorite(it) },
-                onSeek = { viewModel.seekTo(it) }
+                onSeek = { viewModel.seekTo(it) },
+                onSelectDriveLayout = { viewModel.setDriveLayout(it) }
             )
 
             AuvionyxModule.MAPS -> MapsScreen(
@@ -688,6 +689,7 @@ private fun ModuleContentRouter(
                     telemetry.isLiveGpsActive && telemetry.reliableSpeed && telemetry.speedKmh == 0 &&
                     android.os.SystemClock.elapsedRealtime() - telemetry.speedFixElapsedMillis in 0L..5_000L,
                 onSetDashboardRatio = { viewModel.setDashboardRatio(it) },
+                onSetDriveLayout = { viewModel.setDriveLayout(it) },
                 onSetHudConfig = { viewModel.updateHudConfig(it) },
                 onSetMetricUnits = { viewModel.setMetricUnits(it) },
                 onSetTrafficOverlay = { viewModel.setTrafficOverlay(it) },
