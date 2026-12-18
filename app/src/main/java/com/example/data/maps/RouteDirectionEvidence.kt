@@ -9,6 +9,7 @@ internal object RouteDirectionEvidence {
             speedKmh != null && speedKmh in 20..300 &&
             match.distanceToRouteMeters in 0.0..25.0 &&
             (match.headingErrorDegrees ?: -1.0) in 135.0..180.0 &&
-            (match.distanceFromSegmentEndMeters ?: -1.0) >= 18.0 &&
+            maxOf(match.distanceFromSegmentEndMeters ?: -1.0,
+                match.straightCorridorClearanceMeters ?: -1.0) >= 18.0 &&
             turnMeters != null && turnMeters.isFinite() && turnMeters > 50.0
 }

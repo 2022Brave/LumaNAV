@@ -10,7 +10,8 @@ data class RouteMatch(
     val progressFraction: Double,
     val segmentIndex: Int,
     val headingErrorDegrees: Double? = null,
-    val distanceFromSegmentEndMeters: Double? = null
+    val distanceFromSegmentEndMeters: Double? = null,
+    val straightCorridorClearanceMeters: Double? = null
 )
 
 private fun validCoordinate(lat: Double, lon: Double) =
@@ -87,6 +88,34 @@ class PreparedRoute internal constructor(private val route: List<Pair<Double, Do
         val cosLat = cos(Math.toRadians(latitude)).coerceAtLeast(0.000001)
         val preferred = preferredFraction?.takeIf { it.isFinite() }?.coerceIn(0.0, 1.0)
         val bearing = travelBearing?.takeIf { it in 0..359 }
+        // Encoded routes can have a vertex every few metres on a straight
+        // highway. Vertex proximity alone is not junction proximity. Evaluate
+        // a bounded tangent around the winning match; do not add work to each
+        // candidate or claim to identify vertically overlapping roads.
+        fun withCorridorEvidence(match: RouteMatch): RouteMatch {
+            if (bearing == null || (match.headingErrorDegrees ?: 0.0) < 135.0 ||
+                (match.distanceFromSegmentEndMeters ?: 0.0) >= 18.0) return match
+            val along = match.progressFraction * lengthMeters
+            if (along < 18.0 || lengthMeters - along < 18.0) return match
+            val segment = match.segmentIndex
+            val expected = Math.toDegrees(kotlin.math.atan2(
+                segmentLonRadians[segment] * cosLat, segmentLatRadians[segment]))
+            val offsets = doubleArrayOf(-18.0, -9.0, 0.0, 9.0, 18.0)
+            var previous = pointAtFraction((along + offsets[0]) / lengthMeters)
+            for (i in 1 until offsets.size) {
+                val point = pointAtFraction((along + offsets[i]) / lengthMeters)
+                val dx = Math.toRadians(longitudeDelta(point.second - previous.second)) * cosLat
+                val dy = Math.toRadians(point.first - previous.first)
+                val chord = sqrt(dx * dx + dy * dy) * 6_371_000.0
+                val heading = Math.toDegrees(kotlin.math.atan2(dx, dy))
+                val deviation = abs(((heading - expected + 540.0) % 360.0) - 180.0)
+                // Reject bends, backtracking and degenerate chords. Each chord
+                // covers nine metres of route geometry, independently of vertices.
+                if (chord < 7.0 || deviation > 20.0) return match
+                previous = point
+            }
+            return match.copy(straightCorridorClearanceMeters = 18.0)
+        }
         var best: RouteMatch? = null
         var local: RouteMatch? = null
         fun better(candidate: RouteMatch, old: RouteMatch?): Boolean {
@@ -132,7 +161,7 @@ class PreparedRoute internal constructor(private val route: List<Pair<Double, Do
                 if (candidate.progressFraction in allowedFraction && better(candidate, local)) local = candidate
             }
             local?.takeIf { it.distanceToRouteMeters <= 7.98 &&
-                (it.headingErrorDegrees == null || it.headingErrorDegrees <= 60.0) }?.let { return it }
+                (it.headingErrorDegrees == null || it.headingErrorDegrees <= 60.0) }?.let { return withCorridorEvidence(it) }
         }
         for (i in 0 until route.lastIndex) {
             val candidate = candidateAt(i) ?: continue
@@ -140,7 +169,7 @@ class PreparedRoute internal constructor(private val route: List<Pair<Double, Do
             if (allowedFraction != null && candidate.progressFraction in allowedFraction && better(candidate, local)) local = candidate
         }
         val global = best ?: return null
-        return local?.takeIf {
+        val selected = local?.takeIf {
             val directionContradicts = (it.headingErrorDegrees ?: 0.0) >= 135.0 &&
                 (global.headingErrorDegrees ?: 180.0) <= 60.0 &&
                 global.distanceToRouteMeters <= 25.0 &&
@@ -148,6 +177,7 @@ class PreparedRoute internal constructor(private val route: List<Pair<Double, Do
             it.distanceToRouteMeters <= 25.0 &&
                 it.distanceToRouteMeters <= global.distanceToRouteMeters + 8.0 && !directionContradicts
         } ?: global
+        return withCorridorEvidence(selected)
     }
 }
 

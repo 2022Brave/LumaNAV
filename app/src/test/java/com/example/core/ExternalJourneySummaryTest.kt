@@ -111,6 +111,24 @@ class ExternalJourneySummaryTest {
         assertEquals("14:25", guidance.etaTimeLabel)
     }
 
+    @Test fun isolatedExpandedTurnDistanceIsNotJourneyDistance() {
+        val g = LiveGoogleMapsSyncBridge.parseNavigationNotification("com.waze",
+            "200 m", "Turn right", subText = "ETA 14:25", bigText = "5 km")!!
+        assertEquals("200 m", g.nextTurnDistanceLabel)
+        assertEquals("14:25", g.etaTimeLabel)
+        assertNull(g.remainingDistanceKm)
+    }
+
+    @Test fun explicitlyRemainingMetresAreConvertedButCompactDurationIsNotDistance() {
+        val short = LiveGoogleMapsSyncBridge.parseNavigationNotification("com.mmi.maps",
+            "Turn left", "100 m", subText = "500 m remaining · ETA 14:25")!!
+        assertEquals(.5f, short.remainingDistanceKm!!, .001f)
+        val duration = LiveGoogleMapsSyncBridge.parseNavigationNotification("com.waze",
+            "Turn left", "100 m", subText = "1h 05m left")!!
+        assertEquals(65, duration.remainingMinutes)
+        assertNull(duration.remainingDistanceKm)
+    }
+
     @Test fun actualDistanceLeftSummaryRemainsValid() {
         val guidance = LiveGoogleMapsSyncBridge.parseNavigationNotification(
             "com.google.android.apps.maps", "2 km", "Turn right onto NH 19",

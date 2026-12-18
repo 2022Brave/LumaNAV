@@ -93,10 +93,8 @@ private class ProjectionScreen(context: CarContext) : Screen(context) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
                     val snapshot = PhoneNavigationOwner.snapshot()
-                    if (snapshot != latest) {
-                        latest = snapshot
-                        renderer.update(snapshot)
-                    }
+                    latest = snapshot
+                    renderer.update(snapshot)
                     // Never claim native navigation ownership for an external app's notification.
                     val native = snapshot?.navigating == true && snapshot.route.size >= 2
                     if (native && !hostStarted) {

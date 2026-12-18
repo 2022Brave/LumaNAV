@@ -31,6 +31,18 @@ class RoadStructurePolicyTest {
         assertNull(RoadStructurePolicy.hint(window, missing, route, match, 8f, 35.0))
     }
 
+    @Test fun explicitBridgeToRampTransitionCanDescribeExit() {
+        val values = RoadStructurePolicy.segments(6, listOf(
+            RoadStructurePolicy.Edge(0, 1, true, "road"),
+            RoadStructurePolicy.Edge(1, 2, false, "ramp"),
+            RoadStructurePolicy.Edge(2, 5, false, "road")
+        ))!!
+        assertEquals("Exit mapped bridge via ramp",
+            RoadStructurePolicy.hint(window, values, route, match, 8f, 35.0))
+        val unknown = values.toMutableList().apply { this[1] = RoadStructurePolicy.Segment(null, true) }
+        assertNull(RoadStructurePolicy.hint(window, unknown, route, match, 8f, 35.0))
+    }
+
     @Test fun separatedRampAndBridgeCannotProduceHint() {
         val values = RoadStructurePolicy.segments(6, listOf(
             RoadStructurePolicy.Edge(0, 1, false, "road"),

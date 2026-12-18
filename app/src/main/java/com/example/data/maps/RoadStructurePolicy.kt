@@ -24,8 +24,9 @@ internal object RoadStructurePolicy {
         return result.toList().takeIf { it.any { segment -> segment != null } }
     }
 
-    /** Describe a selected ramp leading to a mapped bridge, not an unselected
-     * competing road. Keep the original maneuver and omit uncertain evidence. */
+    /** Describe contiguous mapped ramp/bridge transitions on the selected
+     * route, not an unselected competing road or an inferred road level.
+     * Keep the original maneuver and omit uncertain evidence. */
     fun hint(window: RoadLimitPolicy.Window, values: List<Segment?>, route: PreparedRoute,
         match: RouteMatch, accuracy: Float?, turnMeters: Double?): String? {
         if (accuracy == null || accuracy !in 0f..10f ||
@@ -37,6 +38,7 @@ internal object RoadStructurePolicy {
         val position = match.progressFraction * route.lengthMeters
         val turn = position + turnMeters
         var rampSeen = false
+        var bridgeSeen = false
         for (i in match.segmentIndex until window.lastVertex) {
             val start = route.distanceAtVertex(i) ?: return null
             val end = route.distanceAtVertex(i + 1) ?: return null
@@ -48,7 +50,14 @@ internal object RoadStructurePolicy {
             // bridge farther along the route is not corroborating evidence.
             if ((rampSeen || segment.ramp == true) && segment.bridge == true)
                 return "Ramp leads onto mapped bridge"
+            // Explicitly leaving a bridge for an attributed non-bridge ramp
+            // near this maneuver is useful at stacked-road junctions. A
+            // missing bridge flag must not be interpreted as surface-level.
+            if (bridgeSeen && segment.ramp == true && segment.bridge == false &&
+                start in (turn - 25.0)..(turn + 60.0))
+                return "Exit mapped bridge via ramp"
             rampSeen = segment.ramp == true
+            bridgeSeen = segment.bridge == true
         }
         return null
     }

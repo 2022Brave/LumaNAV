@@ -5,7 +5,8 @@ internal object RoadLimitPolicy {
     data class Span(val begin: Int, val end: Int, val limit: Any?)
     data class Window(val firstVertex: Int, val lastVertex: Int) {
         fun contains(segment: Int) = segment >= firstVertex && segment < lastVertex
-        fun coversAhead(segment: Int) = contains(segment) && lastVertex - segment > 12
+        fun coversAhead(segment: Int, finalVertex: Int = -1) = contains(segment) &&
+            (lastVertex == finalVertex || lastVertex - segment > 12)
     }
     data class Coverage(val window: Window, val limits: List<Int?>) {
         fun current(match: RouteMatch, accuracy: Float?, arrived: Boolean, turnMeters: Double?): Int? {
