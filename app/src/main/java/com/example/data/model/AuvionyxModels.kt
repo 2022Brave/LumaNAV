@@ -193,7 +193,8 @@ data class VehicleTelemetry(
     val speedFixElapsedMillis: Long = -1L,
     val nextTurnLanes: List<com.example.data.maps.NavigationLane> = emptyList(),
     val hasLiveTravelBearing: Boolean = false,
-    val weatherObservedAtMs: Long = 0L
+    val weatherObservedAtMs: Long = 0L,
+    val lastTravelBearingDegrees: Int? = null
 ) {
     val hasTrustedMapPosition: Boolean get() = isLiveGpsActive && !isLocationFallback &&
         gpsAccuracyMeters?.let { it.isFinite() && it in 0f..35f } == true

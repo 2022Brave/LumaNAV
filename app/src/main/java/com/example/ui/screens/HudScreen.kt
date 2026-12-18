@@ -274,6 +274,7 @@ fun HudScreen(
                         headingDegrees = headingDegrees,
                         accent = hudAccent,
                         travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing && live },
+                        retainedTravelBearing = telemetry.lastTravelBearingDegrees,
                         livePosition = live,
                         navigating = isNavigating,
                         trustedSpeedKmh = telemetry.speedKmh.takeIf { telemetry.reliableSpeed && live },

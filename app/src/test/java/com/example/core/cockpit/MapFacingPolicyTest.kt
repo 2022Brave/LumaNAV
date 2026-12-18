@@ -29,4 +29,11 @@ class MapFacingPolicyTest {
         assertEquals(350, MapFacingPolicy.marker(true, null, null, -10))
         assertEquals(null, MapFacingPolicy.marker(false, 90, 45, 10))
     }
+
+    @Test fun activeJourneyRetainsKnownTravelCourseInsteadOfPhoneRotation() {
+        assertEquals(MapFacingPolicy.Facing(90, "LAST TRAVEL HEADING"),
+            MapFacingPolicy.choose(null, 270, 180, retainedCourse = 90))
+        assertEquals(MapFacingPolicy.Facing(120, "TRAVEL UP"),
+            MapFacingPolicy.choose(120, 270, 180, retainedCourse = 90))
+    }
 }

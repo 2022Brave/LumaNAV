@@ -88,16 +88,16 @@ class GpsReadingPolicyTest {
 
     @Test
     fun independentFreshnessWatchdogExpiresSilentGps() {
-        assertFalse(GpsReadingPolicy.hasLiveFixExpired(1_000L, 16_000L))
-        assertTrue(GpsReadingPolicy.hasLiveFixExpired(1_000L, 16_001L))
+        assertFalse(GpsReadingPolicy.hasLiveFixExpired(1_000L, 11_000L))
+        assertTrue(GpsReadingPolicy.hasLiveFixExpired(1_000L, 11_001L))
         assertTrue(GpsReadingPolicy.hasLiveFixExpired(2_000L, 1_000L))
         assertFalse(GpsReadingPolicy.hasLiveFixExpired(17_000L, 17_100L))
     }
 
     @Test fun networkCannotReplaceFreshSatelliteFix() {
         assertTrue(GpsReadingPolicy.shouldAcceptNetworkFallback(null, 2_000L))
-        assertFalse(GpsReadingPolicy.shouldAcceptNetworkFallback(1_000L, 16_000L))
-        assertTrue(GpsReadingPolicy.shouldAcceptNetworkFallback(1_000L, 16_001L))
+        assertFalse(GpsReadingPolicy.shouldAcceptNetworkFallback(1_000L, 11_000L))
+        assertTrue(GpsReadingPolicy.shouldAcceptNetworkFallback(1_000L, 11_001L))
     }
 
     @Test fun speedSmoothingNeverBridgesLongGapsOrOutOfOrderFixes() {
@@ -107,10 +107,20 @@ class GpsReadingPolicyTest {
         assertTrue(GpsReadingPolicy.shouldResetSpeedSamples(100L, 99L))
     }
 
+    @Test fun unreliableCourseCannotRotateTheVehicle() {
+        assertTrue(GpsReadingPolicy.isReliableBearing(true, 90f, null))
+        assertTrue(GpsReadingPolicy.isReliableBearing(true, 90f, 15f))
+        assertFalse(GpsReadingPolicy.isReliableBearing(true, 90f, 90f))
+        assertFalse(GpsReadingPolicy.isReliableBearing(true, 90f, Float.NaN))
+        assertFalse(GpsReadingPolicy.isReliableBearing(false, 90f, 15f))
+        assertFalse(GpsReadingPolicy.isReliableBearing(true, -20f, 15f))
+    }
+
     @Test
     fun headingSmoothingUsesShortestArcAndHoldsWhileStationary() {
         assertEquals(356, GpsReadingPolicy.stabilizedHeading(350, 10, 60))
         assertEquals(350, GpsReadingPolicy.stabilizedHeading(350, 90, 0))
         assertEquals(4, GpsReadingPolicy.stabilizedHeading(10, 350, 60))
+        assertEquals(65, GpsReadingPolicy.stabilizedHeading(0, 100, 30))
     }
 }

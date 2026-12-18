@@ -99,6 +99,7 @@ fun DriveDashboardScreen(
             routeProgressFraction = mapsPulse.routeProgressFraction,
             headingDegrees = telemetry.headingDegrees, accent = ElectricCyan,
             travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing && live },
+                        retainedTravelBearing = telemetry.lastTravelBearingDegrees,
             livePosition = live, navigating = mapsPulse.isNavigating,
             trustedSpeedKmh = telemetry.speedKmh.takeIf { telemetry.reliableSpeed && live },
             nextTurnDistance = telemetry.nextTurnDistanceLabel, forwardLook = wide,
