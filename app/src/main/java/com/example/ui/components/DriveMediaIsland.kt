@@ -80,16 +80,19 @@ internal fun DriveMediaIsland(state: MediaPlayerState, accent: Color, expanded: 
                 }
                 AnimatedVisibility(expanded && canExpand, enter = fadeIn(tween(if (reduced) 0 else 170)),
                     exit = fadeOut(tween(if (reduced) 0 else 100))) {
-                    val duration = track.durationSec.coerceAtLeast(1)
-                    val position = state.effectivePositionSec.coerceIn(0, duration)
+                    val duration = if (state.isExternalSessionActive) state.externalDurationSec ?: 0
+                        else if (state.userStartedLocalPlayback) track.durationSec.coerceAtLeast(0) else 0
+                    val position = state.effectivePositionSec.coerceAtLeast(0)
+                    val fraction = if (duration > 0 && state.hasKnownMediaPosition)
+                        (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
                     Row(Modifier.fillMaxWidth().height(30.dp).padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(formatDuration(position), color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                        Text(if (state.hasKnownMediaPosition) formatDuration(position) else "—:—", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
                         Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(GlassWhite.copy(alpha = 0.14f))) {
-                            Box(Modifier.fillMaxWidth(position.toFloat() / duration).fillMaxHeight().background(accent))
+                            Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(accent))
                         }
-                        Text(formatDuration(duration), color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                        Text(if (duration > 0) formatDuration(duration) else "—:—", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }

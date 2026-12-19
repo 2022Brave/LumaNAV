@@ -6,12 +6,13 @@ import com.example.data.maps.GuidanceText
  * primary collapsed maneuver. Summary distances never become turn distances. */
 internal object ExternalTurnFields {
     data class Turn(val instruction: String?, val distance: String?)
-    private val maneuver = Regex("""^(?:turn|slight|sharp|keep|bear|merge|exit|continue|head|roundabout|u-turn|make a|arrive|take|at the roundabout|go straight|stay on|follow|left turn|right turn|turning left|turning right|use the ramp|enter)\b""", RegexOption.IGNORE_CASE)
+    // Require a driving instruction, rather than generic application CTAs.
+    private val maneuver = Regex("""^(?:turn(?:ing)?\s+(?:(?:slightly|sharply)\s+)?(?:left|right|back|around|onto|towards?)|(?:slight(?:ly)?|sharp(?:ly)?|keep|bear)\s+(?:left|right)|merge(?:\s+(?:left|right|onto|into|with)|$)|exit(?:\s+(?:left|right|onto|at|\d+)|$)|continue(?:\s+(?:straight|on|onto|along|towards?|for)|$)|head\s+(?:north(?:[- ]?east|[- ]?west)?|south(?:[- ]?east|[- ]?west)?|east|west|straight|towards?)|(?:at the )?roundabout|u-turn|make\s+(?:a\s+)?(?:u-turn|left turn|right turn)|arriv(?:e|ing)\s+(?:at|on)|arrived(?:\s+at|$)|take\s+(?:(?:the|a)\s+)?(?:(?:\d+(?:st|nd|rd|th)?|first|second|third|fourth|next)\s+)?(?:exit|ramp|left|right|u-turn)|go straight|stay on|follow\s+(?:signs|the road)|left turn|right turn|use the ramp|enter\s+(?:the\s+)?(?:roundabout|ramp|motorway|highway))\b""", RegexOption.IGNORE_CASE)
     private val secondary = Regex("""^(?:then|after that|next step)\b""", RegexOption.IGNORE_CASE)
     private val generic = Regex("""^head\s+""", RegexOption.IGNORE_CASE)
     private val summary = Regex("""\b(?:remaining|ETA|arrival)\b|\bleft\s*(?:[·,;]|$)""", RegexOption.IGNORE_CASE)
-    private val trailing = Regex("""\s*[·,;–—-]\s*(\d+(?:[.,]\d+)?\s*(?:km|mi|ft|m))\s*$""", RegexOption.IGNORE_CASE)
-    private val trailingIn = Regex("""\s+in\s+(\d+(?:[.,]\d+)?\s*(?:km|mi|ft|m))\s*$""", RegexOption.IGNORE_CASE)
+    private val trailing = Regex("""\s*[·,;–—-]\s*(${GuidanceText.distancePattern})\s*$""", RegexOption.IGNORE_CASE)
+    private val trailingIn = Regex("""\s+in\s+(${GuidanceText.distancePattern})\s*$""", RegexOption.IGNORE_CASE)
     fun resolve(title: String, text: String, bigText: String, extraLines: List<String>): Turn {
         fun parse(line: String): Turn? {
             val normalized = line.trim()
@@ -21,7 +22,7 @@ internal object ExternalTurnFields {
             if (!maneuver.containsMatchIn(stripped)) return null
             val suffix = trailing.find(stripped) ?: trailingIn.find(stripped)
             val instruction = if (suffix != null) stripped.substring(0, suffix.range.first).trim() else stripped
-            return Turn(instruction, prefix ?: suffix?.groupValues?.get(1))
+            return Turn(instruction, prefix ?: suffix?.groupValues?.get(1)?.let(GuidanceText::normalizeDistance))
         }
         val collapsed = listOf(title, text).flatMap { it.lineSequence().map(String::trim).filter(String::isNotBlank).toList() }
         val expanded = (listOf(bigText) + extraLines).flatMap { it.lineSequence().map(String::trim).filter(String::isNotBlank).toList() }

@@ -260,27 +260,28 @@ private fun MusicProgress(
     animatedWave: Boolean = false
 ) {
     val track = state.currentTrack
-    var draft by remember(track.title, track.artist, duration, state.externalAppLabel) { mutableStateOf<Float?>(null) }
+    var draft by remember(track.title, track.artist, duration, state.externalSessionToken, state.externalMediaId, state.externalQueueItemId) { mutableStateOf<Float?>(null) }
     val hasDuration = duration > 0
+    val canSeek = state.canSeekMedia && hasDuration
     val sliderMax = duration.coerceAtLeast(1)
     val elapsed = state.effectivePositionSec.coerceAtLeast(0)
     val displayed = if (hasDuration) draft ?: elapsed.toFloat().coerceIn(0f, sliderMax.toFloat()) else 0f
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         GlassRangeSlider(
             value = displayed,
-            onValueChange = { if (hasDuration) draft = it },
+            onValueChange = { if (canSeek) draft = it },
             onValueChangeFinished = {
-                if (hasDuration) draft?.let { onSeek(it.toInt().coerceIn(0, duration)) }
+                if (canSeek) draft?.let { onSeek(it.toInt().coerceIn(0, duration)) }
                 draft = null
             },
             valueRange = 0f..sliderMax.toFloat(),
             accent = accent,
             modifier = Modifier.fillMaxWidth(),
-            enabled = state.hasCockpitMedia && duration > 1,
+            enabled = canSeek && duration > 1,
             prominent = true
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(if (state.hasCockpitMedia) formatDuration(if (hasDuration) displayed.toInt() else elapsed) else "—:—", style = MaterialTheme.typography.labelMedium, color = GlassWhite)
+            Text(if (state.hasKnownMediaPosition || draft != null) formatDuration(if (hasDuration) displayed.toInt() else elapsed) else "—:—", style = MaterialTheme.typography.labelMedium, color = GlassWhite)
             Text(if (hasDuration) formatDuration(duration) else "—:—", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
         }
     }

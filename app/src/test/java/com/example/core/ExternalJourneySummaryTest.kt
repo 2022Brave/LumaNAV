@@ -136,4 +136,34 @@ class ExternalJourneySummaryTest {
         )!!
         assertEquals(12f, guidance.remainingDistanceKm!!, 0.001f)
     }
+
+    @Test fun ongoingAppPromotionsCannotTakeOverNavigation() {
+        assertNull(LiveGoogleMapsSyncBridge.parseNavigationNotification("com.google.android.apps.maps",
+            "Take a survey", "Help us improve your navigation"))
+        assertNull(LiveGoogleMapsSyncBridge.parseNavigationNotification("com.waze",
+            "Continue setup", "Head to your profile"))
+        assertNull(LiveGoogleMapsSyncBridge.parseNavigationNotification("com.mmi.maps",
+            "2 km away", "Destination deals"))
+    }
+
+    @Test fun explicitNavigationCategoryRetainsUnknownProviderTextWithoutInventingTurn() {
+        val g = LiveGoogleMapsSyncBridge.parseNavigationNotification("com.mmi.maps",
+            "Recalculating", "", explicitNavigationCategory = true)!!
+        assertEquals("Waiting for instruction", g.turnInstruction)
+        assertEquals("--", g.nextTurnDistanceLabel)
+    }
+
+    @Test fun corroboratedJourneySummaryDoesNotInventTurn() {
+        val g = LiveGoogleMapsSyncBridge.parseNavigationNotification("com.waze",
+            "Trip", "15 min · 9 km · ETA 14:25")!!
+        assertEquals("Waiting for instruction", g.turnInstruction)
+        assertEquals(9f, g.remainingDistanceKm!!, 0.001f)
+    }
+    
+    @Test fun exitAndRoundaboutInstructionsRemainUsable() {
+        val g = LiveGoogleMapsSyncBridge.parseNavigationNotification("com.mmi.maps",
+            "300 m", "Take the 2nd exit")!!
+        assertEquals("Take the 2nd exit", g.turnInstruction)
+        assertEquals("300 m", g.nextTurnDistanceLabel)
+    }
 }
