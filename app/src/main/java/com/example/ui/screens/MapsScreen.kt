@@ -152,7 +152,8 @@ fun MapsScreen(
     onToggleTraffic: () -> Unit,
     onToggleSatellite: () -> Unit,
     onMapFullscreenChanged: (Boolean) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onStopNavigation: () -> Unit = onClearDestinationSearch
 ) {
     val context = LocalContext.current
     val importScope = rememberCoroutineScope()
@@ -201,6 +202,7 @@ fun MapsScreen(
         imeWasVisible = visible
     }
     BackHandler(enabled = searchActive && !isLandscapeWide) {
+        onClearDestinationSearch()
         searchActive = false
         keyboardController?.hide()
         focusManager.clearFocus()
@@ -248,20 +250,27 @@ fun MapsScreen(
             }
             if (importStatus.isNotBlank()) Text(importStatus, color = Color(0xFFE9AE63),
                 style = MaterialTheme.typography.labelSmall, maxLines = 2)
-            if (!mapsPulse.isExternalGoogleMapsSyncActive && mapsPulse.confirmedDestination != null && (!mapsPulse.hasArrived || mapsPulse.resumeDestination != null)) {
-            GlassActionButton(
-                label = when {
-                    mapsPulse.hasArrived && mapsPulse.resumeDestination != null -> "Resume journey"
-                    mapsPulse.awaitingJourneyResume -> "Resume saved journey"
-                    mapsPulse.isNavigating -> "Pause Guidance"
-                    mapsPulse.routeRequested -> "Pause route request"
-                    else -> "Start Navigation"
-                },
-                onClick = onToggleNavigation,
-                icon = Icons.Outlined.Navigation,
-                accent = accent,
-                modifier = Modifier.fillMaxWidth().testTag("maps_nav_toggle")
-            )
+            if (!mapsPulse.isExternalGoogleMapsSyncActive && mapsPulse.confirmedDestination != null) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (!mapsPulse.hasArrived || mapsPulse.resumeDestination != null) GlassActionButton(
+                        label = when {
+                            mapsPulse.hasArrived && mapsPulse.resumeDestination != null -> "Resume journey"
+                            mapsPulse.awaitingJourneyResume -> "Resume saved journey"
+                            mapsPulse.isNavigating -> "Pause Guidance"
+                            mapsPulse.routeRequested -> "Pause route request"
+                            else -> "Start Navigation"
+                        },
+                        onClick = onToggleNavigation,
+                        icon = Icons.Outlined.Navigation,
+                        accent = accent,
+                        modifier = Modifier.weight(1f).testTag("maps_nav_toggle")
+                    )
+                    TextButton(onClick = onStopNavigation, modifier = Modifier.testTag("maps_end_journey")) {
+                        Text(if (mapsPulse.hasArrived && mapsPulse.resumeDestination == null) "Clear journey" else "End journey",
+                            color = accent)
+                    }
+                }
             }
             if (mapsPulse.isNavigating && !mapsPulse.isExternalGoogleMapsSyncActive && telemetry.isLiveGpsActive) {
                 com.example.ui.components.LaneGuidanceStrip(telemetry.nextTurnLanes, accent)
@@ -291,7 +300,7 @@ fun MapsScreen(
                         trailingIcon = {
                             if (mapsPulse.destinationQuery.isNotBlank()) {
                                 IconButton(onClick = onClearDestinationSearch) {
-                                    Icon(Icons.Outlined.Clear, contentDescription = "Clear destination", tint = TextSecondary)
+                                    Icon(Icons.Outlined.Clear, contentDescription = "Clear search", tint = TextSecondary)
                                 }
                             }
                         },
@@ -448,7 +457,7 @@ fun MapsScreen(
             val bannerState = when {
                 mapsPulse.isExternalGoogleMapsSyncActive -> 3
                 mapsPulse.confirmedDestination != null -> 1
-                mapsPulse.destinationSearchState != null && mapsPulse.destinationCandidates.isEmpty() -> 2
+                mapsPulse.destinationLookupMessage != null && mapsPulse.destinationCandidates.isEmpty() -> 2
                 else -> 0
             }
             AnimatedContent(
@@ -503,7 +512,8 @@ fun MapsScreen(
                     }
                     2 -> {
                         val status = mapsPulse.destinationSearchState
-                        if (status != null) {
+                        val lookupMessage = mapsPulse.destinationLookupMessage
+                        if (lookupMessage != null) {
                             Surface(
                                 color = PulseCongestion.copy(alpha = 0.08f),
                                 shape = RoundedCornerShape(14.dp),
@@ -514,10 +524,9 @@ fun MapsScreen(
                                     modifier = Modifier.padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    ServiceStateBadge(state = status, labelPrefix = "Place Search")
+                                    if (status != null) ServiceStateBadge(state = status, labelPrefix = "Place Search")
                                     Text(
-                                        text = mapsPulse.destinationSearchMessage
-                                            ?: "No matching places found, or place search is temporarily unavailable.",
+                                        text = lookupMessage,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = TextSecondary
                                     )
@@ -559,6 +568,13 @@ fun MapsScreen(
                         }
                     }
                     else -> Spacer(Modifier.height(0.dp))
+                }
+            }
+
+            // Show lookup feedback even while a confirmed trip or external guidance remains visible.
+            if (!drivingRestricted && bannerState != 2 && mapsPulse.destinationCandidates.isEmpty()) {
+                mapsPulse.destinationLookupMessage?.let {
+                    Text(it, color = TextSecondary, style = MaterialTheme.typography.labelSmall, maxLines = 3)
                 }
             }
 
@@ -913,7 +929,7 @@ fun MapsScreen(
                             trailingIcon = {
                                 if (mapsPulse.destinationQuery.isNotBlank()) {
                                     IconButton(onClick = onClearDestinationSearch) {
-                                        Icon(Icons.Outlined.Clear, contentDescription = "Clear destination", tint = TextSecondary)
+                                        Icon(Icons.Outlined.Clear, contentDescription = "Clear search", tint = TextSecondary)
                                     }
                                 }
                             },
@@ -935,6 +951,12 @@ fun MapsScreen(
                     }
                     }
                     val visibleCandidates = if (mapsPulse.destinationQuery.isBlank()) mapsPulse.savedPlaces.map { it.toDestinationCandidate() } else mapsPulse.destinationCandidates
+                    if (searchActive && visibleCandidates.isEmpty()) mapsPulse.destinationLookupMessage?.let { message ->
+                        Surface(color = Color(0xF2101419), shape = RoundedCornerShape(14.dp)) {
+                            Text(message, color = GlassWhite, style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.fillMaxWidth().padding(12.dp), maxLines = 4)
+                        }
+                    }
                     if (searchActive && visibleCandidates.isNotEmpty()) {
                         Surface(
                             modifier = Modifier

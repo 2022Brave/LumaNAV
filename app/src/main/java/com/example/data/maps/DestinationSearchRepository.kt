@@ -11,6 +11,7 @@ import android.os.SystemClock
 import com.example.data.model.DestinationCandidate
 import com.example.data.model.DestinationSearchOutcome
 import com.example.data.model.ServiceAvailabilityState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -117,7 +118,9 @@ class DestinationSearchRepository(private val context: Context) {
         // Photon is an independent OpenStreetMap geocoder, so destination search does not
         // depend on Google Play services or the Android system Geocoder being installed.
         val photonCandidates = withTimeoutOrNull(9_000L) {
-            runCatching { fetchPhotonCandidates(clean, nearLat, nearLon) }.getOrNull()
+            try { fetchPhotonCandidates(clean, nearLat, nearLon) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { null }
         }
         if (photonCandidates != null) {
             cacheSearch(cacheKey, photonCandidates)
@@ -138,10 +141,13 @@ class DestinationSearchRepository(private val context: Context) {
         }
 
         try {
-            val addresses = withTimeout(8_000L) {
+            val addresses = withTimeoutOrNull(8_000L) {
                 fetchAddressesFromGeocoder(clean, nearLat, nearLon)
-            }
-            val mapped = addresses.mapIndexed { index, addr ->
+            } ?: throw IOException("Android Geocoder timed out")
+            val mapped = addresses.mapIndexedNotNull { index, addr ->
+                if (!addr.hasLatitude() || !addr.hasLongitude() ||
+                    !addr.latitude.isFinite() || addr.latitude !in -90.0..90.0 ||
+                    !addr.longitude.isFinite() || addr.longitude !in -180.0..180.0) return@mapIndexedNotNull null
                 val title = addr.featureName?.takeIf { it.isNotBlank() }
                     ?: addr.locality?.takeIf { it.isNotBlank() }
                     ?: addr.subAdminArea?.takeIf { it.isNotBlank() }
@@ -169,6 +175,8 @@ class DestinationSearchRepository(private val context: Context) {
                 serviceState = ServiceAvailabilityState.LIVE,
                 candidates = mapped
             )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             DestinationSearchOutcome.Unavailable(
                 query = clean,
@@ -184,7 +192,7 @@ class DestinationSearchRepository(private val context: Context) {
         nearLon: Double?
     ): List<DestinationCandidate> = photonRequestMutex.withLock {
         // The hosted Photon demo is a shared community service. Keep requests serial and
-        // at least one second apart; searches are only issued on explicit user submission.
+        // at least one second apart; both debounced suggestions and submissions share this limit.
         val elapsed = SystemClock.elapsedRealtime() - lastPhotonRequestAt
         if (lastPhotonRequestAt > 0L && elapsed < PHOTON_MIN_INTERVAL_MS) {
             delay(PHOTON_MIN_INTERVAL_MS - elapsed)
@@ -219,8 +227,12 @@ class DestinationSearchRepository(private val context: Context) {
             connection.disconnect()
         }
 
-        val features = JSONObject(body).optJSONArray("features") ?: return@withLock emptyList()
-        buildList {
+        parsePhotonCandidates(JSONObject(body), query)
+    }
+
+    internal fun parsePhotonCandidates(json: JSONObject, query: String): List<DestinationCandidate> {
+        val features = json.optJSONArray("features") ?: throw IOException("Invalid Photon response")
+        val candidates = buildList<DestinationCandidate> {
             for (index in 0 until features.length()) {
                 val feature = features.optJSONObject(index) ?: continue
                 val coordinates = feature.optJSONObject("geometry")?.optJSONArray("coordinates") ?: continue
@@ -262,10 +274,14 @@ class DestinationSearchRepository(private val context: Context) {
                     )
                 )
             }
-        }
+        }.distinctBy { it.id }
+        if (features.length() > 0 && candidates.isEmpty()) throw IOException("Photon returned no usable coordinates")
+        return candidates
     }
 
     private fun cacheSearch(key: String, candidates: List<DestinationCandidate>) {
+        // An empty result is not permanent evidence that a destination does not exist.
+        if (candidates.isEmpty()) return
         if (searchCache.size >= MAX_SEARCH_CACHE_ENTRIES) searchCache.clear()
         searchCache[key] = candidates
     }
@@ -679,7 +695,7 @@ class DestinationSearchRepository(private val context: Context) {
                         }
 
                         override fun onError(errorMessage: String?) {
-                            if (cont.isActive) cont.resume(emptyList())
+                            if (cont.isActive) cont.resumeWith(Result.failure(IOException(errorMessage ?: "Android Geocoder unavailable")))
                         }
                     })
                 }

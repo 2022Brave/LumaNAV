@@ -232,7 +232,9 @@ data class MapsAndPulseState(
     val routeRequested: Boolean = false,
     val routeOffline: Boolean = false,
     // Route geometry and accepted geometric progress are published together.
-    val routeProgressFraction: Double = 0.0
+    val routeProgressFraction: Double = 0.0,
+    // Place lookup feedback is independent of route calculation/arrival status.
+    val destinationLookupMessage: String? = null
 )
 
 data class PermissionsSnapshot(
@@ -463,6 +465,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     private var voiceJob: Job? = null
     private var routeJob: Job? = null
     private var suggestionJob: Job? = null
+    private val destinationLookupGate = DestinationLookupGate()
     private var lastReverseGeocodeLatLon: Pair<Double, Double>? = null
     private var lastWeatherFetchMs: Long = 0L
 
@@ -564,6 +567,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             externalSyncLossJob?.cancel()
             externalSyncLossJob = null
             if (!_mapsPulse.value.isExternalGoogleMapsSyncActive) {
+                cancelDestinationLookup()
+                _mapsPulse.update { it.clearPlaceLookup() }
                 routeJob?.cancel()
                 routeJob = null
                 navigationProgress = null
@@ -618,8 +623,9 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
 
     private fun finishExternalNavigation() {
         if (!_mapsPulse.value.isExternalGoogleMapsSyncActive) return
+        cancelDestinationLookup()
         _mapsPulse.update { state ->
-            state.copy(isExternalGoogleMapsSyncActive = false, isNavigating = false,
+            state.clearPlaceLookup().copy(isExternalGoogleMapsSyncActive = false, isNavigating = false,
                 navigationSourceLabel = null, routes = emptyList(), routePolylineGeo = emptyList(), routeProgressFraction = 0.0,
                 confirmedDestination = null, destinationLatLon = null, destinationQuery = "",
                 resumeDestination = null, hasArrived = false, routeRequested = false,
@@ -1329,7 +1335,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             routes = it.routes.map { card -> card.copy(isSelected = card.id == routeId) },
             navigationSourceLabel = "LumaNAV · ${selected.routingProvider}",
             destinationSearchMessage = "Selected route · estimated travel time",
-            destinationCandidates = emptyList(), isPitStopSearch = false) }
+            destinationCandidates = emptyList(), isPitStopSearch = false,
+            destinationLookupMessage = null, destinationSearchState = null) }
         _telemetry.update { it.copy(nextTurnDistanceLabel = selected.nextTurnDistanceLabel,
             nextTurnRoad = selected.nextTurnRoad, nextTurnInstruction = selected.nextTurnInstruction,
             nextTurnLanes = emptyList(), speedLimitKmh = null, remainingDistanceKm = selected.distanceKm,
@@ -1337,7 +1344,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             etaTimeLabel = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(System.currentTimeMillis() + selected.durationMinutes * 60_000L)),
             journeyProgress = 0f) }
         loadRoadLimits(selected, geometry)
-        voiceJob?.cancel()
+        cancelDestinationLookup()
     }
 
     fun toggleNavigation() {
@@ -1401,6 +1408,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
 
     fun confirmDestinationCandidate(candidate: DestinationCandidate) {
         if (!JourneyCheckpoint.isValidDestination(candidate)) return
+        cancelDestinationLookup()
         clearRouteOffer()
         externalSyncLossJob?.cancel()
         externalSyncLossJob = null
@@ -1433,6 +1441,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 destinationQuery = candidate.name,
                 destinationCandidates = emptyList(),
                 destinationSearchState = ServiceAvailabilityState.LIVE,
+                destinationLookupMessage = null,
                 destinationSearchMessage = candidate.addressSummary,
                 isNavigating = false,
                 isExternalGoogleMapsSyncActive = false,
@@ -1621,8 +1630,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         clearRouteOffer()
         routeJob?.cancel()
         routeJob = null
-        voiceJob?.cancel()
-        suggestionJob?.cancel()
+        cancelDestinationLookup()
         discardJourney()
         routeRetry.reset()
         retryExistingRoute = false
@@ -1637,6 +1645,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             it.copy(
                 destinationQuery = "",
                 destinationSearchState = null,
+                destinationLookupMessage = null,
                 destinationSearchMessage = null,
                 destinationCandidates = emptyList(),
                 confirmedDestination = null,
@@ -1888,6 +1897,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
             }
 
             val result = aiRepo.interpretComplexVoiceCommand(clean, contextSummary)
+            if (!isActive) return@launch
             result.onSuccess { intent ->
                 val mapped = mapNaturalIntentToParsedCommand(intent)
                 if (mapped != null) {
@@ -1950,43 +1960,47 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         publishVoiceCommandRecognised(outcome)
     }
 
-    fun updateMapsDestinationQuery(query: String) {
+    // All phone lookup entry points run on the ViewModel's main dispatcher. A
+    // request token also protects against late provider responses for the same query.
+    private fun cancelDestinationLookup() {
+        destinationLookupGate.invalidate()
         suggestionJob?.cancel()
-        _mapsPulse.update {
-            it.copy(
-                destinationQuery = query,
-                destinationCandidates = emptyList(),
-                destinationSearchState = null,
-                destinationSearchMessage = null
-            )
+        voiceJob?.cancel()
+        _voiceState.update { state ->
+            if (state.pendingConfirmation != null) state.copy(
+                visualState = VoiceVisualState.IDLE, pendingConfirmation = null, partialTranscript = "")
+            else state
         }
+    }
+
+    private fun beginDestinationLookup(query: String): DestinationLookupGate.Request {
+        cancelDestinationLookup()
+        return destinationLookupGate.begin(query)
+    }
+
+    /** Clear only the search field/results. Ending guidance is a separate action. */
+    fun clearDestinationQuery() {
+        cancelDestinationLookup()
+        _mapsPulse.update { it.clearPlaceLookup() }
+    }
+
+    fun updateMapsDestinationQuery(query: String) {
+        val request = beginDestinationLookup(query)
+        _mapsPulse.update { it.clearPlaceLookup().copy(destinationQuery = query) }
         val clean = query.trim()
         if (clean.length < 3) return
         suggestionJob = viewModelScope.launch {
-            kotlinx.coroutines.delay(320L)
+            delay(320L)
             val origin = _mapsPulse.value.currentLatLon
-            when (val outcome = destinationSearchRepo.searchDestination(clean, origin?.first, origin?.second)) {
-                is DestinationSearchOutcome.Matches -> {
-                    if (_mapsPulse.value.destinationQuery.trim() == clean) {
-                        _mapsPulse.update {
-                            it.copy(
-                                destinationCandidates = outcome.candidates,
-                                destinationSearchState = outcome.serviceState,
-                                destinationSearchMessage = if (outcome.candidates.isEmpty()) "No matching places yet." else "Suggestions · select a destination"
-                            )
-                        }
-                    }
+            val outcome = destinationSearchRepo.searchDestination(clean, origin?.first, origin?.second)
+            if (!isActive || !destinationLookupGate.accepts(request, _mapsPulse.value.destinationQuery)) return@launch
+            when (outcome) {
+                is DestinationSearchOutcome.Matches -> _mapsPulse.update {
+                    it.copy(destinationCandidates = outcome.candidates, destinationSearchState = outcome.serviceState,
+                        destinationLookupMessage = if (outcome.candidates.isEmpty()) "No matching places yet." else "Suggestions · select a destination")
                 }
-                is DestinationSearchOutcome.Unavailable -> {
-                    if (_mapsPulse.value.destinationQuery.trim() == clean) {
-                        _mapsPulse.update {
-                            it.copy(
-                                destinationCandidates = emptyList(),
-                                destinationSearchState = outcome.serviceState,
-                                destinationSearchMessage = outcome.reason
-                            )
-                        }
-                    }
+                is DestinationSearchOutcome.Unavailable -> _mapsPulse.update {
+                    it.withLookupUnavailable(outcome.serviceState, outcome.reason)
                 }
             }
         }
@@ -1995,12 +2009,10 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     fun searchDestinationFromMaps(query: String) {
         val clean = query.trim()
         if (clean.isEmpty()) {
+            clearDestinationQuery()
             _mapsPulse.update {
-                it.copy(
-                    destinationSearchState = ServiceAvailabilityState.API_UNAVAILABLE,
-                    destinationSearchMessage = "Enter a destination to search.",
-                    destinationCandidates = emptyList()
-                )
+                it.copy(destinationSearchState = ServiceAvailabilityState.API_UNAVAILABLE,
+                    destinationLookupMessage = "Enter a destination to search.")
             }
             return
         }
@@ -2017,25 +2029,25 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
      * Results are presented without replacing the current destination or route.
      */
     fun searchPitStop(query: String) {
+        val request = beginDestinationLookup(query)
         val state = _mapsPulse.value
         val current = state.currentLatLon
         val now = SystemClock.elapsedRealtime()
         if (current == null || !isTrustedNavigationFix(_telemetry.value.isLiveGpsActive && !_telemetry.value.isLocationFallback,
             lastTrustedFixElapsed?.let { now - it } ?: Long.MAX_VALUE, _telemetry.value.gpsAccuracyMeters)) {
-            _mapsPulse.update { it.copy(destinationSearchState = ServiceAvailabilityState.API_UNAVAILABLE,
-                destinationSearchMessage = "A fresh GPS fix is needed to search for stops", destinationCandidates = emptyList()) }
+            _mapsPulse.update { it.clearPlaceLookup().copy(destinationQuery = query,
+                destinationSearchState = ServiceAvailabilityState.API_UNAVAILABLE,
+                destinationLookupMessage = "A fresh GPS fix is needed to search for stops") }
             return
         }
         val corridor = preparedRoute.takeIf { state.isNavigating && !state.isExternalGoogleMapsSyncActive }
         val progress = navigationProgress?.progressFraction ?: 0.0
         val searchCenter = corridor?.let { it.pointAtFraction((progress + 5000.0 / it.lengthMeters).coerceIn(0.0, 1.0)) } ?: current
-        voiceJob?.cancel()
+        _mapsPulse.update { it.clearPlaceLookup().copy(isPitStopSearch = true, destinationQuery = query,
+            destinationLookupMessage = if (corridor != null) "Searching near the next 10 km of your route…" else "Searching nearby stops…") }
         voiceJob = viewModelScope.launch {
-            _mapsPulse.update { it.copy(isPitStopSearch = true, destinationQuery = query,
-                destinationSearchState = null, destinationCandidates = emptyList(),
-                destinationSearchMessage = if (corridor != null) "Searching near the next 10 km of your route…" else "Searching nearby stops…") }
             val outcome = destinationSearchRepo.searchDestination(query, searchCenter.first, searchCenter.second)
-            if (!isActive || !_mapsPulse.value.isPitStopSearch || _mapsPulse.value.destinationQuery != query ||
+            if (!isActive || !destinationLookupGate.accepts(request, _mapsPulse.value.destinationQuery) || !_mapsPulse.value.isPitStopSearch ||
                 _mapsPulse.value.confirmedDestination != state.confirmedDestination ||
                 _mapsPulse.value.routePolylineGeo != state.routePolylineGeo) return@launch
             when (outcome) {
@@ -2050,11 +2062,12 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                         rank?.let { candidate to it }
                     }.sortedBy { it.second }.map { it.first }.take(10)
                     _mapsPulse.update { it.copy(destinationSearchState = outcome.serviceState,
-                        destinationCandidates = ranked, destinationSearchMessage = if (ranked.isEmpty())
+                        destinationCandidates = ranked, destinationLookupMessage = if (ranked.isEmpty())
                             "No matching stops found in this area" else "${ranked.size} nearby matches · verify access before selecting") }
                 }
-                is DestinationSearchOutcome.Unavailable -> _mapsPulse.update { it.copy(
-                    destinationSearchState = outcome.serviceState, destinationSearchMessage = outcome.reason, destinationCandidates = emptyList()) }
+                is DestinationSearchOutcome.Unavailable -> _mapsPulse.update {
+                    it.withLookupUnavailable(outcome.serviceState, outcome.reason)
+                }
             }
         }
     }
@@ -2065,28 +2078,16 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         recognizedPhrase: String,
         usedGemini: Boolean
     ) {
-        _mapsPulse.update { it.copy(isPitStopSearch = false) }
+        val request = beginDestinationLookup(query)
         val currentGeo = _mapsPulse.value.currentLatLon
+        _mapsPulse.update { it.clearPlaceLookup().copy(destinationQuery = query,
+            destinationLookupMessage = "Searching OpenStreetMap places for \"$query\"…") }
         voiceJob = viewModelScope.launch {
-            _mapsPulse.update {
-                it.copy(
-                    destinationQuery = query,
-                    destinationSearchState = null,
-                    destinationSearchMessage = "Searching OpenStreetMap places for \"$query\"…",
-                    destinationCandidates = emptyList()
-                )
-            }
-            when (val outcome = destinationSearchRepo.searchDestination(query, currentGeo?.first, currentGeo?.second)) {
+            val outcome = destinationSearchRepo.searchDestination(query, currentGeo?.first, currentGeo?.second)
+            if (!isActive || !destinationLookupGate.accepts(request, _mapsPulse.value.destinationQuery)) return@launch
+            when (outcome) {
                 is DestinationSearchOutcome.Unavailable -> {
-                    _mapsPulse.update {
-                        it.copy(
-                            destinationQuery = query,
-                            destinationSearchState = outcome.serviceState,
-                            destinationSearchMessage = outcome.reason,
-                            destinationCandidates = emptyList(),
-                            confirmedDestination = null
-                        )
-                    }
+                    _mapsPulse.update { it.withLookupUnavailable(outcome.serviceState, outcome.reason) }
                     _voiceState.update {
                         it.copy(
                             visualState = VoiceVisualState.ERROR,
@@ -2109,7 +2110,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             it.copy(
                                 destinationQuery = query,
                                 destinationSearchState = ServiceAvailabilityState.LIVE,
-                                destinationSearchMessage = msg,
+                                destinationLookupMessage = msg,
                                 destinationCandidates = emptyList()
                             )
                         }
@@ -2133,7 +2134,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             it.copy(
                                 destinationQuery = query,
                                 destinationSearchState = outcome.serviceState,
-                                destinationSearchMessage = "${candidates.size} places matched \"$query\".",
+                                destinationLookupMessage = "${candidates.size} places matched \"$query\".",
                                 destinationCandidates = candidates
                             )
                         }
