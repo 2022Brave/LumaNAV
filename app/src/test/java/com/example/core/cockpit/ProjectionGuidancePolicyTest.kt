@@ -32,4 +32,13 @@ class ProjectionGuidancePolicyTest {
         assertNull(state.distance)
         assertEquals("MATCHING ROUTE POSITION", state.status)
     }
+
+    @Test fun ambiguousRoadPositionIsStatusNotTurnOrDistance() {
+        val state = ProjectionGuidancePolicy.resolve(true, false, "Valhalla",
+            com.example.data.maps.RoutePositionStatus.UNCERTAIN, "80 m")
+        assertFalse(state.showManeuver)
+        assertNull(state.distance)
+        assertEquals("ROUTE POSITION UNCERTAIN", state.status)
+    }
+
 }

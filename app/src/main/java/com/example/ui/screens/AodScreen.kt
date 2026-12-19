@@ -157,6 +157,7 @@ fun AodScreen(
                         currentLocation = currentLocation,
                         routePoints = routePoints.takeIf { isNavigating && !externalGuidance }.orEmpty(),
                         routeProgressFraction = routeProgressFraction,
+                        allowRouteSnap = com.example.data.maps.RoutePositionStatus.allowsMarkerSnap(telemetry.nextTurnInstruction),
                         headingDegrees = headingDegrees,
                         accent = accent,
                         travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing && live },

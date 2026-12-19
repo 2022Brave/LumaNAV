@@ -73,7 +73,7 @@ class NavigationProgressTracker(
         directionConflict: Boolean = false, speedKmh: Int? = null): NavigationProgress? {
         if (!isNewObservation(now)) return null
         lastEvaluatedAt = now
-        if (directionConflict) { invalidateFix(); return null }
+        if (directionConflict || match.ambiguousProgress) { invalidateFix(); return null }
         if (!isTrustedNavigationFix(true, 0L, accuracy) || !routeMeters.isFinite() || routeMeters <= 0.0 ||
             !match.progressFraction.isFinite() || match.progressFraction !in 0.0..1.0 ||
             !match.distanceToRouteMeters.isFinite() || match.distanceToRouteMeters < 0.0 ||

@@ -61,4 +61,18 @@ class CarProjectionPolicyTest {
         assertNull(snapshot.remainingKm)
         assertNull(snapshot.remainingMinutes)
     }
+
+    @Test fun ambiguousPositionKeepsRawGpsAndRouteButWithholdsGuidance() {
+        val uncertain = t.copy(nextTurnInstruction = com.example.data.maps.RoutePositionStatus.UNCERTAIN,
+            remainingMinutes = 12)
+        val snapshot = CarProjectionPolicy.snapshot(true, false, "Valhalla", location, 1000L, 2000L, uncertain, route, .25)
+        assertEquals(location, snapshot.position)
+        assertEquals(route, snapshot.route)
+        assertEquals(.25, snapshot.routeProgressFraction, 0.0)
+        assertNull(snapshot.instruction)
+        assertNull(snapshot.eta)
+        assertNull(snapshot.remainingKm)
+        assertNull(snapshot.remainingMinutes)
+    }
+
 }

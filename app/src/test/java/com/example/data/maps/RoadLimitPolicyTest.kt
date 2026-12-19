@@ -52,4 +52,10 @@ class RoadLimitPolicyTest {
         assertNull(RoadLimitPolicy.current(limits,RouteMatch(2.0,-1.0,0.4,1),5f,false,100.0))
         assertFalse(RoadLimitPolicy.sameShape(listOf(91.0 to 0.0,91.0 to 1.0),listOf(91.0 to 0.0,91.0 to 1.0)))
     }
+
+    @Test fun ambiguitySuppressesEvenExplicitlyAttributedSpeedLimit() {
+        val match = RouteMatch(2.0, 100.0, .4, 1, ambiguousProgress = true)
+        assertNull(RoadLimitPolicy.current(listOf(80, 80, 80), match, 5f, false, 100.0))
+    }
+
 }

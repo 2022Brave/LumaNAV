@@ -36,4 +36,14 @@ class MapFacingPolicyTest {
         assertEquals(MapFacingPolicy.Facing(120, "TRAVEL UP"),
             MapFacingPolicy.choose(120, 270, 180, retainedCourse = 90))
     }
+
+    @Test fun unconfirmedProgressMustNotSnapLiveArrowToOldRoutePosition() {
+        val policy = com.example.data.maps.RoutePositionStatus
+        assertFalse(policy.allowsMarkerSnap(policy.UNCERTAIN))
+        assertFalse(policy.allowsMarkerSnap("Rechecking route position"))
+        assertFalse(policy.allowsMarkerSnap("Matching current route position"))
+        assertFalse(policy.allowsMarkerSnap("Waiting for GPS fix"))
+        assertTrue(policy.allowsMarkerSnap("Turn right onto NH 19"))
+    }
+
 }

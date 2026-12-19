@@ -78,4 +78,34 @@ class RouteMatcherTest {
         assertNull(RouteMatcher.matchLocationToRoute(28.0, 77.0, listOf(28.0 to 77.0)))
         assertNull(RouteMatcher.matchLocationToRoute(91.0, 77.0, listOf(28.0 to 77.0, 28.1 to 77.1)))
     }
+
+    @Test fun nearbyReachableOpposingLegsRequireCourseOrContinuity() {
+        val route = RouteMatcher.prepare(listOf(0.0 to 0.0, 0.0 to .0009,
+            .00006 to .0009, .00006 to 0.0))!!
+        val uncertain = route.match(.00003, .00045, .25, 0.0..1.0, horizontalAccuracyMeters = 8f)!!
+        assertTrue(uncertain.ambiguousProgress)
+        val aligned = route.match(.00003, .00045, .25, 0.0..1.0, travelBearing = 90, horizontalAccuracyMeters = 8f)!!
+        assertTrue(!aligned.ambiguousProgress)
+        assertEquals(0, aligned.segmentIndex)
+        val reachable = route.match(.00003, .00045, .25, 0.0..0.4, horizontalAccuracyMeters = 8f)!!
+        assertTrue(!reachable.ambiguousProgress)
+        assertEquals(0, reachable.segmentIndex)
+    }
+
+    @Test fun sameDirectionParallelLoopCannotBeResolvedByCourseAlone() {
+        val route = RouteMatcher.prepare(listOf(0.0 to 0.0, 0.0 to .0009,
+            .00003 to .0009, .00003 to 0.0, .00006 to 0.0, .00006 to .0009))!!
+        val match = route.match(.00003, .00045, .15, 0.0..1.0,
+            travelBearing = 90, horizontalAccuracyMeters = 8f)!!
+        assertTrue(match.ambiguousProgress)
+        assertTrue(match.distanceToRouteMeters < 5.0)
+    }
+
+    @Test fun denseStraightVerticesDoNotLookLikeSeparateRoads() {
+        val route = RouteMatcher.prepare((0..60).map { 0.0 to it * .00004 })!!
+        val match = route.match(0.0, .0012, .5, 0.0..1.0,
+            horizontalAccuracyMeters = 20f)!!
+        assertTrue(!match.ambiguousProgress)
+    }
+
 }

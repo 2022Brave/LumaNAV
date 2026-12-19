@@ -87,4 +87,15 @@ class OffRouteGuardTest {
         assertFalse(guard.shouldReroute(200.0, 15f, 51_000L))
         assertTrue(guard.shouldReroute(200.0, 15f, 52_000L))
     }
+
+    @Test fun uncertaintyAloneDoesNotTriggerRerouteButActualSeparationStillDoes() {
+        val guard = OffRouteGuard()
+        for (time in listOf(1000L, 2000L, 3000L, 4000L)) {
+            assertFalse(guard.shouldReroute(3.0, 8f, time, progressMismatch = true, positionAmbiguous = true))
+        }
+        assertFalse(guard.shouldReroute(40.0, 8f, 5000L, progressMismatch = true))
+        assertFalse(guard.shouldReroute(40.0, 8f, 6000L, progressMismatch = true))
+        assertTrue(guard.shouldReroute(40.0, 8f, 7000L, progressMismatch = true))
+    }
+
 }

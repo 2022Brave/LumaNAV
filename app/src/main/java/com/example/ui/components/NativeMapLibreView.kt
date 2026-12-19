@@ -122,7 +122,8 @@ fun NativeMapLibreView(
     projectionMode: Boolean = false,
     referenceTracks: List<List<Pair<Double, Double>>> = emptyList(),
     routeProgressFraction: Double = 0.0,
-    retainedTravelBearing: Int? = null
+    retainedTravelBearing: Int? = null,
+    allowRouteSnap: Boolean = true
 ) {
     val context = LocalContext.current
     val facing = LocalMapFacing.current ?: rememberMapFacing(travelBearing.takeIf { livePosition }, currentLocation,
@@ -660,10 +661,10 @@ fun NativeMapLibreView(
     }
 
     // Display-only correction. Never feed this point back into routing or arrival.
-    val markerLocation = remember(currentLocation, routeGeometry, routeProgressFraction, navigating, livePosition) {
+    val markerLocation = remember(currentLocation, routeGeometry, routeProgressFraction, navigating, livePosition, allowRouteSnap) {
         val raw = currentLocation
         val geometry = routeGeometry
-        if (raw != null && geometry != null && navigating && livePosition &&
+        if (raw != null && geometry != null && navigating && livePosition && allowRouteSnap &&
             routeProgressFraction in 0.0..1.0 && routeProgressFraction > 0.0) {
             val snapped = geometry.pointAtFraction(routeProgressFraction)
             val delta = com.example.data.maps.DestinationSearchRepository.distanceMeters(
