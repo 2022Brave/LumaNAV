@@ -33,7 +33,8 @@ data class AppUpdateState(
     val statusMessage: String = "Not checked yet",
     val updateAvailable: Boolean = false,
     val downloadReady: Boolean = false,
-    val latestCode: Int = -1
+    val latestCode: Int = -1,
+    val installing: Boolean = false
 )
 
 object UpdateManager {
@@ -51,7 +52,7 @@ object UpdateManager {
         scope.launch {
           try {
             refreshDownload(context)
-            if (mutableState.value.downloading || mutableState.value.downloadReady) return@launch
+            if (mutableState.value.downloading || mutableState.value.downloadReady || mutableState.value.installing) return@launch
             mutableState.value = mutableState.value.copy(
                 checking = true,
                 statusMessage = "Checking LumaNAV development updates…"
@@ -229,6 +230,8 @@ object UpdateManager {
 
     @Synchronized
     private fun refreshStoredDownload(context: Context) {
+        // Do not change the tracked file or reset the UI while the installer request owns it.
+        if (mutableState.value.installing) return
         val prefs = preferences(context)
         val id = prefs.getLong("id", -1L)
         if (id < 0L) return
@@ -240,59 +243,92 @@ object UpdateManager {
             mutableState.value = AppUpdateState()
             return
         }
-        val file = downloadFile(context, prefs.getString("file", "").orEmpty())
+        val filename = prefs.getString("file", "").orEmpty()
         val snapshot = mutableState.value.copy(
             latestVersion = version, latestCode = code,
             releaseNotes = prefs.getString("notes", "").orEmpty(),
             apkUrl = prefs.getString("url", null), updateAvailable = true, checking = false
         )
-        runCatching {
-            manager(context).query(DownloadManager.Query().setFilterById(id)).use { cursor ->
-                if (cursor == null || !cursor.moveToFirst()) {
-                    prefs.edit().clear().apply()
-                    mutableState.value = snapshot.copy(downloading = false, downloadReady = false,
-                        downloadProgress = 0, statusMessage = "Download no longer available · retry")
-                    return
+        val reading = runCatching {
+            // A null/throwing provider is not proof that the persisted request disappeared.
+            val cursor = manager(context).query(DownloadManager.Query().setFilterById(id))
+                ?: error("Download provider temporarily unavailable")
+            cursor.use {
+                if (!it.moveToFirst()) return@use TransferReading(OtaTransferObservation.MISSING)
+                val status = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                val bytes = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                val total = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                val observation = when (status) {
+                    DownloadManager.STATUS_SUCCESSFUL -> OtaTransferObservation.COMPLETE
+                    DownloadManager.STATUS_FAILED -> OtaTransferObservation.FAILED
+                    DownloadManager.STATUS_PAUSED -> OtaTransferObservation.PAUSED
+                    DownloadManager.STATUS_PENDING, DownloadManager.STATUS_RUNNING -> OtaTransferObservation.ACTIVE
+                    else -> OtaTransferObservation.UNAVAILABLE
                 }
-                val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-                val bytes = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
-                val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
-                val percent = if (total > 0L) (bytes.toDouble() / total * 100).toInt().coerceIn(0, 100) else 0
-                when (status) {
-                    DownloadManager.STATUS_SUCCESSFUL -> {
-                        if (file?.isFile == true && file.length() > 0L) {
-                            mutableState.value = snapshot.copy(downloading = false, downloadReady = true,
-                                downloadProgress = 100, statusMessage = "Ready to install")
-                        } else {
-                            prefs.edit().clear().apply()
-                            mutableState.value = snapshot.copy(downloading = false, downloadReady = false,
-                                downloadProgress = 0, statusMessage = "Downloaded file missing · retry")
-                        }
+                val reason = if (observation == OtaTransferObservation.FAILED)
+                    it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)) else null
+                val fileBytes = if (observation == OtaTransferObservation.COMPLETE) {
+                    val file = downloadFile(context, filename)
+                    // A valid destination may temporarily be inaccessible during storage recovery.
+                    if (file == null && filename.matches(Regex("lumanav-[0-9]+[.]apk"))) {
+                        return@use TransferReading(OtaTransferObservation.UNAVAILABLE)
                     }
-                    DownloadManager.STATUS_FAILED -> {
-                        val reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
-                        runCatching { manager(context).remove(id) }
-                        prefs.edit().clear().apply()
-                        mutableState.value = snapshot.copy(downloading = false, downloadReady = false,
-                            downloadProgress = 0, statusMessage = "Download failed ($reason) · retry")
-                    }
-                    else -> mutableState.value = snapshot.copy(downloading = true, downloadReady = false,
-                        downloadProgress = percent, statusMessage = if (status == DownloadManager.STATUS_PAUSED)
-                            "Waiting for network or system download conditions" else "Downloading in background")
-                }
+                    if (file?.isFile == true) file.length() else 0L
+                } else 0L
+                TransferReading(observation, bytes, total, fileBytes, reason)
             }
-        }.onFailure {
+        }.getOrElse {
             android.util.Log.w("LumaNAV-Updater", "Download status query failed", it)
+            TransferReading(OtaTransferObservation.UNAVAILABLE)
         }
+        applyTransferState(context, id, snapshot, reading.observation, reading.bytes,
+            reading.total, reading.fileBytes, reading.reason)
+    }
+
+    private data class TransferReading(
+        val observation: OtaTransferObservation,
+        val bytes: Long = 0L,
+        val total: Long = -1L,
+        val fileBytes: Long = 0L,
+        val reason: Int? = null
+    )
+
+    // All calls run under refreshStoredDownload's monitor on the IO dispatcher.
+    private fun applyTransferState(
+        context: Context, id: Long, snapshot: AppUpdateState, observation: OtaTransferObservation,
+        bytes: Long = 0L, total: Long = -1L, fileBytes: Long = 0L, reason: Int? = null
+    ) {
+        val previous = mutableState.value
+        val sameRelease = previous.latestCode == snapshot.latestCode &&
+            previous.latestVersion == snapshot.latestVersion && previous.apkUrl == snapshot.apkUrl
+        val result = OtaDownloadPolicy.evaluate(observation, bytes, total, fileBytes,
+            previousProgress = if (sameRelease) previous.downloadProgress else 0, failureReason = reason)
+        if (!result.keepRequest) {
+            runCatching { manager(context).remove(id) }
+            preferences(context).edit().clear().apply()
+        }
+        mutableState.value = snapshot.copy(
+            downloading = result.downloading, downloadReady = result.ready,
+            downloadProgress = result.progress, statusMessage = result.message
+        )
     }
 
     @Synchronized
     fun downloadAndInstall(context: Context) {
         val app = context.applicationContext
         val snapshot = mutableState.value
-        if (checkInFlight.get() || snapshot.checking || snapshot.downloading) return
+        if (checkInFlight.get() || snapshot.checking || snapshot.downloading || snapshot.installing) return
         if (snapshot.downloadReady) {
-            scope.launch { installDownloaded(app) }
+            mutableState.value = snapshot.copy(installing = true, statusMessage = "Verifying update…")
+            scope.launch {
+                try {
+                    installDownloaded(app)
+                } finally {
+                    synchronized(this@UpdateManager) {
+                        mutableState.value = mutableState.value.copy(installing = false)
+                    }
+                }
+            }
             return
         }
         val url = snapshot.apkUrl ?: return
@@ -343,7 +379,7 @@ object UpdateManager {
         val file = downloadFile(context, prefs.getString("file", "").orEmpty())
         val pm = context.packageManager
         val result = runCatching {
-            require(file?.isFile == true) { "Downloaded file missing" }
+            require(file?.isFile == true && file.length() > 0L) { "Downloaded file missing or empty" }
             val apk = requireNotNull(file)
             val archive = pm.getPackageArchiveInfo(apk.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
                 ?: error("Invalid APK")

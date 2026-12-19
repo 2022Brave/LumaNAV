@@ -125,11 +125,12 @@ internal fun UpdateReleasePanel(state: AppUpdateState, onAction: () -> Unit, onD
                     Text(if (expanded) "Show less" else "View all changes", color = accent)
                 }
             }
-            Button(onClick = onAction, enabled = !state.downloading && !state.checking,
+            Button(onClick = onAction, enabled = !state.downloading && !state.checking && !state.installing,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.Black)) {
                 Text(when {
+                    state.installing -> "Verifying update…"
                     state.downloadReady -> "Install update"
                     state.downloading -> "Downloading in background"
                     state.checking -> "Checking…"
