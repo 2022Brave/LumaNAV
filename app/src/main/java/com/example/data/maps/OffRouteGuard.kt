@@ -21,7 +21,8 @@ class OffRouteGuard(
         distanceToRouteMeters: Double,
         accuracyMeters: Float?,
         nowMillis: Long,
-        progressMismatch: Boolean = false
+        progressMismatch: Boolean = false,
+        positionAmbiguous: Boolean = false
     ): Boolean {
         if (!distanceToRouteMeters.isFinite() || distanceToRouteMeters < 0.0 ||
             accuracyMeters == null ||
@@ -43,14 +44,17 @@ class OffRouteGuard(
             else -> minimumOffRouteMeters
         }
         val threshold = maxOf(geometricMinimum, accuracyMeters * accuracyMultiplier)
-        if (distanceToRouteMeters <= threshold && !progressMismatch) {
+        // An ambiguous but geographically nearby route match is not proof of
+        // a wrong turn. Actual sustained separation still counts.
+        val confirmedMismatch = progressMismatch && !positionAmbiguous
+        if (distanceToRouteMeters <= threshold && !confirmedMismatch) {
             strikes = 0
             mismatchEvidence = null
             firstStrikeAt = null
             return false
         }
 
-        val mismatchOnly = progressMismatch && distanceToRouteMeters <= threshold
+        val mismatchOnly = confirmedMismatch && distanceToRouteMeters <= threshold
         if (mismatchEvidence != mismatchOnly) { strikes = 0; firstStrikeAt = null }
         if (firstStrikeAt == null) firstStrikeAt = nowMillis
         mismatchEvidence = mismatchOnly

@@ -271,6 +271,7 @@ fun HudScreen(
                         currentLocation = currentLocation,
                         routePoints = routePoints.takeIf { isNavigating && !externalGuidance }.orEmpty(),
                         routeProgressFraction = routeProgressFraction,
+                        allowRouteSnap = com.example.data.maps.RoutePositionStatus.allowsMarkerSnap(telemetry.nextTurnInstruction),
                         headingDegrees = headingDegrees,
                         accent = hudAccent,
                         travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing && live },

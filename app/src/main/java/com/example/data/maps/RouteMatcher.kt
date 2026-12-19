@@ -11,8 +11,18 @@ data class RouteMatch(
     val segmentIndex: Int,
     val headingErrorDegrees: Double? = null,
     val distanceFromSegmentEndMeters: Double? = null,
-    val straightCorridorClearanceMeters: Double? = null
+    val straightCorridorClearanceMeters: Double? = null,
+    val ambiguousProgress: Boolean = false
 )
+
+/** Presentation states are shared across phone, HUD, AOD and car hosts. */
+internal object RoutePositionStatus {
+    const val UNCERTAIN = "Route position uncertain"
+    fun allowsMarkerSnap(instruction: String): Boolean = when (instruction) {
+        UNCERTAIN, "Matching current route position", "Rechecking route position", "Waiting for GPS fix" -> false
+        else -> true
+    }
+}
 
 private fun validCoordinate(lat: Double, lon: Double) =
     lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0
@@ -83,11 +93,29 @@ class PreparedRoute internal constructor(private val route: List<Pair<Double, Do
 
     fun match(latitude: Double, longitude: Double, preferredFraction: Double? = null,
         allowedFraction: ClosedFloatingPointRange<Double>? = null,
-        travelBearing: Int? = null): RouteMatch? {
+        travelBearing: Int? = null, horizontalAccuracyMeters: Float? = null): RouteMatch? {
         if (!validCoordinate(latitude, longitude) || lengthMeters <= 0.0) return null
         val cosLat = cos(Math.toRadians(latitude)).coerceAtLeast(0.000001)
         val preferred = preferredFraction?.takeIf { it.isFinite() }?.coerceIn(0.0, 1.0)
         val bearing = travelBearing?.takeIf { it in 0..359 }
+        // Compare physically reachable portions of the planned route, not every
+        // nearby leg or an imagined unplanned road level.
+        val ambiguityRadius = horizontalAccuracyMeters
+            ?.takeIf { it.isFinite() && it in 0f..35f }
+            ?.let { (it.toDouble() + 2.0).coerceIn(5.0, 25.0) }
+        val nearby = if (ambiguityRadius != null && allowedFraction != null) mutableListOf<RouteMatch>() else null
+        fun withAmbiguity(match: RouteMatch): RouteMatch {
+            if (ambiguityRadius == null || nearby == null ||
+                match.distanceToRouteMeters > ambiguityRadius ||
+                allowedFraction == null || match.progressFraction !in allowedFraction) return match
+            val ambiguous = nearby.any { other ->
+                val apart = abs(other.progressFraction - match.progressFraction) * lengthMeters
+                val clearlyDifferentDirection = (match.headingErrorDegrees ?: 180.0) <= 35.0 &&
+                    (other.headingErrorDegrees ?: 0.0) >= 75.0
+                apart >= 60.0 && !clearlyDifferentDirection
+            }
+            return if (ambiguous) match.copy(ambiguousProgress = true) else match
+        }
         // Encoded routes can have a vertex every few metres on a straight
         // highway. Vertex proximity alone is not junction proximity. Evaluate
         // a bounded tangent around the winning match; do not add work to each
@@ -158,10 +186,14 @@ class PreparedRoute internal constructor(private val route: List<Pair<Double, Do
             val end = (vertexAt(allowedFraction.endInclusive.coerceIn(0.0, 1.0) * lengthMeters) + 1).coerceAtMost(route.lastIndex - 1)
             for (i in start..end) {
                 val candidate = candidateAt(i) ?: continue
-                if (candidate.progressFraction in allowedFraction && better(candidate, local)) local = candidate
+                if (candidate.progressFraction in allowedFraction) {
+                    if (ambiguityRadius != null && candidate.distanceToRouteMeters <= ambiguityRadius)
+                        nearby?.add(candidate)
+                    if (better(candidate, local)) local = candidate
+                }
             }
             local?.takeIf { it.distanceToRouteMeters <= 7.98 &&
-                (it.headingErrorDegrees == null || it.headingErrorDegrees <= 60.0) }?.let { return withCorridorEvidence(it) }
+                (it.headingErrorDegrees == null || it.headingErrorDegrees <= 60.0) }?.let { return withCorridorEvidence(withAmbiguity(it)) }
         }
         for (i in 0 until route.lastIndex) {
             val candidate = candidateAt(i) ?: continue
@@ -177,7 +209,7 @@ class PreparedRoute internal constructor(private val route: List<Pair<Double, Do
             it.distanceToRouteMeters <= 25.0 &&
                 it.distanceToRouteMeters <= global.distanceToRouteMeters + 8.0 && !directionContradicts
         } ?: global
-        return withCorridorEvidence(selected)
+        return withCorridorEvidence(withAmbiguity(selected))
     }
 }
 

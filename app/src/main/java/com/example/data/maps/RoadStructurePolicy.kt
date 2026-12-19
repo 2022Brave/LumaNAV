@@ -29,7 +29,7 @@ internal object RoadStructurePolicy {
      * Keep the original maneuver and omit uncertain evidence. */
     fun hint(window: RoadLimitPolicy.Window, values: List<Segment?>, route: PreparedRoute,
         match: RouteMatch, accuracy: Float?, turnMeters: Double?): String? {
-        if (accuracy == null || accuracy !in 0f..10f ||
+        if (match.ambiguousProgress || accuracy == null || accuracy !in 0f..10f ||
             match.distanceToRouteMeters !in 0.0..8.0 ||
             match.progressFraction !in 0.0..1.0 ||
             turnMeters == null || turnMeters !in 0.0..250.0 ||

@@ -924,7 +924,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                         val match = if (trusted && routeState.isNavigating && !routeState.isExternalGoogleMapsSyncActive)
                             preparedRoute?.match(reading.latitude, reading.longitude, tracker?.progressFraction, tracker?.matchWindow(now, reading.speedKmh.takeIf { reading.reliableSpeed }, reading.accuracyMeters),
                                 reading.bearingDeg.mod(360).takeIf { reading.hasBearing && reading.reliableSpeed && reading.speedKmh >= 12 &&
-                                    (reading.accuracyMeters ?: Float.MAX_VALUE) <= 15f })
+                                    (reading.accuracyMeters ?: Float.MAX_VALUE) <= 15f },
+                                horizontalAccuracyMeters = reading.accuracyMeters)
                         else null
                         if (match != null && tracker?.isNewObservation(now) != false) {
                             val endpoint = routeState.routePolylineGeo.lastOrNull()
@@ -994,7 +995,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             }
                             if (guidance == null) _telemetry.update { it.copy(
                                 speedLimitKmh = null, nextTurnLanes = emptyList(), nextTurnDistanceLabel = "--",
-                                nextTurnInstruction = "Rechecking route position", nextTurnRoad = "",
+                                nextTurnInstruction = if (match.ambiguousProgress) com.example.data.maps.RoutePositionStatus.UNCERTAIN
+                                    else "Rechecking route position", nextTurnRoad = "",
                                 remainingDistanceKm = 0f, remainingMinutes = 0, etaTimeLabel = "--:--") }
                             val rejoined = routeRejoinEvidence.observe(
                                 retryExistingRoute && routeJob?.isActive != true &&
@@ -1011,7 +1013,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             }
                             if (_mapsPulse.value.isNavigating && routeJob?.isActive != true &&
                                 offRouteGuard.shouldReroute(match.distanceToRouteMeters, reading.accuracyMeters, now,
-                                    progressMismatch = directionConflict || (tracker != null && guidance == null))) {
+                                    progressMismatch = directionConflict || (tracker != null && guidance == null),
+                                    positionAmbiguous = match.ambiguousProgress)) {
                                 retryExistingRoute = true
                                 _mapsPulse.update { it.copy(navigationSourceLabel = "Rerouting") }
                                 routeState.confirmedDestination?.let { computeOsrmRouteToDestination(it) }

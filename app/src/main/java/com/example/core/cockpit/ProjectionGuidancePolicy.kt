@@ -19,6 +19,9 @@ internal object ProjectionGuidancePolicy {
         if (!external && instruction.equals("Matching current route position", true)) {
             return Presentation(false, null, "MATCHING ROUTE POSITION")
         }
+        if (!external && instruction.equals(com.example.data.maps.RoutePositionStatus.UNCERTAIN, true)) {
+            return Presentation(false, null, "ROUTE POSITION UNCERTAIN")
+        }
         if (!external && instruction.equals("Rechecking route position", true)) {
             val status = when {
                 source.equals("Rerouting", true) -> "CALCULATING NEW ROUTE"

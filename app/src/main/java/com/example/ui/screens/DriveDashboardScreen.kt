@@ -97,6 +97,7 @@ fun DriveDashboardScreen(
             currentLocation = mapsPulse.currentLatLon,
             routePoints = mapsPulse.routePolylineGeo.takeUnless { mapsPulse.isExternalGoogleMapsSyncActive }.orEmpty(),
             routeProgressFraction = mapsPulse.routeProgressFraction,
+            allowRouteSnap = com.example.data.maps.RoutePositionStatus.allowsMarkerSnap(telemetry.nextTurnInstruction),
             headingDegrees = telemetry.headingDegrees, accent = ElectricCyan,
             travelBearing = telemetry.headingDegrees.takeIf { telemetry.hasLiveTravelBearing && live },
                         retainedTravelBearing = telemetry.lastTravelBearingDegrees,

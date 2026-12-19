@@ -115,4 +115,15 @@ class NavigationProgressTrackerTest {
         assertNotNull(t.update(match(.05), 8f, 950.0, 1000L, speedKmh = 60))
         assertNotNull(t.update(match(.40), 8f, 600.0, 25000L, speedKmh = 30))
     }
+
+    @Test fun ambiguousProgressDoesNotAdvanceOrAccumulateArrival() {
+        val tracker = NavigationProgressTracker(100.0, 1, emptyList())
+        assertFalse(tracker.update(match(.8), 8f, 20.0, 1000L, speedKmh = 5)!!.arrived)
+        assertNull(tracker.update(match(.98).copy(ambiguousProgress = true), 8f, 2.0, 3000L, speedKmh = 5))
+        assertEquals(.8, tracker.progressFraction, .001)
+        assertFalse(tracker.update(match(.98), 8f, 2.0, 5000L, speedKmh = 5)!!.arrived)
+        assertFalse(tracker.update(match(.98), 8f, 2.0, 7000L, speedKmh = 5)!!.arrived)
+        assertTrue(tracker.update(match(.98), 8f, 2.0, 9000L, speedKmh = 5)!!.arrived)
+    }
+
 }

@@ -23,7 +23,7 @@ internal class RouteRejoinEvidence {
          * This does not claim to identify road level or lane.
          */
         fun hasDirectionalMatch(match: RouteMatch, accuracy: Float?, reliableSpeedKmh: Int?): Boolean =
-            accuracy != null && accuracy.isFinite() && accuracy in 0f..15f &&
+            !match.ambiguousProgress && accuracy != null && accuracy.isFinite() && accuracy in 0f..15f &&
                 reliableSpeedKmh != null && reliableSpeedKmh in 12..300 &&
                 match.distanceToRouteMeters.isFinite() &&
                 match.distanceToRouteMeters in 0.0..maxOf(12.0, accuracy.toDouble()) &&

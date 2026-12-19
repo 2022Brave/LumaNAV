@@ -58,7 +58,7 @@ internal object RoadLimitPolicy {
         return limits.toList().takeIf { it.any { value -> value != null } }
     }
     fun current(limits: List<Int?>?, match: RouteMatch, accuracy: Float?, arrived: Boolean, turnMeters: Double?): Int? {
-        if (arrived || accuracy == null || !accuracy.isFinite() || accuracy !in 0f..10f ||
+        if (arrived || match.ambiguousProgress || accuracy == null || !accuracy.isFinite() || accuracy !in 0f..10f ||
             !match.distanceToRouteMeters.isFinite() || match.distanceToRouteMeters !in 0.0..8.0 ||
             (turnMeters != null && (!turnMeters.isFinite() || turnMeters <= 50.0)) ||
             !match.progressFraction.isFinite() || match.progressFraction !in 0.0..1.0 ||

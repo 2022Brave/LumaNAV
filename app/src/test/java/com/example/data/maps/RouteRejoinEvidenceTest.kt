@@ -29,4 +29,10 @@ class RouteRejoinEvidenceTest {
         assertFalse(RouteRejoinEvidence.hasDirectionalMatch(close.copy(distanceToRouteMeters = 25.0), 8f, 24))
         assertFalse(RouteRejoinEvidence.hasDirectionalMatch(close, 25f, 24))
     }
+
+    @Test fun ambiguousAlignedMatchIsNotRouteRejoinEvidence() {
+        val close = RouteMatch(3.0, 400.0, .5, 2, headingErrorDegrees = 10.0, ambiguousProgress = true)
+        assertFalse(RouteRejoinEvidence.hasDirectionalMatch(close, 8f, 30))
+    }
+
 }
