@@ -795,8 +795,13 @@ fun NativeMapLibreView(
             Surface(
                 modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = (attributionBottomMarginDp + 26).dp)
                     .clickable(enabled = markerUnavailable || online && (routeOnlyReady || styleError != null)) {
-                         if (markerUnavailable && !online) {
-                             retryToken += 1
+                         val style = loadedStyle
+                         if (markerUnavailable && style != null) {
+                             // Preserve cached roads and route geometry while retrying the arrow.
+                             markerReady = installDirectionalMarker(style, POSITION_SOURCE_ID,
+                                 "lumanav-bearing-layer", "lumanav-bearing-arrow",
+                                 compact = true, size = if (ambientMode) 1.05f else if (wireframeMode) 1.15f else .92f)
+                             if (!markerReady) MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.MARKER_FAILURE)
                          } else retryRemoteStyle()
                      },
                 color = Color(0xEE07111D), shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)

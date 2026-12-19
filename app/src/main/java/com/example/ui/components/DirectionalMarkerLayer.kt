@@ -15,6 +15,7 @@ internal fun installDirectionalMarker(
     fun attempt(id: String, useCompact: Boolean): Boolean {
         if (style.getLayer(layerId) != null) style.removeLayer(layerId)
         style.addImage(id, createVehicleMarker(useCompact, context))
+        if (style.getImage(id) == null) return false
         style.addLayer(SymbolLayer(layerId, sourceId).withProperties(
             iconImage(id), iconSize(size), iconRotate(Expression.get("bearing")),
             iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),

@@ -242,9 +242,20 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
     fun recenter() {
         following = true; centered = false; previousPosition = null
         val active = map
-        if (active != null && (styleFallback || !markerReady)) {
-            loadStyle(active, fallback = !hasValidatedInternet(context))
-        } else render()
+        if (active != null && styleFallback && hasValidatedInternet(context)) {
+            loadStyle(active)
+            return
+        }
+        val loaded = style
+        if (loaded != null && !markerReady) {
+            markerReady = installDirectionalMarker(loaded, "car-position", "car-heading-layer",
+                "car-heading", compact = true, size = 1.25f)
+            if (!markerReady) MapRenderDiagnostics.record(MapDiagnosticKind.HOST, MapDiagnosticEvent.MARKER_FAILURE)
+        } else if (active != null && styleFallback && loaded == null) {
+            loadStyle(active, fallback = true)
+            return
+        }
+        render()
     }
     override fun onScroll(distanceX: Float, distanceY: Float) {
         if (!distanceX.isFinite() || !distanceY.isFinite()) return
