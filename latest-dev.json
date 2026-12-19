@@ -1,9 +1,9 @@
 {
-  "versionCode": 179770525,
-  "versionName": "3.4.8",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-50524238175/LumaNAV-dev-3.4.8.apk",
-  "notes": "# What's New in This Update\n\n- Keep active journeys intact during destination lookup and reject stale search responses (v3.4.8)\n\n- Recover background OTA download state and serialize installer requests (v3.4.7)\n\n- Preserve route progress and avoid false guidance on ambiguous nearby legs (v3.4.6)\n\n- Harden external navigation and media session recovery (v3.4.5)\n\n- Keep Android Auto trip ownership session-scoped and clear stale cluster estimates\n\n- Guard delayed route guidance, require directional route rejoin and expedite network recovery\n\n- Retain vehicle heading across renderers, expire stale GPS and constrain route jumps with measured motion\n\n- Keep close turns visible, preserve roundabout exits and guard against premature arrival\n\n- Test marker snap limits and exclude completed routes\n\n- Make Glass the only Drive layout, retain live arrows and restore fullscreen guidance and early rerouting",
-  "commit": "c012750f1f8cefa7524a87aecf8fb838405c5fc8",
+  "versionCode": 179772289,
+  "versionName": "3.4.9",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-50553728878/LumaNAV-dev-3.4.9.apk",
+  "notes": "# What's New in This Update\n\n- Harden live arrow rendering and Android Auto map/search recovery (v3.4.9)\n* Keep live arrows directional and recover Android Auto map and search sessions (v3.4.9)\n\n* Preserve cached maps during marker retry and validate image registration\n- Keep active journeys intact during destination lookup and reject stale search responses (v3.4.8)\n\n- Recover background OTA download state and serialize installer requests (v3.4.7)\n\n- Preserve route progress and avoid false guidance on ambiguous nearby legs (v3.4.6)\n\n- Harden external navigation and media session recovery (v3.4.5)\n\n- Keep Android Auto trip ownership session-scoped and clear stale cluster estimates\n\n- Guard delayed route guidance, require directional route rejoin and expedite network recovery\n\n- Retain vehicle heading across renderers, expire stale GPS and constrain route jumps with measured motion\n\n- Keep close turns visible, preserve roundabout exits and guard against premature arrival\n\n- Test marker snap limits and exclude completed routes",
+  "commit": "58813d5279305fbba347809ada312c49f9c06d2f",
   "channel": "development",
-  "buildNumber": "862"
+  "buildNumber": "865"
 }
