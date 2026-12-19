@@ -193,6 +193,7 @@ fun NativeMapLibreView(
     var mapLibreMap by remember(mapView) { mutableStateOf<MapLibreMap?>(null) }
     var loadedStyle by remember(mapView) { mutableStateOf<Style?>(null) }
     var styleLoaded by remember(mapView) { mutableStateOf(false) }
+    var markerReady by remember(mapView) { mutableStateOf(false) }
     var receivedFrame by remember(mapView) { mutableStateOf(false) }
     var styleError by remember(mapView) { mutableStateOf<String?>(null) }
     var cameraFollowEnabled by remember(mapView) { mutableStateOf(true) }
@@ -412,6 +413,7 @@ fun NativeMapLibreView(
             styleError = null
             loadedStyle = null
             routeOnlyReady = false
+            markerReady = false
             val loadingFallback = routeOnly
             val builder = if (loadingFallback) Style.Builder().fromJson(ROUTE_ONLY_STYLE) else Style.Builder().fromUri(styleUri)
             map.setStyle(builder) { style ->
@@ -453,23 +455,13 @@ fun NativeMapLibreView(
                         )
                     )
                 }
-                // Keep a neutral last-position circle only for stale fixes or a failed symbol layer.
-                runCatching {
-                    val bitmap = runCatching {
-                        createVehicleMarker(compact = ambientMode || wireframeMode || experimentalPreview, context = context.applicationContext)
-                    }.getOrElse { createVehicleMarker(compact = true) }
-                    style.addImage("lumanav-bearing-arrow", bitmap)
-                    style.addLayer(SymbolLayer("lumanav-bearing-layer", POSITION_SOURCE_ID).withProperties(
-                        org.maplibre.android.style.layers.PropertyFactory.iconImage("lumanav-bearing-arrow"),
-                        org.maplibre.android.style.layers.PropertyFactory.iconSize(if (ambientMode) 1.05f else if (wireframeMode) 1.15f else .92f),
-                        org.maplibre.android.style.layers.PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
-                        org.maplibre.android.style.layers.PropertyFactory.iconRotate(Expression.get("bearing")),
-                        org.maplibre.android.style.layers.PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
-                        org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap(true),
-                        org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement(true),
-                        visibility(Property.NONE)
-                    ))
-                }
+                // Live fixes require a directional symbol; a neutral circle is only for stale fixes.
+                markerReady = installDirectionalMarker(style, POSITION_SOURCE_ID,
+                    "lumanav-bearing-layer", "lumanav-bearing-arrow",
+                    compact = ambientMode || wireframeMode || experimentalPreview,
+                    size = if (ambientMode) 1.05f else if (wireframeMode) 1.15f else .92f,
+                    context = context.applicationContext)
+                if (!markerReady) MapRenderDiagnostics.record(diagnosticKind, MapDiagnosticEvent.MARKER_FAILURE)
                 if (wireframeMode) applyLumaNavWireframe(style, ambientMode)
                 else if (!loadingFallback && styleUri == AUVIONYX_DARK_STYLE) {
                     improveDarkRoadContrast(style)
@@ -684,16 +676,15 @@ fun NativeMapLibreView(
             FeatureCollection.fromFeatures(arrayOf(feature))
         } ?: emptyFeatureCollection())
     }
-    LaunchedEffect(loadedStyle, livePosition, courseKnown) {
+    LaunchedEffect(loadedStyle, livePosition, courseKnown, markerLocation != null, markerReady) {
         val style = loadedStyle ?: return@LaunchedEffect
         if (mapLifecycle.isDestroyed) return@LaunchedEffect
         val arrow = style.getLayerAs<SymbolLayer>("lumanav-bearing-layer")
-        val showArrow = livePosition && arrow != null
-        arrow?.setProperties(visibility(if (showArrow) Property.VISIBLE else Property.NONE),
+        val visual = MarkerLayerPolicy.visual(markerLocation != null, livePosition, markerReady && arrow != null)
+        arrow?.setProperties(visibility(if (visual == MarkerVisual.LIVE_ARROW) Property.VISIBLE else Property.NONE),
             org.maplibre.android.style.layers.PropertyFactory.iconOpacity(if (courseKnown || experimentalPreview) 1f else .60f))
         style.getLayerAs<CircleLayer>(POSITION_LAYER_ID)?.setProperties(
-            visibility(if (showArrow) Property.NONE else Property.VISIBLE),
-            circleColor(if (livePosition) "#00D9F5" else "#89949B"))
+            visibility(if (visual == MarkerVisual.STALE_POSITION) Property.VISIBLE else Property.NONE))
     }
     LaunchedEffect(loadedStyle, currentLocation, cameraHeading, cameraFollowEnabled, routePoints.firstOrNull(), framing, ambientMode, projectionMode, reducedMotion, moving, livePosition, resumeEpoch) {
         if (loadedStyle == null || mapLifecycle.isDestroyed || (!cameraFollowEnabled && !projectionMode && !ambientMode)) return@LaunchedEffect
@@ -799,14 +790,20 @@ fun NativeMapLibreView(
             }
         }
 
-        if (styleLoaded && (routeOnlyReady || !online || styleError != null)) {
+        val markerUnavailable = styleLoaded && MarkerLayerPolicy.visual(markerLocation != null, livePosition, markerReady) == MarkerVisual.ARROW_UNAVAILABLE
+        if (styleLoaded && (routeOnlyReady || !online || styleError != null || markerUnavailable)) {
             Surface(
                 modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = (attributionBottomMarginDp + 26).dp)
-                    .clickable(enabled = online && (routeOnlyReady || styleError != null)) { retryRemoteStyle() },
+                    .clickable(enabled = markerUnavailable || online && (routeOnlyReady || styleError != null)) {
+                         if (markerUnavailable && !online) {
+                             retryToken += 1
+                         } else retryRemoteStyle()
+                     },
                 color = Color(0xEE07111D), shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
             ) {
                 Text(
                     when {
+                        markerUnavailable -> "Live arrow unavailable · retry"
                         routeOnlyReady && online -> "Route only · retry map"
                         routeOnlyReady -> "Offline · route only"
                         !online -> "Offline · cached roads"
