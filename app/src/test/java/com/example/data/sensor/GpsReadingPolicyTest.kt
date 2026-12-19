@@ -6,6 +6,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GpsReadingPolicyTest {
+    @Test fun api28RestartsStaleSatelliteUpdatesWithoutNewPlatformApis() {
+        assertEquals(GpsRecoveryAction.RESTART_CONTINUOUS,
+            GpsReadingPolicy.recoveryAction(28, 31_000, null, null, null, true, true))
+        assertEquals(GpsRecoveryAction.NONE,
+            GpsReadingPolicy.recoveryAction(28, 31_000, 30_000, null, null, true, true))
+        assertEquals(GpsRecoveryAction.NONE,
+            GpsReadingPolicy.recoveryAction(28, 31_000, null, null, 10_000, true, true))
+        assertEquals(GpsRecoveryAction.NONE,
+            GpsReadingPolicy.recoveryAction(28, 31_000, null, null, null, false, true))
+        assertEquals(GpsRecoveryAction.NONE,
+            GpsReadingPolicy.recoveryAction(28, 31_000, null, null, null, true, false))
+    }
+    @Test fun modernGpsKeepsBoundedFreshFixRecoveryForMissingSpeed() {
+        assertEquals(GpsRecoveryAction.REQUEST_FRESH_FIX,
+            GpsReadingPolicy.recoveryAction(36, 31_000, 30_000, null, null, true, true))
+        assertEquals(GpsRecoveryAction.NONE,
+            GpsReadingPolicy.recoveryAction(36, 31_000, 30_000, 30_000, null, true, true))
+    }
+
     @Test fun independentlyPreciseSpeedCanSurviveModeratePositionError() {
         assertTrue(GpsReadingPolicy.isReliableSpeed(true, 0f, 28f, 0.25f))
         assertTrue(GpsReadingPolicy.isReliableSpeed(true, 2f, 28f, 0.2f))

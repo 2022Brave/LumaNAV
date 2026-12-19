@@ -149,13 +149,7 @@ fun NativeMapLibreView(
     val mapBudget = minOf(performance.mapFps, displayBudget ?: performance.mapFps)
     // Older, memory-constrained head units benefit from a predictable map budget.
     // Detect capabilities instead of relying on a vendor/model string.
-    val legacyConstrained = remember(context) {
-        val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
-        val info = android.app.ActivityManager.MemoryInfo()
-        if (am != null) am.getMemoryInfo(info)
-        am?.isLowRamDevice == true || (android.os.Build.VERSION.SDK_INT <= 30 &&
-            info.totalMem in 1L..(4_500L * 1024L * 1024L))
-    }
+    val legacyConstrained = performanceState.deviceConstrained
     val requestedMapFps = when {
         ambientMode || experimentalPreview || legacyConstrained || performanceState.batterySaver || performanceState.thermalStatus >= 3 -> minOf(30, mapBudget)
         performanceState.thermalStatus == 2 -> minOf(45, mapBudget)
@@ -606,8 +600,8 @@ fun NativeMapLibreView(
     }
     // Static two-layer glow, with a lower-cost, thinner halo on AOD and
     // constrained profiles. Paused/planned routes are deliberately muted.
-    val compactRouteGlow = ambientMode || legacyConstrained || performanceState.batterySaver ||
-        performanceState.thermalStatus >= 2 || workloadLimited
+    val compactRouteGlow = ambientMode || legacyConstrained || performanceState.memoryPressure ||
+        performanceState.batterySaver || performanceState.thermalStatus >= 2 || workloadLimited
     LaunchedEffect(loadedStyle, navigating, compactRouteGlow) {
         val style = loadedStyle ?: return@LaunchedEffect
         if (mapLifecycle.isDestroyed) return@LaunchedEffect

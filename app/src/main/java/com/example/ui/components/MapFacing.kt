@@ -27,8 +27,17 @@ internal fun rememberMapFacing(travelBearing: Int?, location: Pair<Double, Doubl
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val view = LocalView.current
-    val declination = remember(location) {
-        location?.takeIf { it.first.isFinite() && it.second.isFinite() && it.first in -90.0..90.0 && it.second in -180.0..180.0 }?.let {
+    // Many embedded head units expose GPS but no motion/compass sensors.
+    // Query once, never synthesize a compass or compute declination on every fix there.
+    val manager = remember(context) {
+        runCatching { context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager }.getOrNull()
+    }
+    val rotationSensor = remember(manager) {
+        runCatching { manager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) }.getOrNull()
+    }
+    val compassNeeded = enabled && travelBearing == null && retainedCourse == null && rotationSensor != null
+    val declination = remember(location, compassNeeded) {
+        location?.takeIf { compassNeeded && it.first.isFinite() && it.second.isFinite() && it.first in -90.0..90.0 && it.second in -180.0..180.0 }?.let {
             GeomagneticField(it.first.toFloat(), it.second.toFloat(), 0f, System.currentTimeMillis()).declination
         }
     }
@@ -38,12 +47,12 @@ internal fun rememberMapFacing(travelBearing: Int?, location: Pair<Double, Doubl
     LaunchedEffect(travelBearing) {
         if (travelBearing != null) lastHeading = travelBearing
     }
-    LaunchedEffect(owner, context, view, enabled, travelBearing != null, retainedCourse != null) {
+    LaunchedEffect(owner, view, manager, rotationSensor, compassNeeded) {
         compass = null
-        if (!enabled || travelBearing != null || retainedCourse != null) return@LaunchedEffect
+        if (!compassNeeded) return@LaunchedEffect
+        val activeManager = manager ?: return@LaunchedEffect
+        val sensor = rotationSensor ?: return@LaunchedEffect
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return@repeatOnLifecycle
-            val sensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) ?: return@repeatOnLifecycle
             val raw = FloatArray(9)
             val remapped = FloatArray(9)
             val angles = FloatArray(3)
@@ -83,14 +92,14 @@ internal fun rememberMapFacing(travelBearing: Int?, location: Pair<Double, Doubl
                 }
             }
             try {
-                if (manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)) {
+                if (runCatching { activeManager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI) }.getOrDefault(false)) {
                     while (true) {
                         delay(1_000L)
                         if (android.os.SystemClock.elapsedRealtime() - lastSample > 2_000L) compass = null
                     }
                 }
             } finally {
-                manager.unregisterListener(listener)
+                runCatching { activeManager.unregisterListener(listener) }
                 compass = null
             }
         }
