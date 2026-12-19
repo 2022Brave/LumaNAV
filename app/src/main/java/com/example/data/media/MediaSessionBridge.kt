@@ -41,7 +41,12 @@ data class ExternalMediaSnapshot(
     val isPlaying: Boolean,
     val appLabel: String,
     val artwork: Bitmap?,
-    val artworkAccentArgb: Int
+    val artworkAccentArgb: Int,
+    val sessionToken: MediaSession.Token? = null,
+    val mediaId: String? = null,
+    val queueItemId: Long? = null,
+    val positionKnown: Boolean = false,
+    val canSeek: Boolean = false
 )
 
 /**
@@ -194,7 +199,19 @@ class MediaSessionBridge(private val context: Context) {
         }
     }
 
-    fun getExternalMediaSnapshot(): ExternalMediaSnapshot? {
+    fun getExternalMediaSnapshot(): ExternalMediaSnapshot? = try {
+        readExternalMediaSnapshot()
+    } catch (e: RuntimeException) {
+        // A vendor's malformed metadata must not cancel the periodic media observer.
+        Log.w("LumaNAVMedia", "Unable to read external media snapshot", e)
+        selectedExternalController = null
+        artworkIdentity = null
+        cachedArtwork = null
+        cachedArtworkGeneration = -1
+        null
+    }
+
+    private fun readExternalMediaSnapshot(): ExternalMediaSnapshot? {
         val controller = getActiveExternalController() ?: run {
             selectedExternalController = null
             artworkIdentity = null
@@ -231,9 +248,10 @@ class MediaSessionBridge(private val context: Context) {
         }
         val positionSec = (effectivePosMs / 1000L).coerceIn(0L, if (durationSec > 0) durationSec.toLong() else Int.MAX_VALUE.toLong()).toInt()
 
+        val mediaId = metadata?.getString(MediaMetadata.METADATA_KEY_MEDIA_ID)?.takeIf { it.isNotBlank() }
+        val queueItemId = pb?.activeQueueItemId?.takeUnless { it == MediaSession.QueueItem.UNKNOWN_ID.toLong() }
         val identity = if (title != "Media session") ArtworkIdentity(controller.sessionToken,
-            metadata?.getString(MediaMetadata.METADATA_KEY_MEDIA_ID)?.takeIf { it.isNotBlank() },
-            title, artist, album, pb?.activeQueueItemId) else null
+            mediaId, title, artist, album, queueItemId) else null
         val incomingArtwork = sequenceOf(MediaMetadata.METADATA_KEY_ART, MediaMetadata.METADATA_KEY_ALBUM_ART,
             MediaMetadata.METADATA_KEY_DISPLAY_ICON).mapNotNull { metadata?.getBitmap(it) }
             .firstOrNull { !it.isRecycled }
@@ -280,7 +298,12 @@ class MediaSessionBridge(private val context: Context) {
             isPlaying = isPlaying,
             appLabel = appLabel,
             artwork = artwork?.takeUnless { it.isRecycled },
-            artworkAccentArgb = artworkAccentArgb
+            artworkAccentArgb = artworkAccentArgb,
+            sessionToken = controller.sessionToken,
+            mediaId = mediaId,
+            queueItemId = queueItemId,
+            positionKnown = basePosMs >= 0L,
+            canSeek = durationSec > 0 && ((pb?.actions ?: 0L) and PlaybackState.ACTION_SEEK_TO) != 0L
         )
     }
 

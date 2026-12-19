@@ -99,7 +99,11 @@ data class MediaPlayerState(
     val externalAppLabel: String? = null,
     val externalArtwork: Bitmap? = null,
     val externalAccentArgb: Int = DEFAULT_ACCENT_ARGB,
-    val userStartedLocalPlayback: Boolean = false
+    val userStartedLocalPlayback: Boolean = false,
+    val externalSessionToken: android.media.session.MediaSession.Token? = null,
+    val externalMediaId: String? = null,
+    val externalQueueItemId: Long? = null,
+    val externalCanSeek: Boolean = false
 ) {
     val currentTrack: MediaTrack
         get() = if (isExternalSessionActive && !externalTitle.isNullOrBlank()) {
@@ -136,11 +140,13 @@ data class MediaPlayerState(
         get() = isExternalSessionActive || userStartedLocalPlayback
 
     val effectivePositionSec: Int
-        get() = if (isExternalSessionActive && externalPositionSec != null) {
-            externalPositionSec
-        } else {
-            positionSec
-        }
+        get() = if (isExternalSessionActive) externalPositionSec ?: 0 else positionSec
+
+    val hasKnownMediaPosition: Boolean
+        get() = if (isExternalSessionActive) externalPositionSec != null else userStartedLocalPlayback
+
+    val canSeekMedia: Boolean
+        get() = if (isExternalSessionActive) externalCanSeek else userStartedLocalPlayback
 }
 
 /**
@@ -644,7 +650,11 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                     externalArtist = snap.artist,
                     externalAlbum = snap.album,
                     externalDurationSec = snap.durationSec,
-                    externalPositionSec = snap.positionSec,
+                    externalPositionSec = snap.positionSec.takeIf { snap.positionKnown },
+                    externalSessionToken = snap.sessionToken,
+                    externalMediaId = snap.mediaId,
+                    externalQueueItemId = snap.queueItemId,
+                    externalCanSeek = snap.canSeek,
                     externalAppLabel = snap.appLabel,
                     externalArtwork = snap.artwork,
                     externalAccentArgb = snap.artworkAccentArgb
@@ -662,6 +672,10 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                     externalAlbum = null,
                     externalDurationSec = null,
                     externalPositionSec = null,
+                    externalSessionToken = null,
+                    externalMediaId = null,
+                    externalQueueItemId = null,
+                    externalCanSeek = false,
                     externalAppLabel = null,
                     externalArtwork = null,
                     externalAccentArgb = DEFAULT_ACCENT_ARGB
@@ -1097,8 +1111,22 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
 
     private fun startMediaTicker() {
         viewModelScope.launch {
+            var nextListenerCheckMs = 0L
             while (isActive) {
                 delay(1000L)
+                val now = SystemClock.elapsedRealtime()
+                if (now >= nextListenerCheckMs) {
+                    nextListenerCheckMs = now + 15_000L
+                    val app = getApplication<Application>()
+                    val granted = LiveGoogleMapsSyncBridge.isNotificationAccessEnabled(app)
+                    _permissions.update { it.copy(notificationAccessGranted = granted) }
+                    if (granted) com.example.core.AuvionyxNotificationListener.requestReconnectIfNeeded(app)
+                    else if (_mapsPulse.value.isExternalGoogleMapsSyncActive) {
+                        externalSyncLossJob?.cancel()
+                        externalSyncLossJob = null
+                        finishExternalNavigation()
+                    }
+                }
                 // Every path publishes the same selected controller and clears stale
                 // artwork/bridge ownership on disappearance. Never rescan to find a
                 // different owner between metadata and playback controls.
@@ -1154,14 +1182,14 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         skipObservationJob = viewModelScope.launch {
             delay(2_500L)
             val after = _mediaState.value
-            if (!after.isExternalSessionActive ||
-                after.bridgeStatus.activeControllerPackage != before.bridgeStatus.activeControllerPackage) return@launch
-            val changed = after.externalTitle != before.externalTitle ||
-                after.externalArtist != before.externalArtist || after.externalAlbum != before.externalAlbum ||
-                after.externalDurationSec != before.externalDurationSec
-            val restarted = previous && before.effectivePositionSec >= 3 &&
-                after.effectivePositionSec + 1 < before.effectivePositionSec
-            if (!changed && !restarted) {
+            if (!after.isExternalSessionActive) return@launch
+            fun evidence(state: MediaPlayerState) = com.example.data.media.MediaTrackEvidence(
+                state.externalSessionToken, state.externalMediaId, state.externalQueueItemId,
+                state.externalTitle?.takeUnless { it == "Media session" }, state.externalArtist,
+                state.externalAlbum, state.externalPositionSec
+            )
+            val result = com.example.data.media.MediaTrackObservation.compare(evidence(before), evidence(after), previous)
+            if (result == com.example.data.media.MediaTrackObservation.Result.UNCHANGED) {
                 Toast.makeText(getApplication<Application>(),
                     "Player has not reported a track change. Check its queue or skip availability.", Toast.LENGTH_SHORT).show()
             }
@@ -1199,7 +1227,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         val state = _mediaState.value
         val duration = if (state.isExternalSessionActive) state.externalDurationSec ?: 0
             else if (state.userStartedLocalPlayback) state.currentTrack.durationSec else 0
-        if (duration <= 0) return
+        if (duration <= 0 || !state.canSeekMedia) return
         val clamped = seconds.coerceIn(0, duration)
         if (state.isExternalSessionActive) {
             mediaSessionBridge.dispatchSeek(clamped * 1000L)

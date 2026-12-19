@@ -15,4 +15,11 @@ class GuidanceTextTest {
         assertEquals("Turn left, then in 200 m turn right", GuidanceText.withoutLeadingDistance("Turn left, then in 200 m turn right"))
         assertNull(GuidanceText.leadingDistance("ETA 17:24 · 43.2 km"))
     }
+
+    @Test fun readsLongUnitsAndNonBreakingSpace() {
+        assertEquals("250 m", GuidanceText.leadingDistance("250\u202fmetres · Turn left"))
+        assertEquals("1.5 km", GuidanceText.leadingDistance("In 1.5 kilometers turn right"))
+        assertEquals("Turn left", GuidanceText.withoutLeadingDistance("500\u00a0feet · Turn left"))
+        assertEquals("Continue on 100 Feet Road", GuidanceText.withoutLeadingDistance("Continue on 100 Feet Road"))
+    }
 }

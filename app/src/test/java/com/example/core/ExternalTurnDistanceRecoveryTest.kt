@@ -30,4 +30,10 @@ class ExternalTurnDistanceRecoveryTest {
         assertEquals("Turn left", turn.instruction)
         assertEquals("50 m", turn.distance)
     }
+
+    @Test fun fullUnitSuffixAndUnicodeDistanceAreHandled() {
+        val turn = ExternalTurnFields.resolve("Turn left in 250\u202fmetres", "", "", emptyList())
+        assertEquals("250 m", turn.distance)
+        assertEquals("Turn left", turn.instruction)
+    }
 }

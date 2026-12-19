@@ -111,7 +111,8 @@ object LiveGoogleMapsSyncBridge {
             text = text,
             subText = subText,
             bigText = bigText,
-            extraLines = textLines + listOf(info, summaryText)
+            extraLines = textLines + listOf(info, summaryText),
+            explicitNavigationCategory = notification?.category == "navigation"
         )
     }
 
@@ -126,7 +127,8 @@ object LiveGoogleMapsSyncBridge {
         text: String,
         subText: String = "",
         bigText: String = "",
-        extraLines: List<String> = emptyList()
+        extraLines: List<String> = emptyList(),
+        explicitNavigationCategory: Boolean = false
     ): GoogleMapsLiveNavigation? {
         val provider = PROVIDERS[packageName] ?: return null
         val parts = (listOf(title, text, subText, bigText) + extraLines)
@@ -134,20 +136,6 @@ object LiveGoogleMapsSyncBridge {
             .filter(String::isNotBlank)
             .distinct()
         if (parts.isEmpty()) return null
-
-        val joined = parts.joinToString(" · ")
-        val distanceRegex = Regex(
-            """\b(\d+(?:[.,]\d+)?\s*(?:km|m|mi|ft))\b""",
-            RegexOption.IGNORE_CASE
-        )
-        val maneuverRegex = Regex(
-            """\b(turn|slight|sharp|keep|bear|merge|exit|continue|head|roundabout|u-turn|make a|arrive|take|destination|go straight|stay on|follow|enter|use the ramp)\b""",
-            RegexOption.IGNORE_CASE
-        )
-        val hasNavigationSignal = maneuverRegex.containsMatchIn(joined) ||
-            GuidanceText.leadingDistance(title) != null || GuidanceText.leadingDistance(text) != null ||
-            Regex("""\b(navigation|navigating|arrival|arriving|eta)\b""", RegexOption.IGNORE_CASE).containsMatchIn(joined)
-        if (!hasNavigationSignal) return null
 
         // Collapsed notification fields represent the primary turn. Expanded text may
         // contain a subsequent maneuver and must not replace an explicit primary one.
@@ -160,7 +148,7 @@ object LiveGoogleMapsSyncBridge {
             RegexOption.IGNORE_CASE
         ).find(instruction)
         val headline = roadMatch?.groupValues?.get(1)?.trim()?.takeIf(String::isNotBlank)
-            ?: title.takeIf { it.isNotBlank() && !distanceRegex.matches(it) }
+            ?: title.takeIf { it.isNotBlank() && GuidanceText.withoutLeadingDistance(it).isNotBlank() }
             ?: instruction
 
         val summarySignal = Regex("""\b(remaining|left|ETA|arrival|arriving|min|mins|minutes|hr|hrs|hours)\b|\d\s*h(?:\s|\d|$)""", RegexOption.IGNORE_CASE)
@@ -209,6 +197,14 @@ object LiveGoogleMapsSyncBridge {
                 (if (label.endsWith("AM", true) || label.endsWith("PM", true)) hour in 1..12 else hour in 0..23)
         }
 
+        // An ongoing Maps/Waze/Mappls notification is not necessarily navigation.
+        // Require explicit maneuver/category or corroborating trip fields.
+        val journeyFieldCount = listOf(remainingMinutes, remainingKm, etaTimeLabel).count { it != null }
+        val navigationStatus = parts.any { it.equals("Navigation", true) || it.equals("Navigating", true) ||
+            it.equals("Navigation in progress", true) || it.equals("Rerouting", true) }
+        if (guidance.instruction == null && !explicitNavigationCategory &&
+            journeyFieldCount < 2 && !(navigationStatus && journeyFieldCount >= 1)) return null
+
         val summary = summaryLines.firstOrNull(String::isNotBlank).orEmpty()
 
         return GoogleMapsLiveNavigation(
@@ -249,9 +245,10 @@ class AuvionyxNotificationListener : NotificationListenerService() {
         // A failed retry must not permanently block a later event from
         // scheduling its own bounded retry.
         retryScheduled = false
-        if (LiveGoogleMapsSyncBridge.isListenerConnected.value) refreshNotifications(allowRetry = false)
+        if (ownership.isCurrent(this)) refreshNotifications(allowRetry = false)
     }
     private fun refreshNotifications(posted: StatusBarNotification? = null, removedKey: String? = null, allowRetry: Boolean = true) {
+        if (!ownership.isCurrent(this)) return
         val fresh = runCatching { activeNotifications }.getOrNull()
         if (fresh != null) {
             handler.removeCallbacks(retrySnapshot)
@@ -270,17 +267,32 @@ class AuvionyxNotificationListener : NotificationListenerService() {
         handler.removeCallbacks(retrySnapshot)
         retryScheduled = false
         notificationCache.clear()
+        ownership.attach(this)
+        MediaNotificationActions.clear()
+        LiveGoogleMapsSyncBridge.setListenerConnected(false)
         LiveGoogleMapsSyncBridge.setListenerConnected(true)
         refreshNotifications()
     }
 
-    override fun onListenerDisconnected() {
+    private fun detach() {
         handler.removeCallbacks(retrySnapshot)
         retryScheduled = false
         notificationCache.clear()
-        MediaNotificationActions.clear()
-        LiveGoogleMapsSyncBridge.setListenerConnected(false)
+        // A replaced service can receive a late disconnect/destroy callback.
+        if (ownership.detach(this)) {
+            MediaNotificationActions.clear()
+            LiveGoogleMapsSyncBridge.setListenerConnected(false)
+        }
+    }
+
+    override fun onListenerDisconnected() {
+        detach()
         super.onListenerDisconnected()
+    }
+
+    override fun onDestroy() {
+        detach()
+        super.onDestroy()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) = refreshNotifications(posted = sbn)
@@ -288,9 +300,14 @@ class AuvionyxNotificationListener : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification?) = refreshNotifications(removedKey = sbn?.key)
 
     companion object {
+        private val ownership = NotificationListenerOwnership<AuvionyxNotificationListener>()
+        private val reconnectPolicy = NotificationReconnectPolicy()
+
         fun requestReconnectIfNeeded(context: Context) {
-            if (LiveGoogleMapsSyncBridge.isNotificationAccessEnabled(context) &&
-                !LiveGoogleMapsSyncBridge.isListenerConnected.value) {
+            if (reconnectPolicy.shouldRequest(
+                    LiveGoogleMapsSyncBridge.isNotificationAccessEnabled(context),
+                    LiveGoogleMapsSyncBridge.isListenerConnected.value,
+                    android.os.SystemClock.elapsedRealtime())) {
                 runCatching { requestRebind(ComponentName(context, AuvionyxNotificationListener::class.java)) }
             }
         }
