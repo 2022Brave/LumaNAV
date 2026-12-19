@@ -1,9 +1,9 @@
 {
-  "versionCode": 179766923,
-  "versionName": "3.4.6",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-50465835406/LumaNAV-dev-3.4.6.apk",
-  "notes": "# What's New in This Update\n\n- Preserve route progress and avoid false guidance on ambiguous nearby legs (v3.4.6)\n\n- Harden external navigation and media session recovery (v3.4.5)\n\n- Keep Android Auto trip ownership session-scoped and clear stale cluster estimates\n\n- Guard delayed route guidance, require directional route rejoin and expedite network recovery\n\n- Retain vehicle heading across renderers, expire stale GPS and constrain route jumps with measured motion\n\n- Keep close turns visible, preserve roundabout exits and guard against premature arrival\n\n- Test marker snap limits and exclude completed routes\n\n- Make Glass the only Drive layout, retain live arrows and restore fullscreen guidance and early rerouting\n\n- Unify six-second immersive Drive mode across all layouts and orientations\n\n- Add five adaptive Drive cockpit layouts, persistent visual selector and Luma continuity switching",
-  "commit": "e6218130bd70906d692b5e5495c97b8c163436fe",
+  "versionCode": 179768722,
+  "versionName": "3.4.7",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-50493595309/LumaNAV-dev-3.4.7.apk",
+  "notes": "# What's New in This Update\n\n- Recover background OTA download state and serialize installer requests (v3.4.7)\n\n- Preserve route progress and avoid false guidance on ambiguous nearby legs (v3.4.6)\n\n- Harden external navigation and media session recovery (v3.4.5)\n\n- Keep Android Auto trip ownership session-scoped and clear stale cluster estimates\n\n- Guard delayed route guidance, require directional route rejoin and expedite network recovery\n\n- Retain vehicle heading across renderers, expire stale GPS and constrain route jumps with measured motion\n\n- Keep close turns visible, preserve roundabout exits and guard against premature arrival\n\n- Test marker snap limits and exclude completed routes\n\n- Make Glass the only Drive layout, retain live arrows and restore fullscreen guidance and early rerouting\n\n- Unify six-second immersive Drive mode across all layouts and orientations",
+  "commit": "3bd2cd6302158573f73107e8baaec7bc2cb87955",
   "channel": "development",
-  "buildNumber": "858"
+  "buildNumber": "860"
 }
