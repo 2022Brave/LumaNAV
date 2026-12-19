@@ -28,11 +28,14 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
-import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.SymbolLayer
-import org.maplibre.android.style.expressions.Expression
-import com.example.ui.components.createVehicleMarker
+import com.example.ui.components.installDirectionalMarker
+import com.example.data.maps.MapOfflineRecoveryPolicy
+import com.example.data.maps.hasValidatedInternet
+import com.example.ui.components.MapDiagnosticEvent
+import com.example.ui.components.MapDiagnosticKind
+import com.example.ui.components.MapRenderDiagnostics
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory.*
 import org.maplibre.android.style.sources.GeoJsonSource
@@ -70,6 +73,9 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
     private val mainHandler = Handler(Looper.getMainLooper())
     private var styleTimeout: Runnable? = null
     private var styleFallback = false
+    private var markerReady = false
+    private var recovery = MapOfflineRecoveryPolicy()
+    private var lastNetworkCheck = -1L
     private var lastCameraBearing: Double? = null
     private val cameraPacing = com.example.ui.components.CameraPacingPolicy()
     private val cadence = com.example.ui.components.MapFrameCadence()
@@ -90,6 +96,7 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         val wasRegistered = registered
         registered = false
         if (wasRegistered) runCatching { context.getCarService(AppManager::class.java).setSurfaceCallback(null) }
+        latest = null
         release()
     }
     override fun onDestroy(owner: LifecycleOwner) {
@@ -147,6 +154,7 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         styleTimeout?.let(mainHandler::removeCallbacks)
         styleTimeout = null
         styleFallback = fallback
+        markerReady = false
         val request = ++generation
         style = null
         previousRoute = null
@@ -175,18 +183,10 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
             loaded.addLayer(LineLayer("car-route-line", "car-route").withProperties(
                 lineColor("#00D9F5"), lineWidth(8f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)))
             loaded.addSource(GeoJsonSource("car-position", empty()))
-            loaded.addLayer(CircleLayer("car-position-dot", "car-position").withProperties(
-                circleRadius(9f), circleColor("#00D9F5"), circleStrokeColor("#FFFFFF"), circleStrokeWidth(2f)))
-            // The verified course controls the arrow, never a synthetic bearing.
-            runCatching {
-                loaded.addImage("car-heading", createVehicleMarker(compact = true))
-                loaded.addLayer(SymbolLayer("car-heading-layer", "car-position").withProperties(
-                    iconImage("car-heading"), iconRotate(Expression.get("bearing")),
-                    iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
-                    iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
-                    iconSize(1.25f), iconAllowOverlap(true), iconIgnorePlacement(true),
-                    visibility(Property.NONE)))
-            }
+            markerReady = installDirectionalMarker(loaded, "car-position", "car-heading-layer",
+                "car-heading", compact = true, size = 1.25f)
+            if (!markerReady) MapRenderDiagnostics.record(MapDiagnosticKind.HOST, MapDiagnosticEvent.MARKER_FAILURE)
+            if (!fallback) recovery.consumeReconnect(true, true, true)
             style = loaded
             applyRouteGlowBudget()
             centered = false
@@ -198,10 +198,24 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         // Thermal conditions evolve while stopped, even with an identical
         // navigation snapshot. Keep the budget timer independent of geometry.
         refreshFrameBudget()
-        if (snapshot == latest) return
+        val changed = snapshot != latest
         latest = snapshot
-        render()
+        refreshNetworkStyle()
+        if (changed) render()
     }
+    private fun refreshNetworkStyle() {
+        val active = map ?: return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (lastNetworkCheck >= 0 && now - lastNetworkCheck < 3_000L) return
+        lastNetworkCheck = now
+        val online = hasValidatedInternet(context)
+        recovery.onConnectivity(online)
+        if (recovery.consumeReconnect(online, registered, styleFallback)) {
+            MapRenderDiagnostics.record(MapDiagnosticKind.HOST, MapDiagnosticEvent.RECONNECT_RETRY)
+            loadStyle(active)
+        }
+    }
+
     private fun refreshFrameBudget(force: Boolean = false) {
         val native = view ?: return
         val now = android.os.SystemClock.elapsedRealtime()
@@ -228,8 +242,20 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
     fun recenter() {
         following = true; centered = false; previousPosition = null
         val active = map
-        if (styleFallback && active != null && com.example.data.maps.hasValidatedInternet(context)) loadStyle(active)
-        else render()
+        if (active != null && styleFallback && hasValidatedInternet(context)) {
+            loadStyle(active)
+            return
+        }
+        val loaded = style
+        if (loaded != null && !markerReady) {
+            markerReady = installDirectionalMarker(loaded, "car-position", "car-heading-layer",
+                "car-heading", compact = true, size = 1.25f)
+            if (!markerReady) MapRenderDiagnostics.record(MapDiagnosticKind.HOST, MapDiagnosticEvent.MARKER_FAILURE)
+        } else if (active != null && styleFallback && loaded == null) {
+            loadStyle(active, fallback = true)
+            return
+        }
+        render()
     }
     override fun onScroll(distanceX: Float, distanceY: Float) {
         if (!distanceX.isFinite() || !distanceY.isFinite()) return
@@ -287,11 +313,9 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
                         addNumberProperty("bearing", bearing ?: active.cameraPosition.bearing)
                     })) } ?: empty())
             val arrow = loaded.getLayerAs<SymbolLayer>("car-heading-layer")
-            val showArrow = position != null && arrow != null
+            val showArrow = position != null && markerReady && arrow != null
             arrow?.setProperties(visibility(if (showArrow) Property.VISIBLE else Property.NONE),
                 iconOpacity(if (bearing != null) 1f else .60f))
-            loaded.getLayerAs<CircleLayer>("car-position-dot")?.setProperties(
-                visibility(if (showArrow) Property.NONE else Property.VISIBLE))
             if (position == null) { centered = false; cameraPacing.reset(); return }
             if (!following) return
             if (bearing != null) lastCameraBearing = bearing.toDouble()
@@ -324,7 +348,9 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         generation++
         appliedFps = 0; lastBudgetCheck = -1L
         styleTimeout?.let(mainHandler::removeCallbacks)
-        styleTimeout = null; styleFallback = false; lastCameraBearing = null; cameraPacing.reset()
+        styleTimeout = null; styleFallback = false; markerReady = false
+        recovery = MapOfflineRecoveryPolicy(); lastNetworkCheck = -1L
+        lastCameraBearing = null; cameraPacing.reset()
         map = null; style = null; centered = false; following = true
         previousRoute = null; previousProgress = null; preparedRoute = null
         previousPosition = null; previousBearing = null

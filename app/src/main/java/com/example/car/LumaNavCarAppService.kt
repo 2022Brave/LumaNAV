@@ -15,6 +15,7 @@ import androidx.car.app.model.Row
 import androidx.car.app.model.SearchTemplate
 import com.example.data.model.DestinationCandidate
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import androidx.car.app.model.MessageTemplate
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.model.NavigationTemplate
@@ -83,6 +84,9 @@ private class ProjectionScreen(context: CarContext) : Screen(context) {
     private var templateKey: List<Any?>? = null
     private var searchOpen = false
     private var searchJob: Job? = null
+    private val searchOwnership = HostSearchOwnership()
+    private var resultTicket: HostSearchOwnership.Ticket? = null
+    private var searchFailed = false
     private var searchResults: List<DestinationCandidate> = emptyList()
     private var searchLoading = false
     init {
@@ -92,10 +96,7 @@ private class ProjectionScreen(context: CarContext) : Screen(context) {
             }
             override fun onStop(owner: LifecycleOwner) {
                 latest = null
-                searchJob?.cancel()
-                searchOpen = false
-                searchLoading = false
-                searchResults = emptyList()
+                closeSearch()
                 templateKey = null
             }
         })
@@ -107,12 +108,7 @@ private class ProjectionScreen(context: CarContext) : Screen(context) {
         renderer.update(snapshot)
         val native = snapshot?.navigating == true && snapshot.route.size >= 2
         val parked = PhoneNavigationOwner.canSearch()
-        if (searchOpen && !parked) {
-            searchJob?.cancel()
-            searchOpen = false
-            searchLoading = false
-            searchResults = emptyList()
-        }
+        if (searchOpen && !parked) closeSearch()
         val key = listOf(snapshot != null, native, snapshot?.instruction, snapshot?.turnDistance,
             snapshot?.position != null, snapshot?.source, snapshot?.remainingKm,
             snapshot?.remainingMinutes, snapshot?.eta, snapshot?.destinationName, parked, searchOpen,
@@ -123,26 +119,57 @@ private class ProjectionScreen(context: CarContext) : Screen(context) {
         }
     }
 
+    private fun clearSearchRequest() {
+        searchOwnership.clearRequest()
+        searchJob?.cancel()
+        searchJob = null
+        searchResults = emptyList()
+        resultTicket = null
+        searchLoading = false
+        searchFailed = false
+    }
+
+    private fun closeSearch() {
+        searchOwnership.invalidate()
+        clearSearchRequest()
+        searchOpen = false
+    }
+
+    private fun acceptsSearch(session: Long): Boolean =
+        searchOpen && searchOwnership.acceptsSession(session) &&
+            lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && PhoneNavigationOwner.canSearch()
+
     private fun searchTemplate(): Template {
+        val session = searchOwnership.currentSession()
         val callback = object : SearchTemplate.SearchCallback {
             override fun onSearchTextChanged(searchText: String) {
-                searchJob?.cancel()
-                searchResults = emptyList()
-                searchLoading = false
+                if (!acceptsSearch(session)) return
+                clearSearchRequest()
                 invalidate()
             }
             override fun onSearchSubmitted(searchText: String) {
-                if (!PhoneNavigationOwner.canSearch() || searchText.isBlank()) return
-                searchJob?.cancel()
-                searchResults = emptyList()
+                if (!acceptsSearch(session)) return
+                clearSearchRequest()
+                if (searchText.isBlank()) { invalidate(); return }
+                val ticket = searchOwnership.begin(session) ?: return
                 searchLoading = true
                 invalidate()
                 searchJob = lifecycleScope.launch {
                     try {
-                        searchResults = PhoneNavigationOwner.search(searchText)
+                        val results = PhoneNavigationOwner.search(searchText.trim())
+                        if (acceptsSearch(session) && searchOwnership.accepts(ticket)) {
+                            searchResults = results
+                            resultTicket = ticket
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        if (acceptsSearch(session) && searchOwnership.accepts(ticket)) searchFailed = true
                     } finally {
-                        searchLoading = false
-                        invalidate()
+                        if (acceptsSearch(session) && searchOwnership.accepts(ticket)) {
+                            searchLoading = false
+                            invalidate()
+                        }
                     }
                 }
             }
@@ -151,20 +178,24 @@ private class ProjectionScreen(context: CarContext) : Screen(context) {
             .setSearchHint("Search destination while stopped").setShowKeyboardByDefault(false)
             .setActionStrip(ActionStrip.Builder().addAction(Action.Builder().setTitle("Map")
                 .setOnClickListener {
-                    searchJob?.cancel()
-                    searchOpen = false
-                    searchLoading = false
-                    searchResults = emptyList()
-                    invalidate()
+                    if (acceptsSearch(session)) {
+                        closeSearch()
+                        invalidate()
+                    }
                 }.build()).build())
         if (searchLoading) builder.setLoading(true)
         else {
-            val items = ItemList.Builder().setNoItemsMessage("Enter a destination and submit")
+            val ticket = resultTicket
+            val items = ItemList.Builder().setNoItemsMessage(when {
+                searchFailed -> "Search unavailable · try again"
+                ticket != null -> "No matching destinations"
+                else -> "Enter a destination and submit"
+            })
             for (candidate in searchResults) items.addItem(Row.Builder().setTitle(candidate.name)
                 .setOnClickListener {
-                    if (PhoneNavigationOwner.confirm(candidate)) {
-                        searchOpen = false
-                        searchResults = emptyList()
+                    if (acceptsSearch(session) && ticket != null && searchOwnership.accepts(ticket) &&
+                        PhoneNavigationOwner.confirm(candidate)) {
+                        closeSearch()
                         invalidate()
                     }
                 }.build())
@@ -185,9 +216,12 @@ private class ProjectionScreen(context: CarContext) : Screen(context) {
             .setOnClickListener { renderer.recenter() }.build())
         if (PhoneNavigationOwner.canSearch()) actions.addAction(Action.Builder().setTitle("Search")
             .setOnClickListener {
-                searchOpen = true
-                searchResults = emptyList()
-                invalidate()
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && PhoneNavigationOwner.canSearch()) {
+                    closeSearch()
+                    searchOwnership.open()
+                    searchOpen = true
+                    invalidate()
+                }
             }.build())
         if (snapshot.navigating && snapshot.route.size >= 2)
             actions.addAction(Action.Builder().setTitle("Stop")
