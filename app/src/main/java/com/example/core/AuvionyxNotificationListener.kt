@@ -239,25 +239,29 @@ class AuvionyxNotificationListener : NotificationListenerService() {
     // NotificationListenerService delivers callbacks on the main thread. Retain
     // the last authoritative snapshot when a transient binder read fails.
     private val notificationCache = NotificationSnapshotCache<StatusBarNotification> { it.key }
+    private val snapshotRecovery = NotificationSnapshotRecovery()
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private var retryScheduled = false
     private val retrySnapshot = Runnable {
-        // A failed retry must not permanently block a later event from
-        // scheduling its own bounded retry.
         retryScheduled = false
-        if (ownership.isCurrent(this)) refreshNotifications(allowRetry = false)
+        if (ownership.isCurrent(this)) refreshNotifications(retry = true)
     }
-    private fun refreshNotifications(posted: StatusBarNotification? = null, removedKey: String? = null, allowRetry: Boolean = true) {
+    private fun refreshNotifications(posted: StatusBarNotification? = null, removedKey: String? = null, retry: Boolean = false) {
         if (!ownership.isCurrent(this)) return
         val fresh = runCatching { activeNotifications }.getOrNull()
+        val recovery = snapshotRecovery.onRead(fresh != null, retry)
         if (fresh != null) {
             handler.removeCallbacks(retrySnapshot)
             retryScheduled = false
-        } else if (allowRetry && !retryScheduled && LiveGoogleMapsSyncBridge.isListenerConnected.value) {
-            retryScheduled = true
-            handler.postDelayed(retrySnapshot, 750L)
+        } else if (!retryScheduled && LiveGoogleMapsSyncBridge.isListenerConnected.value) {
+            // A degraded binder may recover without a new notification event.
+            // Keep just one low-frequency retry outstanding; detach cancels it.
+            recovery.retryDelayMs?.let { delay ->
+                retryScheduled = handler.postDelayed(retrySnapshot, delay)
+            }
         }
-        val snapshot = notificationCache.update(fresh?.toList(), posted, removedKey)?.toTypedArray() ?: return
+        val snapshot = notificationCache.update(fresh?.toList(), posted, removedKey,
+            discardUnconfirmed = recovery.discardUnconfirmed)?.toTypedArray() ?: return
         MediaNotificationActions.update(snapshot)
         runCatching { LiveGoogleMapsSyncBridge.processActiveNotifications(snapshot, posted?.key) }
     }
@@ -267,6 +271,7 @@ class AuvionyxNotificationListener : NotificationListenerService() {
         handler.removeCallbacks(retrySnapshot)
         retryScheduled = false
         notificationCache.clear()
+        snapshotRecovery.reset()
         ownership.attach(this)
         MediaNotificationActions.clear()
         LiveGoogleMapsSyncBridge.setListenerConnected(false)
@@ -278,6 +283,7 @@ class AuvionyxNotificationListener : NotificationListenerService() {
         handler.removeCallbacks(retrySnapshot)
         retryScheduled = false
         notificationCache.clear()
+        snapshotRecovery.reset()
         // A replaced service can receive a late disconnect/destroy callback.
         if (ownership.detach(this)) {
             MediaNotificationActions.clear()

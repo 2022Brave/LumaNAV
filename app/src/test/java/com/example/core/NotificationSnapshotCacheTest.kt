@@ -23,4 +23,31 @@ class NotificationSnapshotCacheTest {
         cache.clear()
         assertEquals(emptyList<Entry>(), cache.update(null, removedKey="unrelated"))
     }
+    @Test fun failedRetryWithdrawsOnlyUnconfirmedCachedEntries() {
+        val cache = NotificationSnapshotCache<Entry> { it.key }
+        val nav = Entry("navigation", "old turn")
+        val audio = Entry("media", "old action")
+        val freshNav = Entry("navigation", "new turn")
+        assertEquals(listOf(nav, audio), cache.update(listOf(nav, audio)))
+        assertEquals(listOf(freshNav, audio), cache.update(null, posted = freshNav))
+        assertEquals(listOf(freshNav), cache.update(null, discardUnconfirmed = true))
+        val next = Entry("media", "actual new action")
+        assertEquals(listOf(freshNav, next), cache.update(null, posted = next, discardUnconfirmed = true))
+        assertEquals(listOf(next), cache.update(null, removedKey = "navigation", discardUnconfirmed = true))
+        // A recovered empty snapshot is authoritative.
+        assertEquals(emptyList<Entry>(), cache.update(emptyList()))
+    }
+
+    @Test fun authoritativeRecoveryRestoresCurrentNotificationsAndResetsUncertainty() {
+        val cache = NotificationSnapshotCache<Entry> { it.key }
+        val first = Entry("navigation", "first")
+        val second = Entry("navigation", "second")
+        cache.update(listOf(first))
+        assertEquals(emptyList<Entry>(), cache.update(null, discardUnconfirmed = true))
+        assertEquals(listOf(second), cache.update(listOf(second)))
+        assertNull(cache.update(null))
+        assertEquals(listOf(second), cache.update(null, posted = second, discardUnconfirmed = true))
+        cache.clear()
+        assertEquals(emptyList<Entry>(), cache.update(null, discardUnconfirmed = true))
+    }
 }
