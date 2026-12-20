@@ -8,10 +8,11 @@ import android.os.Bundle
  * Newer Android supplies default implementations; relying on them can break older firmware. */
 internal class PlatformLocationListener(
     private val onFix: (Location) -> Unit,
-    private val onDisabled: (String) -> Unit
+    private val onDisabled: (String) -> Unit,
+    private val onEnabled: (String) -> Unit = {}
 ) : LocationListener {
     override fun onLocationChanged(location: Location) = onFix(location)
-    override fun onProviderEnabled(provider: String) = Unit
+    override fun onProviderEnabled(provider: String) = onEnabled(provider)
     override fun onProviderDisabled(provider: String) = onDisabled(provider)
     @Deprecated("Legacy Android provider status callback")
     override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
