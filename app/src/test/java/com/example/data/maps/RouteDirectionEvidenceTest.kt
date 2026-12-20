@@ -14,6 +14,7 @@ class RouteDirectionEvidenceTest {
     }
     @Test fun uncertainDirectionAndJunctionsCannotTriggerConflict() {
         assertFalse(RouteDirectionEvidence.contradicts(match, 5f, 35, 20.0))
+        assertFalse(RouteDirectionEvidence.contradicts(match.copy(ambiguousProgress = true), 5f, 35, 100.0))
         assertFalse(RouteDirectionEvidence.contradicts(match, 5f, 35, null))
         assertFalse(RouteDirectionEvidence.contradicts(match, 20f, 35, 100.0))
         assertFalse(RouteDirectionEvidence.contradicts(match, 5f, 5, 100.0))
