@@ -424,7 +424,7 @@ class DestinationSearchRepository(private val context: Context) {
                 connection.outputStream.use { it.write(request.toString().toByteArray(Charsets.UTF_8)) }
                 if (connection.responseCode !in 200..299) return@runCatching null
                 val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                val shape = decodePolyline6(json.optString("shape"))
+                val shape = ProviderRouteIntegrity.decodePolyline6(json.optString("shape")) ?: return@runCatching null
                 if (!RoadLimitPolicy.sameShape(points, shape)) return@runCatching null
                 val edges = json.optJSONArray("edges") ?: return@runCatching null
                 val spans = (0 until edges.length()).mapNotNull { index ->
