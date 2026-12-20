@@ -1,9 +1,9 @@
 {
-  "versionCode": 179776283,
-  "versionName": "3.4.12",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-50613917600/LumaNAV-dev-3.4.12.apk",
-  "notes": "# What's New in This Update\n\n- Guard tight route folds and direction evidence near junctions (v3.4.12) (#97)\n\n- Guard GPS provider transitions and recover cached network fixes (v3.4.11) (#96)\n\n- Support Palm Bay API 28 GPS and adaptive device workload (v3.4.10)\n\n- Harden live arrow rendering and Android Auto map/search recovery (v3.4.9)\n* Keep live arrows directional and recover Android Auto map and search sessions (v3.4.9)\n\n* Preserve cached maps during marker retry and validate image registration\n- Keep active journeys intact during destination lookup and reject stale search responses (v3.4.8)\n\n- Recover background OTA download state and serialize installer requests (v3.4.7)\n\n- Preserve route progress and avoid false guidance on ambiguous nearby legs (v3.4.6)\n\n- Harden external navigation and media session recovery (v3.4.5)\n\n- Keep Android Auto trip ownership session-scoped and clear stale cluster estimates\n\n- Guard delayed route guidance, require directional route rejoin and expedite network recovery",
-  "commit": "639f92c7f716b2576d31dc40d17386fcd670cab9",
+  "versionCode": 179777594,
+  "versionName": "3.4.13",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-50635737923/LumaNAV-dev-3.4.13.apk",
+  "notes": "# What's New in This Update\n\n- Recover Android Auto host surfaces and isolate session callbacks (v3.4.13) (#98)\n\n- Guard tight route folds and direction evidence near junctions (v3.4.12) (#97)\n\n- Guard GPS provider transitions and recover cached network fixes (v3.4.11) (#96)\n\n- Support Palm Bay API 28 GPS and adaptive device workload (v3.4.10)\n\n- Harden live arrow rendering and Android Auto map/search recovery (v3.4.9)\n* Keep live arrows directional and recover Android Auto map and search sessions (v3.4.9)\n\n* Preserve cached maps during marker retry and validate image registration\n- Keep active journeys intact during destination lookup and reject stale search responses (v3.4.8)\n\n- Recover background OTA download state and serialize installer requests (v3.4.7)\n\n- Preserve route progress and avoid false guidance on ambiguous nearby legs (v3.4.6)\n\n- Harden external navigation and media session recovery (v3.4.5)\n\n- Keep Android Auto trip ownership session-scoped and clear stale cluster estimates",
+  "commit": "cb467a023660576fdcf4b387d7704ebf931e6109",
   "channel": "development",
-  "buildNumber": "871"
+  "buildNumber": "873"
 }
