@@ -990,13 +990,18 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                                     routeJob?.cancel()
                                     routeJob = null
                                     offRouteGuard.reset()
+                                    val pinDistance = routeState.destinationLatLon?.let {
+                                        DestinationSearchRepository.distanceMeters(reading.latitude, reading.longitude, it.first, it.second)
+                                    }
+                                    val completion = com.example.data.maps.ProviderRouteIntegrity.completion(
+                                        pinDistance, routeState.resumeDestination != null)
                                     _mapsPulse.update { it.copy(isNavigating = false, hasArrived = true,
-                                        navigationSourceLabel = "Arrived", destinationSearchMessage = if (it.resumeDestination != null) "Pit stop reached · resume journey when ready" else "Destination reached") }
+                                        navigationSourceLabel = completion.label, destinationSearchMessage = completion.message) }
                                     _mapsPulse.update { it.copy(routeRequested = false, routeOffline = false) }
                                     retryExistingRoute = false
                                     if (_mapsPulse.value.resumeDestination != null) saveJourney(JourneyPhase.PIT_STOP_REACHED) else discardJourney()
                                     _telemetry.update { it.copy(remainingDistanceKm = 0f, remainingMinutes = 0,
-                                        journeyProgress = 1f, nextTurnDistanceLabel = "--", nextTurnInstruction = "Destination reached", nextTurnLanes = emptyList(), etaTimeLabel = "--:--", speedLimitKmh = null) }
+                                        journeyProgress = 1f, nextTurnDistanceLabel = "--", nextTurnInstruction = completion.instruction, nextTurnLanes = emptyList(), etaTimeLabel = "--:--", speedLimitKmh = null) }
                                 }
                             }
                             if (guidance == null) _telemetry.update { it.copy(
@@ -1334,14 +1339,20 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         _mapsPulse.update { it.copy(routePolylineGeo = selected.polylinePoints, routeProgressFraction = 0.0,
             routes = it.routes.map { card -> card.copy(isSelected = card.id == routeId) },
             navigationSourceLabel = "LumaNAV · ${selected.routingProvider}",
-            destinationSearchMessage = "Selected route · estimated travel time",
+            destinationSearchMessage = listOfNotNull("Selected route · estimated travel time",
+                com.example.data.maps.ProviderRouteIntegrity.endpointNotice(selected.polylinePoints, it.destinationLatLon)).joinToString(" · "),
             destinationCandidates = emptyList(), isPitStopSearch = false,
             destinationLookupMessage = null, destinationSearchState = null) }
-        _telemetry.update { it.copy(nextTurnDistanceLabel = selected.nextTurnDistanceLabel,
-            nextTurnRoad = selected.nextTurnRoad, nextTurnInstruction = selected.nextTurnInstruction,
-            nextTurnLanes = emptyList(), speedLimitKmh = null, remainingDistanceKm = selected.distanceKm,
-            remainingMinutes = selected.durationMinutes,
-            etaTimeLabel = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(System.currentTimeMillis() + selected.durationMinutes * 60_000L)),
+        val startGuidanceCurrent = com.example.data.maps.RouteResponseFreshness.canUseStartGuidance(
+            true, DestinationSearchRepository.distanceMeters(offer.origin.first, offer.origin.second, current.first, current.second),
+            geometry.match(current.first, current.second)?.distanceToRouteMeters, _telemetry.value.gpsAccuracyMeters)
+        _telemetry.update { it.copy(nextTurnDistanceLabel = if (startGuidanceCurrent) selected.nextTurnDistanceLabel else "--",
+            nextTurnRoad = if (startGuidanceCurrent) selected.nextTurnRoad else "",
+            nextTurnInstruction = if (startGuidanceCurrent) selected.nextTurnInstruction else "Matching current route position",
+            nextTurnLanes = emptyList(), speedLimitKmh = null, remainingDistanceKm = if (startGuidanceCurrent) selected.distanceKm else 0f,
+            remainingMinutes = if (startGuidanceCurrent) selected.durationMinutes else 0,
+            etaTimeLabel = if (startGuidanceCurrent) SimpleDateFormat("HH:mm", Locale.getDefault()).format(
+                Date(System.currentTimeMillis() + selected.durationMinutes * 60_000L)) else "--:--",
             journeyProgress = 0f) }
         loadRoadLimits(selected, geometry)
         cancelDestinationLookup()
@@ -1590,7 +1601,9 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 _mapsPulse.update { it.copy(routePolylineGeo = liveRoute.polylinePoints, routeProgressFraction = 0.0,
                     routes = cards, isNavigating = true, routeOffline = false, mapsServiceState = ServiceAvailabilityState.LIVE,
                     navigationSourceLabel = "LumaNAV · ${liveRoute.routingProvider}",
-                    destinationSearchMessage = routeReadyMessage + if (preferences.hasAvoidance) " · Avoidance preferred, not guaranteed" else "") }
+                    destinationSearchMessage = listOfNotNull(routeReadyMessage,
+                        com.example.data.maps.ProviderRouteIntegrity.endpointNotice(liveRoute.polylinePoints, it.destinationLatLon),
+                        "Avoidance preferred, not guaranteed".takeIf { preferences.hasAvoidance }).joinToString(" · ")) }
                 // A route response may arrive while GPS is suspended, or after driving
                 // several junctions. Keep its geometry, but not obsolete instructions or ETA.
                 _telemetry.update { it.copy(
