@@ -33,9 +33,11 @@ internal class HostTripLifecycle(
     private val publish: (HostTripUpdate) -> Boolean
 ) {
     private var started = false
+    private var closed = false
     private var lastKey: Any? = null
 
     fun update(snapshot: CarProjectionSnapshot?) {
+        if (closed) return
         val plan = HostTripPolicy.resolve(snapshot)
         if (plan == HostTripUpdate.Idle) {
             finish()
@@ -47,9 +49,23 @@ internal class HostTripLifecycle(
         if (key != lastKey && publish(plan)) lastKey = key
     }
 
+    /** A detached session or idle publisher must not stop phone navigation. */
+    fun stopRequested(stopPhone: () -> Unit) {
+        if (closed || !started) return
+        try { stopPhone() } finally { finish() }
+    }
+
+    fun close() {
+        closed = true
+        finish()
+    }
+
     fun finish() {
-        if (started) end()
+        val wasStarted = started
+        // Change local ownership before notifying the host; a synchronous
+        // stop callback during navigationEnded must not re-enter the phone.
         started = false
         lastKey = null
+        if (wasStarted) end()
     }
 }

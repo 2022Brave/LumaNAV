@@ -42,7 +42,7 @@ internal class HostTripPublisher(context: CarContext) {
     )
     private val callback = object : NavigationManagerCallback {
         override fun onStopNavigation() {
-            try { PhoneNavigationOwner.stopNative() } finally { lifecycle.finish() }
+            lifecycle.stopRequested { PhoneNavigationOwner.stopNative() }
         }
     }
 
@@ -56,7 +56,7 @@ internal class HostTripPublisher(context: CarContext) {
     fun update(snapshot: CarProjectionSnapshot?) = lifecycle.update(snapshot)
 
     fun close() {
-        lifecycle.finish()
+        lifecycle.close()
         if (callbackRegistered) runCatching { manager?.clearNavigationManagerCallback() }
         callbackRegistered = false
     }

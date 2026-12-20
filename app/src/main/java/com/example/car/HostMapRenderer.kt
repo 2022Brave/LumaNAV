@@ -48,7 +48,7 @@ import org.maplibre.geojson.Point
 
 /** Host surface lifecycle is independent of phone state. No location synthesis or readback. */
 internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifecycle) :
-    SurfaceCallback, DefaultLifecycleObserver {
+    DefaultLifecycleObserver {
     private var surface: Surface? = null
     private var display: VirtualDisplay? = null
     private var presentation: Presentation? = null
@@ -70,8 +70,8 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
     private var width = 0
     private var height = 0
     private var dpi = 0
-    private var area: Rect? = null
-    private var registered = false
+    private val viewport = HostViewportPolicy()
+    private val registration = HostSurfaceRegistration()
     private var lastBudgetCheck = -1L
     private var appliedFps = 0
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -91,15 +91,46 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
     init { lifecycle.addObserver(this) }
 
     override fun onStart(owner: LifecycleOwner) {
-        if (registered) return
-        registered = true
-        runCatching { context.getCarService(AppManager::class.java).setSurfaceCallback(this) }
-            .onFailure { registered = false; release() }
+        registration.start()
+        registerSurface()
+    }
+    private fun registerSurface() {
+        val ticket = registration.begin(android.os.SystemClock.elapsedRealtime()) ?: return
+        // Use a distinct callback for every registration. The car app library
+        // delivers these UI callbacks on the main thread, but a remote host may
+        // already have queued events when its listener is replaced.
+        val callback = object : SurfaceCallback {
+            override fun onSurfaceAvailable(container: SurfaceContainer) {
+                if (registration.accepts(ticket)) this@HostMapRenderer.onSurfaceAvailable(container)
+                else discardSurface(container.surface)
+            }
+            override fun onSurfaceDestroyed(container: SurfaceContainer) {
+                if (registration.accepts(ticket)) this@HostMapRenderer.onSurfaceDestroyed(container)
+            }
+            override fun onVisibleAreaChanged(visibleArea: Rect) {
+                if (registration.accepts(ticket)) this@HostMapRenderer.onVisibleAreaChanged(visibleArea)
+            }
+            override fun onStableAreaChanged(stableArea: Rect) {
+                if (registration.accepts(ticket)) this@HostMapRenderer.onStableAreaChanged(stableArea)
+            }
+            override fun onScroll(distanceX: Float, distanceY: Float) {
+                if (registration.accepts(ticket)) this@HostMapRenderer.onScroll(distanceX, distanceY)
+            }
+            override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) {
+                if (registration.accepts(ticket)) this@HostMapRenderer.onScale(focusX, focusY, scaleFactor)
+            }
+        }
+        runCatching { context.getCarService(AppManager::class.java).setSurfaceCallback(callback) }
+            .onFailure {
+                if (registration.accepts(ticket)) {
+                    registration.failed(ticket)
+                    release()
+                }
+            }
     }
     override fun onStop(owner: LifecycleOwner) {
-        val wasRegistered = registered
-        registered = false
-        if (wasRegistered) runCatching { context.getCarService(AppManager::class.java).setSurfaceCallback(null) }
+        // Invalidate the ticket before contacting the remote host.
+        if (registration.stop()) runCatching { context.getCarService(AppManager::class.java).setSurfaceCallback(null) }
         latest = null
         release()
     }
@@ -107,17 +138,28 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         onStop(owner)
         owner.lifecycle.removeObserver(this)
     }
-    override fun onSurfaceAvailable(container: SurfaceContainer) {
+    private fun discardSurface(supplied: Surface?) {
+        // A stale or malformed event must not release the currently owned wrapper.
+        if (supplied != null && supplied != surface) runCatching { supplied.release() }
+    }
+    private fun onSurfaceAvailable(container: SurfaceContainer) {
         val supplied = container.surface ?: return
-        if (!registered) { if (supplied != surface) runCatching { supplied.release() }; return }
-        if (supplied == surface && width == container.width && height == container.height && dpi == container.dpi && display != null && supplied.isValid) return
-        // A resized callback can reuse the same Surface. Release only our display, not that Surface.
-        if (supplied == surface) surface = null
-        release()
-        if (!supplied.isValid || container.width <= 0 || container.height <= 0 || container.dpi <= 0) {
-            supplied.release()
+        if (!registration.registered) { discardSurface(supplied); return }
+        // Ignore transient zero-sized or invalid replacements before detaching
+        // a healthy display. The host can resend a usable surface on resize.
+        if (!supplied.isValid) {
+            if (supplied == surface) release() else discardSurface(supplied)
             return
         }
+        if (container.width <= 0 || container.height <= 0 || container.dpi <= 0) {
+            discardSurface(supplied)
+            return
+        }
+        if (supplied == surface && width == container.width && height == container.height && dpi == container.dpi && display != null) return
+        val preserveViewport = surface == null || (width == container.width && height == container.height)
+        // A resized callback can reuse the same Surface. Release only our display, not that Surface.
+        if (supplied == surface) surface = null
+        release(preserveViewport = preserveViewport)
         surface = supplied
         width = container.width
         height = container.height
@@ -199,6 +241,9 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
     }
     fun configurationChanged() { map?.let { loadStyle(it) } }
     fun update(snapshot: CarProjectionSnapshot?) {
+        // Recover a transient host binder failure without restarting navigation.
+        // update() is called on the visible screen, and the ticket applies backoff.
+        registerSurface()
         // Thermal conditions evolve while stopped, even with an identical
         // navigation snapshot. Keep the budget timer independent of geometry.
         refreshFrameBudget()
@@ -214,7 +259,7 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         lastNetworkCheck = now
         val online = hasValidatedInternet(context)
         recovery.onConnectivity(online)
-        if (recovery.consumeReconnect(online, registered, styleFallback)) {
+        if (recovery.consumeReconnect(online, registration.registered, styleFallback)) {
             MapRenderDiagnostics.record(MapDiagnosticKind.HOST, MapDiagnosticEvent.RECONNECT_RETRY)
             loadStyle(active)
         }
@@ -263,13 +308,13 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         }
         render()
     }
-    override fun onScroll(distanceX: Float, distanceY: Float) {
+    private fun onScroll(distanceX: Float, distanceY: Float) {
         if (!distanceX.isFinite() || !distanceY.isFinite()) return
         val active = map ?: return
         following = false
         active.scrollBy(-distanceX, -distanceY, 0)
     }
-    override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) {
+    private fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) {
         if (!focusX.isFinite() || !focusY.isFinite() || !scaleFactor.isFinite() || scaleFactor <= 0f) return
         val active = map ?: return
         following = false
@@ -336,21 +381,22 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
             centered = true
         }
     }
-    override fun onVisibleAreaChanged(visibleArea: Rect) { area = Rect(visibleArea); applyPadding() }
-    override fun onStableAreaChanged(stableArea: Rect) { if (area == null) { area = Rect(stableArea); applyPadding() } }
-    private fun applyPadding() {
-        val rect = area ?: return
-        if (width <= 0 || height <= 0) return
-        val safe = Rect(rect)
-        // Some hosts briefly report empty/out-of-range rectangles during resizing.
-        // Ignore them rather than collapsing the map's visible viewport.
-        if (!safe.intersect(0, 0, width, height) || safe.width() < 2 || safe.height() < 2) return
-        map?.setPadding(safe.left, safe.top, width-safe.right, height-safe.bottom)
+    private fun onVisibleAreaChanged(visibleArea: Rect) {
+        viewport.visible(HostViewportPolicy.Bounds(visibleArea.left, visibleArea.top, visibleArea.right, visibleArea.bottom))
+        applyPadding()
     }
-    override fun onSurfaceDestroyed(container: SurfaceContainer) {
+    private fun onStableAreaChanged(stableArea: Rect) {
+        viewport.stable(HostViewportPolicy.Bounds(stableArea.left, stableArea.top, stableArea.right, stableArea.bottom))
+        applyPadding()
+    }
+    private fun applyPadding() {
+        val safe = viewport.padding(width, height) ?: return
+        map?.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+    }
+    private fun onSurfaceDestroyed(container: SurfaceContainer) {
         if (container.surface == surface) release()
     }
-    private fun release() {
+    private fun release(preserveViewport: Boolean = false) {
         generation++
         appliedFps = 0; lastBudgetCheck = -1L
         styleTimeout?.let(mainHandler::removeCallbacks)
@@ -375,7 +421,7 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         runCatching { presentation?.dismiss() }; presentation = null
         runCatching { display?.release() }; display = null
         runCatching { surface?.release() }; surface = null
-        area = null
+        if (!preserveViewport) viewport.clear()
         dpi = 0
     }
 }

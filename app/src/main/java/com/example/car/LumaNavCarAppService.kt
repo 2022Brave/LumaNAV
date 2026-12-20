@@ -82,6 +82,7 @@ private class ProjectionScreen(context: CarContext) : Screen(context) {
     private val renderer = HostMapRenderer(carContext, lifecycle)
     private var latest: CarProjectionSnapshot? = null
     private var templateKey: List<Any?>? = null
+    private var actionEpoch = 0L
     private var searchOpen = false
     private var searchJob: Job? = null
     private val searchOwnership = HostSearchOwnership()
@@ -92,9 +93,11 @@ private class ProjectionScreen(context: CarContext) : Screen(context) {
     init {
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
+                actionEpoch++
                 updateWhenVisible(PhoneNavigationOwner.snapshot())
             }
             override fun onStop(owner: LifecycleOwner) {
+                actionEpoch++
                 latest = null
                 closeSearch()
                 templateKey = null
@@ -206,17 +209,23 @@ private class ProjectionScreen(context: CarContext) : Screen(context) {
 
     fun configurationChanged() { renderer.configurationChanged(); invalidate() }
 
+    private fun acceptsAction(ticket: Long): Boolean =
+        ticket == actionEpoch && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+
     override fun onGetTemplate(): Template {
         val snapshot = latest
+        val actionTicket = actionEpoch
         if (snapshot == null || !PhoneNavigationOwner.locationAuthorized()) return MessageTemplate.Builder(
             "Open LumaNAV on the phone while parked, then start a route. The phone owns navigation.")
             .setTitle("LumaNAV").setHeaderAction(Action.APP_ICON).build()
         if (searchOpen && PhoneNavigationOwner.canSearch()) return searchTemplate()
         val actions = ActionStrip.Builder().addAction(Action.Builder().setTitle("Recenter")
-            .setOnClickListener { renderer.recenter() }.build())
+            .setOnClickListener {
+                if (acceptsAction(actionTicket)) renderer.recenter()
+            }.build())
         if (PhoneNavigationOwner.canSearch()) actions.addAction(Action.Builder().setTitle("Search")
             .setOnClickListener {
-                if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && PhoneNavigationOwner.canSearch()) {
+                if (acceptsAction(actionTicket) && PhoneNavigationOwner.canSearch()) {
                     closeSearch()
                     searchOwnership.open()
                     searchOpen = true
@@ -225,7 +234,11 @@ private class ProjectionScreen(context: CarContext) : Screen(context) {
             }.build())
         if (snapshot.navigating && snapshot.route.size >= 2)
             actions.addAction(Action.Builder().setTitle("Stop")
-                .setOnClickListener { PhoneNavigationOwner.stopNative() }.build())
+                .setOnClickListener {
+                    if (acceptsAction(actionTicket) &&
+                        latest?.let { it.navigating && it.route.size >= 2 } == true)
+                        PhoneNavigationOwner.stopNative()
+                }.build())
         val builder = NavigationTemplate.Builder().setActionStrip(actions.build())
         if (carContext.carAppApiLevel >= 2) builder.setMapActionStrip(ActionStrip.Builder().addAction(Action.PAN).build())
         val tripPlan = HostTripPolicy.resolve(snapshot)
