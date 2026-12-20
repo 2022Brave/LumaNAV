@@ -181,6 +181,10 @@ fun SettingsScreen(
                 Text("Requested: ${performance.decision.requestedHz.toInt()} Hz · Map cap: ${performance.decision.mapFps} FPS",
                     style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                 Text("Policy: ${performance.decision.reason}", style = MaterialTheme.typography.bodySmall, color = accent)
+                if (performance.runtimeSdk > 0) {
+                    val ram = performance.totalRamMiB?.let { " · $it MiB RAM" }.orEmpty()
+                    Text("Runtime API ${performance.runtimeSdk}$ram", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                }
                 Text("Display refresh is not measured rendering FPS. Android may override requests.",
                     style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                 RenderingLabPanel(allowRenderingLab, accent)

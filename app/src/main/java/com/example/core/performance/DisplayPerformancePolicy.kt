@@ -44,12 +44,15 @@ object DisplayPerformancePolicy {
         aod: Boolean,
         batterySaver: Boolean,
         thermalStatus: Int,
-        systemReducedMotion: Boolean
+        systemReducedMotion: Boolean,
+        deviceConstrained: Boolean = false,
+        memoryPressure: Boolean = false
     ): PerformanceDecision {
         val modes = (supported + current).filter {
             it.width > 0 && it.height > 0 && it.hz.isFinite() && it.hz > 0
         }.distinctBy { it.id }
-        val lowWorkload = aod || batterySaver || thermalStatus >= 2 || profile == PerformanceProfile.EFFICIENCY
+        val lowWorkload = aod || batterySaver || thermalStatus >= 2 || profile == PerformanceProfile.EFFICIENCY ||
+            deviceConstrained || memoryPressure
         if (modes.isEmpty()) return PerformanceDecision(
             mapFps = if (thermalStatus >= 4) 20 else if (lowWorkload) 30 else 60,
             reduceMotion = lowWorkload || systemReducedMotion,
@@ -58,7 +61,8 @@ object DisplayPerformancePolicy {
         val sameResolution = modes.filter { it.width == current.width && it.height == current.height }
             .ifEmpty { modes }
         val limited = aod || batterySaver || thermalStatus >= 2 ||
-            profile == PerformanceProfile.BALANCED || profile == PerformanceProfile.EFFICIENCY
+            profile == PerformanceProfile.BALANCED || profile == PerformanceProfile.EFFICIENCY ||
+            deviceConstrained || memoryPressure
         val maximum = profile == PerformanceProfile.MAXIMUM && !limited && !systemReducedMotion
         val pool = if (maximum) modes else sameResolution
         val selected = if (limited) {
@@ -81,6 +85,8 @@ object DisplayPerformancePolicy {
             thermalStatus >= 3 -> "Thermal protection"
             thermalStatus >= 2 -> "Moderate heat"
             batterySaver -> "Android battery saver"
+            memoryPressure -> "System memory pressure"
+            deviceConstrained -> "Constrained hardware"
             else -> profile.label
         }
         return PerformanceDecision(

@@ -5,7 +5,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
-import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
 import android.os.CancellationSignal
@@ -64,7 +63,8 @@ class TelemetryProvider(private val context: Context) {
         var lastFallbackFixElapsedMillis = -1L
         var lastTrustedPositionAt: Long? = null
         var lastReliableSpeedAt: Long? = null
-        var lastRecoveryRequestAt: Long? = null
+        // Legacy continuous registration gets a full acquisition window before a restart.
+        var lastRecoveryRequestAt: Long? = if (Build.VERSION.SDK_INT < 30) SystemClock.elapsedRealtime() else null
         var recoverySignal: CancellationSignal? = null
         val acceptedSpeedSamples = ArrayDeque<Float>(3)
         if (!hasLocationPermission()) {
@@ -143,10 +143,22 @@ class TelemetryProvider(private val context: Context) {
             )
         }
 
-        val listener = object : LocationListener {
-            override fun onLocationChanged(location: Location) {
-                emitLocation(location, isLastKnown = false)
-            }
+        // Separate registrations let legacy GPS recover without dropping network fallback.
+        val listeners = mutableMapOf<String, PlatformLocationListener>()
+        fun listenerFor(provider: String): PlatformLocationListener = listeners.getOrPut(provider) {
+            PlatformLocationListener(
+                onFix = { emitLocation(it, isLastKnown = false) },
+                onDisabled = {
+                    if (it == LocationManager.GPS_PROVIDER) {
+                        val hadLive = lastLiveFixElapsedMillis != null
+                        lastLiveFixElapsedMillis = null
+                        lastTrustedPositionAt = null
+                        lastReliableSpeedAt = null
+                        acceptedSpeedSamples.clear()
+                        if (hadLive) trySend(null)
+                    }
+                }
+            )
         }
 
         // Register available providers even if disabled initially for recovery on enable.
@@ -154,8 +166,13 @@ class TelemetryProvider(private val context: Context) {
             .filter { it == LocationManager.GPS_PROVIDER || it == LocationManager.NETWORK_PROVIDER }
 
         val registeredProviders = mutableSetOf<String>()
-        fun registerProvider(provider: String) {
-            if (provider in registeredProviders) return
+        fun registerProvider(provider: String, restart: Boolean = false) {
+            val listener = listenerFor(provider)
+            if (provider in registeredProviders) {
+                if (!restart) return
+                if (runCatching { locationManager.removeUpdates(listener) }.isFailure) return
+                registeredProviders.remove(provider)
+            }
             if (runCatching {
                 locationManager.requestLocationUpdates(provider,
                     if (provider == LocationManager.GPS_PROVIDER) 1_000L else 5_000L,
@@ -171,7 +188,7 @@ class TelemetryProvider(private val context: Context) {
                 .maxByOrNull { it.time }
             bestLastKnown?.let { emitLocation(it, isLastKnown = true) }
 
-            providers.forEach(::registerProvider)
+            providers.forEach { registerProvider(it) }
         } else {
             trySend(null)
         }
@@ -187,19 +204,28 @@ class TelemetryProvider(private val context: Context) {
                     acceptedSpeedSamples.clear()
                     trySend(null)
                 }
-                if (Build.VERSION.SDK_INT >= 30 &&
-                    GpsReadingPolicy.needsRecovery(now, lastTrustedPositionAt, lastReliableSpeedAt, lastRecoveryRequestAt) &&
-                    runCatching { locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false) &&
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                val gpsEnabled = runCatching {
+                    locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+                }.getOrDefault(false)
+                val fineGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+                    PackageManager.PERMISSION_GRANTED
+                val action = GpsReadingPolicy.recoveryAction(Build.VERSION.SDK_INT, now,
+                    lastTrustedPositionAt, lastReliableSpeedAt, lastRecoveryRequestAt, gpsEnabled, fineGranted)
+                if (action != GpsRecoveryAction.NONE) {
                     lastRecoveryRequestAt = now
-                    // Retry a failed continuous registration, not only a one-shot request.
-                    registerProvider(LocationManager.GPS_PROVIDER)
-                    recoverySignal?.cancel()
-                    val signal = CancellationSignal()
-                    recoverySignal = signal
-                    runCatching {
-                        locationManager.getCurrentLocation(LocationManager.GPS_PROVIDER, signal, context.mainExecutor) { fix ->
-                            if (!signal.isCanceled && fix != null) emitLocation(fix, isLastKnown = false)
+                    if (action == GpsRecoveryAction.RESTART_CONTINUOUS) {
+                        // API 28/29 do not expose getCurrentLocation. Restart just
+                        // satellite updates, leaving network positions explicitly stale.
+                        registerProvider(LocationManager.GPS_PROVIDER, restart = true)
+                    } else if (Build.VERSION.SDK_INT >= 30) {
+                        registerProvider(LocationManager.GPS_PROVIDER)
+                        recoverySignal?.cancel()
+                        val signal = CancellationSignal()
+                        recoverySignal = signal
+                        runCatching {
+                            locationManager.getCurrentLocation(LocationManager.GPS_PROVIDER, signal, context.mainExecutor) { fix ->
+                                if (!signal.isCanceled && fix != null) emitLocation(fix, isLastKnown = false)
+                            }
                         }
                     }
                 }
@@ -208,7 +234,7 @@ class TelemetryProvider(private val context: Context) {
         awaitClose {
             recoverySignal?.cancel()
             freshnessWatchdog.cancel()
-            runCatching { locationManager.removeUpdates(listener) }
+            listeners.values.forEach { runCatching { locationManager.removeUpdates(it) } }
         }
     }.flowOn(Dispatchers.Main.immediate)
 }

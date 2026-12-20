@@ -19,6 +19,8 @@ import androidx.lifecycle.LifecycleOwner
 import com.example.core.cockpit.CarProjectionSnapshot
 import com.example.core.performance.DisplayPerformancePolicy
 import com.example.core.performance.ThermalRecoveryGuard
+import com.example.core.performance.MemoryPressureGuard
+import com.example.core.performance.readDeviceWorkload
 import com.example.data.maps.PreparedRoute
 import com.example.data.maps.RouteMatcher
 import org.maplibre.android.MapLibre
@@ -58,6 +60,8 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
     private var previousProgress: Double? = null
     private var preparedRoute: PreparedRoute? = null
     private val thermalRecovery = ThermalRecoveryGuard()
+    private val memoryRecovery = MemoryPressureGuard()
+    private val initialDevice = readDeviceWorkload(context)
     private var previousPosition: Pair<Double, Double>? = null
     private var previousBearing: Int? = null
     private var centered = false
@@ -223,10 +227,12 @@ internal class HostMapRenderer(private val context: CarContext, lifecycle: Lifec
         lastBudgetCheck = now
         val power = context.getSystemService(PowerManager::class.java)
         val thermal = thermalRecovery.update(if (android.os.Build.VERSION.SDK_INT >= 29)
-            power?.currentThermalStatus ?: -1 else 0, now)
-        val lowRam = context.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice == true
+            power?.currentThermalStatus ?: -1 else -1, now)
+        val sample = readDeviceWorkload(context)
+        val lowMemory = memoryRecovery.update(sample.lowMemory, now)
+        val constrained = initialDevice.constrained || sample.constrained || lowMemory
         val target = DisplayPerformancePolicy.hostMapFps(display?.display?.refreshRate,
-            power?.isPowerSaveMode == true, lowRam, thermal)
+            power?.isPowerSaveMode == true, constrained, thermal)
         if (target != appliedFps) {
             native.setMaximumFps(target)
             appliedFps = target

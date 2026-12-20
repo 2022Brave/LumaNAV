@@ -23,6 +23,10 @@ data class DisplayPerformanceState(
     val highestSupportedHz: Float = 0f,
     val thermalStatus: Int = -1,
     val batterySaver: Boolean = false,
+    val runtimeSdk: Int = 0,
+    val totalRamMiB: Long? = null,
+    val deviceConstrained: Boolean = false,
+    val memoryPressure: Boolean = false,
     val decision: PerformanceDecision = PerformanceDecision()
 )
 
@@ -51,8 +55,21 @@ fun rememberDisplayPerformance(
     profile: PerformanceProfile,
     aod: Boolean
 ): DisplayPerformanceState {
-    var state by remember { mutableStateOf(DisplayPerformanceState()) }
+    val initial = remember(activity) { activity?.let(::readDeviceWorkload) }
     val thermalGuard = remember(activity) { ThermalRecoveryGuard() }
+    val memoryGuard = remember(activity) { MemoryPressureGuard().apply {
+        update(initial?.lowMemory, android.os.SystemClock.elapsedRealtime())
+    } }
+    var state by remember(activity) {
+        val limited = initial?.constrained == true || initial?.lowMemory == true
+        mutableStateOf(DisplayPerformanceState(
+            runtimeSdk = initial?.sdk ?: 0, totalRamMiB = initial?.totalRamMiB,
+            deviceConstrained = initial?.constrained == true, memoryPressure = initial?.lowMemory == true,
+            decision = if (limited) PerformanceDecision(mapFps = 30, reduceMotion = true,
+                reason = if (initial?.lowMemory == true) "System memory pressure" else "Constrained hardware")
+                else PerformanceDecision()
+        ))
+    }
     LaunchedEffect(activity, profile, aod) {
         val owner = activity ?: return@LaunchedEffect
         val power = owner.getSystemService(PowerManager::class.java)
@@ -67,13 +84,21 @@ fun rememberDisplayPerformance(
                     val thermal = if (Build.VERSION.SDK_INT >= 29) power?.currentThermalStatus ?: -1 else -1
                     val saver = power?.isPowerSaveMode == true
                     val reduceMotion = Build.VERSION.SDK_INT >= 26 && !ValueAnimator.areAnimatorsEnabled()
-                    val effectiveThermal = thermalGuard.update(thermal, android.os.SystemClock.elapsedRealtime())
-                    val decision = DisplayPerformancePolicy.decide(profile, current, modes, aod, saver, effectiveThermal, reduceMotion)
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    val effectiveThermal = thermalGuard.update(thermal, now)
+                    val device = readDeviceWorkload(owner)
+                    // Preserve the initial hardware constraint if a later vendor memory query fails.
+                    val constrained = initial?.constrained == true || device.constrained
+                    val memoryPressure = memoryGuard.update(device.lowMemory, now)
+                    val decision = DisplayPerformancePolicy.decide(profile, current, modes, aod, saver,
+                        effectiveThermal, reduceMotion, constrained, memoryPressure)
                     owner.window.applyDisplayRequest(decision)
                     state = DisplayPerformanceState(
                         activeWidth = current.width, activeHeight = current.height,
                         activeHz = display.refreshRate, highestSupportedHz = modes.maxOfOrNull { it.hz } ?: current.hz,
-                        thermalStatus = effectiveThermal, batterySaver = saver, decision = decision
+                        thermalStatus = effectiveThermal, batterySaver = saver,
+                        runtimeSdk = device.sdk, totalRamMiB = device.totalRamMiB ?: initial?.totalRamMiB,
+                        deviceConstrained = constrained, memoryPressure = memoryPressure, decision = decision
                     )
                     delay(2_000L)
                 }

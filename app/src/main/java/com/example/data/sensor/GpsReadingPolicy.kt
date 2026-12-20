@@ -6,6 +6,8 @@ import kotlin.math.roundToInt
  * Small, deterministic GPS quality and heading policies shared by the location pipeline.
  * Location age and accuracy are kept explicit so stale fixes are never presented as live.
  */
+internal enum class GpsRecoveryAction { NONE, RESTART_CONTINUOUS, REQUEST_FRESH_FIX }
+
 object GpsReadingPolicy {
     const val MAX_ACCURACY_METERS = 250f
     const val MAX_LAST_KNOWN_AGE_MILLIS = 30 * 60 * 1000L
@@ -61,6 +63,20 @@ object GpsReadingPolicy {
     fun needsRecovery(now: Long, lastTrustedPosition: Long?, lastReliableSpeed: Long?, lastRequest: Long?): Boolean =
         shouldRequestRecovery(now, lastTrustedPosition, lastRequest) ||
             shouldRequestRecovery(now, lastReliableSpeed, lastRequest)
+
+    /** On API <30, missing speed alone is not a reason to disrupt healthy
+     * continuous position updates (some vendor GNSS chipsets omit speed). */
+    internal fun recoveryAction(sdk: Int, now: Long, lastTrustedPosition: Long?, lastReliableSpeed: Long?,
+        lastRequest: Long?, gpsEnabled: Boolean, fineGranted: Boolean): GpsRecoveryAction {
+        if (!gpsEnabled || !fineGranted) return GpsRecoveryAction.NONE
+        return when {
+            sdk >= 30 && needsRecovery(now, lastTrustedPosition, lastReliableSpeed, lastRequest) ->
+                GpsRecoveryAction.REQUEST_FRESH_FIX
+            sdk < 30 && shouldRequestRecovery(now, lastTrustedPosition, lastRequest) ->
+                GpsRecoveryAction.RESTART_CONTINUOUS
+            else -> GpsRecoveryAction.NONE
+        }
+    }
 
     /** An accepted positive reading must never round into parked evidence. */
     fun displaySpeed(measuredKmh: Float): Int =
