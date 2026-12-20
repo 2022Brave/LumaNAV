@@ -5,7 +5,7 @@ package com.example.data.maps
 internal object RouteDirectionEvidence {
     fun contradicts(match: RouteMatch, accuracy: Float?, speedKmh: Int?,
         turnMeters: Double?): Boolean =
-        accuracy != null && accuracy in 0f..10f &&
+        !match.ambiguousProgress && accuracy != null && accuracy in 0f..10f &&
             speedKmh != null && speedKmh in 20..300 &&
             match.distanceToRouteMeters in 0.0..25.0 &&
             (match.headingErrorDegrees ?: -1.0) in 135.0..180.0 &&

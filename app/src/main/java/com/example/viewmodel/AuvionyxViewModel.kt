@@ -940,7 +940,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                             } ?: Double.POSITIVE_INFINITY
                             val directionConflict = com.example.data.maps.RouteDirectionEvidence.contradicts(
                                 match, reading.accuracyMeters, reading.speedKmh.takeIf { reading.reliableSpeed },
-                                tracker?.distanceToCurrentManeuver())
+                                tracker?.directionClearanceMeters(match))
                             // Strong contrary heading must not advance maneuvers, ETA or arrival.
                             val guidance = tracker?.update(match, reading.accuracyMeters, distanceToEnd, now, directionConflict,
                                 speedKmh = reading.speedKmh.takeIf { reading.reliableSpeed })

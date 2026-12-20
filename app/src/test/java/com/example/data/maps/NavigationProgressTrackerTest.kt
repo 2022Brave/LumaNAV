@@ -126,4 +126,26 @@ class NavigationProgressTrackerTest {
         assertTrue(tracker.update(match(.98), 8f, 2.0, 9000L, speedKmh = 5)!!.arrived)
     }
 
+    @Test fun directionClearanceAccountsForObservedJunctionAfterGpsGap() {
+        val tracker = NavigationProgressTracker(1000.0, 10, listOf(RouteManeuver(150.0, "A", "Turn left")))
+        assertNotNull(tracker.update(match(.05), 5f, 950.0, 1000L))
+        assertEquals(100.0, tracker.distanceToCurrentManeuver()!!, .01)
+        assertEquals(10.0, tracker.directionClearanceMeters(match(.14))!!, .01)
+        assertFalse(RouteDirectionEvidence.contradicts(match(.14).copy(
+            headingErrorDegrees = 170.0, distanceFromSegmentEndMeters = 25.0),
+            5f, 35, tracker.directionClearanceMeters(match(.14))))
+    }
+
+    @Test fun directionEvidenceRemainsAvailableAfterFinalManeuver() {
+        val tracker = NavigationProgressTracker(1000.0, 10, listOf(RouteManeuver(100.0, "A", "Turn left")))
+        assertNotNull(tracker.update(match(.15), 5f, 850.0, 1000L))
+        assertNotNull(tracker.update(match(.4), 5f, 600.0, 6000L))
+        assertNull(tracker.distanceToCurrentManeuver())
+        val reverse = match(.40).copy(headingErrorDegrees = 170.0, distanceFromSegmentEndMeters = 25.0)
+        assertEquals(300.0, tracker.directionClearanceMeters(reverse)!!, .01)
+        assertTrue(RouteDirectionEvidence.contradicts(reverse, 5f, 35,
+            tracker.directionClearanceMeters(reverse)))
+        assertEquals(10.0, tracker.directionClearanceMeters(match(.99))!!, .01)
+    }
+
 }

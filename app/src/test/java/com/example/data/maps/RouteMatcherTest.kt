@@ -108,4 +108,39 @@ class RouteMatcherTest {
         assertTrue(!match.ambiguousProgress)
     }
 
+    @Test fun shortFoldedJunctionCanBeAmbiguousBeforeSixtyMetresOfSeparation() {
+        val route = RouteMatcher.prepare(listOf(0.0 to 0.0, 0.0 to .00038,
+            .00004 to .00038, .00004 to 0.0))!!
+        val uncertain = route.match(.00002, .00020, .25, 0.0..1.0,
+            horizontalAccuracyMeters = 8f)!!
+        assertTrue(uncertain.ambiguousProgress)
+        val aligned = route.match(.00002, .00020, .25, 0.0..1.0,
+            travelBearing = 90, horizontalAccuracyMeters = 8f)!!
+        assertTrue(!aligned.ambiguousProgress)
+        assertEquals(0, aligned.segmentIndex)
+    }
+
+    @Test fun weakButTrustedAccuracyRetainsCompetingLegWithinReportedRadius() {
+        // The second reachable leg is ~29 m from the observation. A 32 m
+        // accuracy fix alone cannot discriminate the two parallel routes.
+        val route = RouteMatcher.prepare(listOf(0.0 to 0.0, 0.0 to .0009,
+            .00026 to .0009, .00026 to 0.0))!!
+        val uncertain = route.match(0.0, .00045, .25, 0.0..1.0,
+            horizontalAccuracyMeters = 32f)!!
+        assertTrue(uncertain.ambiguousProgress)
+        val precise = route.match(0.0, .00045, .25, 0.0..1.0,
+            horizontalAccuracyMeters = 5f)!!
+        assertTrue(!precise.ambiguousProgress)
+    }
+
+    @Test fun broadAccuracyDoesNotMisclassifyDenseStraightRouteOrOrdinaryTurn() {
+        val straight = RouteMatcher.prepare((0..60).map { 0.0 to it * .00004 })!!
+        assertTrue(!straight.match(0.0, .0012, .5, 0.0..1.0,
+            horizontalAccuracyMeters = 35f)!!.ambiguousProgress)
+        val corner = RouteMatcher.prepare(listOf(0.0 to 0.0, 0.0 to .0005,
+            .0005 to .0005))!!
+        assertTrue(!corner.match(.00002, .00048, .5, 0.0..1.0,
+            horizontalAccuracyMeters = 35f)!!.ambiguousProgress)
+    }
+
 }

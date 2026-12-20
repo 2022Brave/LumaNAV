@@ -102,17 +102,31 @@ class PreparedRoute internal constructor(private val route: List<Pair<Double, Do
         // nearby leg or an imagined unplanned road level.
         val ambiguityRadius = horizontalAccuracyMeters
             ?.takeIf { it.isFinite() && it in 0f..35f }
-            ?.let { (it.toDouble() + 2.0).coerceIn(5.0, 25.0) }
+            ?.let { (it.toDouble() + 2.0).coerceIn(5.0, 37.0) }
         val nearby = if (ambiguityRadius != null && allowedFraction != null) mutableListOf<RouteMatch>() else null
         fun withAmbiguity(match: RouteMatch): RouteMatch {
             if (ambiguityRadius == null || nearby == null ||
                 match.distanceToRouteMeters > ambiguityRadius ||
                 allowedFraction == null || match.progressFraction !in allowedFraction) return match
+            val point = pointAtFraction(match.progressFraction)
             val ambiguous = nearby.any { other ->
                 val apart = abs(other.progressFraction - match.progressFraction) * lengthMeters
                 val clearlyDifferentDirection = (match.headingErrorDegrees ?: 180.0) <= 35.0 &&
                     (other.headingErrorDegrees ?: 0.0) >= 75.0
-                apart >= 60.0 && !clearlyDifferentDirection
+                if (apart < 30.0 || clearlyDifferentDirection) return@any false
+                // Preserve the existing conservative check for widely separated
+                // progress where both plausible legs are within 25 m.
+                if (apart >= 60.0 && match.distanceToRouteMeters <= 25.0 &&
+                    other.distanceToRouteMeters <= 25.0) return@any true
+                // Nearby projections may be on one densely sampled straight road.
+                // A substantial along-route detour relative to their physical
+                // separation is evidence of distinct reachable route legs, even
+                // on short folded junctions (< 60 m of route separation).
+                val otherPoint = pointAtFraction(other.progressFraction)
+                val dx = Math.toRadians(longitudeDelta(otherPoint.second - point.second)) * cosLat
+                val dy = Math.toRadians(otherPoint.first - point.first)
+                val chord = sqrt(dx * dx + dy * dy) * 6_371_000.0
+                apart - chord >= 25.0 && apart >= 1.6 * chord
             }
             return if (ambiguous) match.copy(ambiguousProgress = true) else match
         }

@@ -64,6 +64,24 @@ class NavigationProgressTracker(
         (it.distanceFromStartMeters - along).coerceAtLeast(0.0)
     }
 
+    /** Directional contradiction is only useful away from known maneuver
+     * boundaries. Check the observed projection as well as accepted progress:
+     * after an outage the vehicle may already be at a junction even when the
+     * last accepted position is much farther away. After the final maneuver,
+     * the route endpoint remains a real boundary, not an unknown distance. */
+    fun directionClearanceMeters(match: RouteMatch): Double? {
+        if (!routeMeters.isFinite() || routeMeters <= 0.0 ||
+            !match.progressFraction.isFinite() || match.progressFraction !in 0.0..1.0) return null
+        val projected = match.progressFraction * routeMeters
+        var clearance = minOf(projected, routeMeters - projected,
+            distanceToCurrentManeuver() ?: (routeMeters - along).coerceAtLeast(0.0))
+        for (step in steps) {
+            clearance = minOf(clearance, kotlin.math.abs(step.distanceFromStartMeters - projected))
+            if (step.distanceFromStartMeters >= projected) break
+        }
+        return clearance
+    }
+
     fun invalidateFix() {
         nearEndSince = null
         arrivalFixes = 0
