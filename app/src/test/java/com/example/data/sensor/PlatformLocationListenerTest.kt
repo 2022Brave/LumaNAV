@@ -16,9 +16,11 @@ class PlatformLocationListenerTest {
     @Test fun implementsAllAndroid9Callbacks() {
         var delivered: Location? = null
         var disabled: String? = null
-        val listener: LocationListener = PlatformLocationListener({ delivered = it }, { disabled = it })
+        var enabled: String? = null
+        val listener: LocationListener = PlatformLocationListener({ delivered = it }, { disabled = it }, { enabled = it })
         val fix = Location("gps")
         listener.onProviderEnabled("gps")
+        assertEquals("gps", enabled)
         listener.onStatusChanged("gps", 2, Bundle())
         assertNull(delivered)
         listener.onLocationChanged(fix)
