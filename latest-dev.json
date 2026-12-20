@@ -1,9 +1,9 @@
 {
-  "versionCode": 179777723,
-  "versionName": "3.4.14",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-50638049643/LumaNAV-dev-3.4.14.apk",
-  "notes": "# What's New in This Update\n\n- Recover degraded notification snapshots and reject ambiguous guidance (v3.4.14) (#99)\n\n- Recover Android Auto host surfaces and isolate session callbacks (v3.4.13) (#98)\n\n- Guard tight route folds and direction evidence near junctions (v3.4.12) (#97)\n\n- Guard GPS provider transitions and recover cached network fixes (v3.4.11) (#96)\n\n- Support Palm Bay API 28 GPS and adaptive device workload (v3.4.10)\n\n- Harden live arrow rendering and Android Auto map/search recovery (v3.4.9)\n* Keep live arrows directional and recover Android Auto map and search sessions (v3.4.9)\n\n* Preserve cached maps during marker retry and validate image registration\n- Keep active journeys intact during destination lookup and reject stale search responses (v3.4.8)\n\n- Recover background OTA download state and serialize installer requests (v3.4.7)\n\n- Preserve route progress and avoid false guidance on ambiguous nearby legs (v3.4.6)\n\n- Harden external navigation and media session recovery (v3.4.5)",
-  "commit": "8896cb08b4f371cf1000446990f510911cb53c3f",
+  "versionCode": 179779586,
+  "versionName": "3.4.15",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-50671304526/LumaNAV-dev-3.4.15.apk",
+  "notes": "# What's New in This Update\n\n- Validate complete provider routes and distinguish road endpoint arrival (v3.4.15) (#100)\n* Validate complete provider routes and distinguish road endpoint arrival (v3.4.15)\n\n* Use strict route decoding for Valhalla road attributes\n- Recover degraded notification snapshots and reject ambiguous guidance (v3.4.14) (#99)\n\n- Recover Android Auto host surfaces and isolate session callbacks (v3.4.13) (#98)\n\n- Guard tight route folds and direction evidence near junctions (v3.4.12) (#97)\n\n- Guard GPS provider transitions and recover cached network fixes (v3.4.11) (#96)\n\n- Support Palm Bay API 28 GPS and adaptive device workload (v3.4.10)\n\n- Harden live arrow rendering and Android Auto map/search recovery (v3.4.9)\n* Keep live arrows directional and recover Android Auto map and search sessions (v3.4.9)\n\n* Preserve cached maps during marker retry and validate image registration\n- Keep active journeys intact during destination lookup and reject stale search responses (v3.4.8)\n\n- Recover background OTA download state and serialize installer requests (v3.4.7)\n\n- Preserve route progress and avoid false guidance on ambiguous nearby legs (v3.4.6)",
+  "commit": "61fbbcadbe826692f740bc71a41c0ce2011828e5",
   "channel": "development",
-  "buildNumber": "875"
+  "buildNumber": "878"
 }
