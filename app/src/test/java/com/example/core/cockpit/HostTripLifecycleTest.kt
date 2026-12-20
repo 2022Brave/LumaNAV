@@ -52,4 +52,35 @@ class HostTripLifecycleTest {
         assertEquals(3, attempts)
         assertEquals(4, updates)
     }
+    @Test fun detachedOrIdleHostCannotStopPhoneOrRestartCluster() {
+        var starts = 0
+        var ends = 0
+        var stops = 0
+        val lifecycle = HostTripLifecycle({ starts++; true }, { ends++ }, { true })
+        lifecycle.stopRequested { stops++ }
+        assertEquals(0, stops)
+        lifecycle.update(fresh)
+        lifecycle.stopRequested { stops++ }
+        assertEquals(1, stops)
+        assertEquals(1, ends)
+        lifecycle.update(fresh)
+        lifecycle.close()
+        lifecycle.stopRequested { stops++ }
+        lifecycle.update(fresh)
+        lifecycle.close()
+        assertEquals(1, stops)
+        assertEquals(2, starts)
+        assertEquals(2, ends)
+    }
+
+    @Test fun endNotificationCannotReenterPhoneStop() {
+        var stops = 0
+        lateinit var lifecycle: HostTripLifecycle
+        lifecycle = HostTripLifecycle({ true },
+            { lifecycle.stopRequested { stops++ } }, { true })
+        lifecycle.update(fresh)
+        lifecycle.finish()
+        assertEquals(0, stops)
+    }
+
 }
