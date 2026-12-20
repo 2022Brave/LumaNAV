@@ -166,4 +166,35 @@ class ExternalJourneySummaryTest {
         assertEquals("Take the 2nd exit", g.turnInstruction)
         assertEquals("300 m", g.nextTurnDistanceLabel)
     }
+    @Test fun conflictingStandaloneDistancesDoNotInventTurnDistance() {
+        val g = LiveGoogleMapsSyncBridge.parseNavigationNotification("com.waze",
+            "200 m", "Turn right\n500 m")!!
+        assertEquals("Turn right", g.turnInstruction)
+        assertEquals("--", g.nextTurnDistanceLabel)
+    }
+
+    @Test fun repeatedExpandedInstructionWithConflictingDistancesIsUncertain() {
+        val g = LiveGoogleMapsSyncBridge.parseNavigationNotification("com.mmi.maps",
+            "Navigation", "Turn left", bigText = "200 m Turn left\n500 m Turn left")!!
+        assertEquals("Turn left", g.turnInstruction)
+        assertEquals("--", g.nextTurnDistanceLabel)
+    }
+
+    @Test fun oneCorroboratedDistanceRemainsAvailable() {
+        val g = LiveGoogleMapsSyncBridge.parseNavigationNotification("com.google.android.apps.maps",
+            "200 m", "Turn right\n200 m")!!
+        assertEquals("200 m", g.nextTurnDistanceLabel)
+    }
+    @Test fun malformedOrAmbiguousNumericFieldsCannotBecomePartialTripValues() {
+        assertNull(ExternalJourneyDuration.parse(listOf("1.5 h left")))
+        assertNull(ExternalJourneyDuration.parse(listOf("1,250 min left")))
+        assertNull(ExternalJourneyDuration.parse(listOf("-5 min")))
+        assertNull(ExternalJourneyDistance.parse(listOf("1,234.5 km remaining")))
+        assertNull(ExternalJourneyDistance.parse(listOf("1,234 km remaining")))
+        assertNull(ExternalJourneyDistance.parse(listOf("-5 km remaining")))
+        assertNull(ExternalJourneyDistance.parse(listOf("remaining distance -5 m")))
+        assertEquals(.5f, ExternalJourneyDistance.parse(listOf("remaining distance - 500 m"))!!, .001f)
+        assertEquals(2.5f, ExternalJourneyDistance.parse(listOf("2,5 km remaining"))!!, .001f)
+        assertEquals(90, ExternalJourneyDuration.parse(listOf("1h 30m")))
+    }
 }

@@ -2,8 +2,8 @@ package com.example.core
 
 /** Parse explicit duration tokens in one summary line, not a distance in metres. */
 internal object ExternalJourneyDuration {
-    private val hours = Regex("""\b(\d+)\s*(?:hours?|hrs?|h)(?=\s|\d|[·,;]|$)""", RegexOption.IGNORE_CASE)
-    private val minutes = Regex("""\b(\d+)\s*(?:minutes?|mins?)(?=\s|[·,;]|$)""", RegexOption.IGNORE_CASE)
+    private val hours = Regex("""(?<![\d.,+−-])\b(\d+)\s*(?:hours?|hrs?|h)(?=\s|\d|[·,;]|$)""", RegexOption.IGNORE_CASE)
+    private val minutes = Regex("""(?<![\d.,+−-])\b(\d+)\s*(?:minutes?|mins?)(?=\s|[·,;]|$)""", RegexOption.IGNORE_CASE)
     private val shortAfterHour = Regex("""^\s*(\d+)\s*m(?=\s|[·,;]|$)""", RegexOption.IGNORE_CASE)
     fun parse(lines: List<String>): Int? {
         for (line in lines) {
