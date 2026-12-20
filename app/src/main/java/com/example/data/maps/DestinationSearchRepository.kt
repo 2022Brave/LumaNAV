@@ -333,6 +333,12 @@ class DestinationSearchRepository(private val context: Context) {
     ): List<LiveDrivingRoute> = withContext(Dispatchers.IO) {
         if (!isNetworkOnline()) return@withContext emptyList()
 
+        val origin = startLat to startLon
+        val destination = endLat to endLon
+        if (!distanceMeters(startLat, startLon, endLat, endLon).isFinite()) return@withContext emptyList()
+        fun matchingRequest(routes: List<LiveDrivingRoute>): List<LiveDrivingRoute> =
+            routes.filter { ProviderRouteIntegrity.matchesRequest(it.polylinePoints, origin, destination) }
+
         // Valhalla is attempted first. Its public OSM endpoint is keyless; OSRM remains
         // an independent fallback when Valhalla is unavailable or returns an unusable route.
         val valhalla = withTimeoutOrNull(9_000L) {
@@ -364,7 +370,7 @@ class DestinationSearchRepository(private val context: Context) {
                 } finally {
                     connection.disconnect()
                 }
-                parseValhallaRoutes(JSONObject(body), destinationFallbackName)
+                matchingRequest(parseValhallaRoutes(JSONObject(body), destinationFallbackName))
             }.getOrNull()
         }
 
@@ -390,7 +396,7 @@ class DestinationSearchRepository(private val context: Context) {
             } finally {
                 conn.disconnect()
             }
-            parseOsrmRoutes(JSONObject(body), destinationFallbackName)
+            matchingRequest(parseOsrmRoutes(JSONObject(body), destinationFallbackName))
         }.getOrNull().orEmpty()
     }
 
@@ -418,7 +424,7 @@ class DestinationSearchRepository(private val context: Context) {
                 connection.outputStream.use { it.write(request.toString().toByteArray(Charsets.UTF_8)) }
                 if (connection.responseCode !in 200..299) return@runCatching null
                 val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                val shape = decodePolyline6(json.optString("shape"))
+                val shape = ProviderRouteIntegrity.decodePolyline6(json.optString("shape")) ?: return@runCatching null
                 if (!RoadLimitPolicy.sameShape(points, shape)) return@runCatching null
                 val edges = json.optJSONArray("edges") ?: return@runCatching null
                 val spans = (0 until edges.length()).mapNotNull { index ->
@@ -461,14 +467,16 @@ class DestinationSearchRepository(private val context: Context) {
         val trip = json.optJSONObject("trip") ?: return null
         val summary = trip.optJSONObject("summary") ?: return null
         val legs = trip.optJSONArray("legs") ?: return null
+        if (legs.length() != 1) return null // this request has exactly two locations
         val leg = legs.optJSONObject(0) ?: return null
         val shape = leg.optString("shape").takeIf { it.isNotBlank() } ?: return null
-        val points = decodePolyline6(shape)
+        val points = ProviderRouteIntegrity.decodePolyline6(shape) ?: return null
         val geometry = RouteMatcher.prepare(points) ?: return null
 
-        val distanceKm = summary.optDouble("length", 0.0).toFloat()
+        val distanceKm = summary.optDouble("length", Double.NaN).toFloat()
         val seconds = summary.optDouble("time", Double.NaN)
-        if (!distanceKm.isFinite() || distanceKm < 0f || !seconds.isFinite() || seconds < 0.0) return null
+        if (!distanceKm.isFinite() || distanceKm <= 0f || !seconds.isFinite() || seconds <= 0.0 ||
+            seconds > Int.MAX_VALUE * 60.0) return null
         val durationMinutes = (seconds / 60.0).roundToInt().coerceAtLeast(1)
         val maneuvers = leg.optJSONArray("maneuvers")
         val next = when {
@@ -515,21 +523,25 @@ class DestinationSearchRepository(private val context: Context) {
 
     internal fun parseOsrmRoute(json: JSONObject, destinationFallbackName: String): LiveDrivingRoute? {
         val route = json.optJSONArray("routes")?.optJSONObject(0) ?: return null
-        val distanceMeters = route.optDouble("distance", 0.0)
-        val durationSeconds = route.optDouble("duration", 0.0)
-        if (!distanceMeters.isFinite() || distanceMeters < 0.0 || !durationSeconds.isFinite() || durationSeconds < 0.0) return null
+        val distanceMeters = route.optDouble("distance", Double.NaN)
+        val durationSeconds = route.optDouble("duration", Double.NaN)
         val distanceKm = (distanceMeters / 1000.0).toFloat()
+        if (!distanceKm.isFinite() || distanceKm <= 0f || !durationSeconds.isFinite() || durationSeconds <= 0.0 ||
+            durationSeconds > Int.MAX_VALUE * 60.0) return null
         val durationMinutes = (durationSeconds / 60.0).roundToInt().coerceAtLeast(1)
-        val coordinates = route.optJSONObject("geometry")?.optJSONArray("coordinates")
+        val coordinates = route.optJSONObject("geometry")?.optJSONArray("coordinates") ?: return null
         val points = mutableListOf<Pair<Double, Double>>()
-        if (coordinates != null) {
-            for (i in 0 until coordinates.length()) {
-                val pair = coordinates.optJSONArray(i) ?: continue
-                points.add(pair.optDouble(1) to pair.optDouble(0))
-            }
+        for (i in 0 until coordinates.length()) {
+            // Skipping a malformed vertex would invent a straight segment across
+            // missing provider geometry. Reject this alternative instead.
+            val pair = coordinates.optJSONArray(i) ?: return null
+            if (pair.length() < 2) return null
+            points.add(pair.optDouble(1) to pair.optDouble(0))
         }
         val geometry = RouteMatcher.prepare(points) ?: return null
-        val steps = route.optJSONArray("legs")?.optJSONObject(0)?.optJSONArray("steps")
+        val legs = route.optJSONArray("legs")
+        if (legs != null && legs.length() > 1) return null
+        val steps = legs?.optJSONObject(0)?.optJSONArray("steps")
         val next = when {
             steps != null && steps.length() > 1 -> steps.optJSONObject(1)
             steps != null && steps.length() > 0 -> steps.optJSONObject(0)
@@ -599,37 +611,6 @@ class DestinationSearchRepository(private val context: Context) {
             else -> listOf(type, modifier, target.trim()).filter { it.isNotBlank() }
                 .joinToString(" ").replaceFirstChar { it.uppercase() }
         }
-    }
-
-    private fun decodePolyline6(encoded: String): List<Pair<Double, Double>> {
-        val result = ArrayList<Pair<Double, Double>>()
-        var index = 0
-        var latitude = 0
-        var longitude = 0
-        while (index < encoded.length) {
-            var shift = 0
-            var value = 0
-            var byte: Int
-            do {
-                if (index >= encoded.length) return result
-                byte = encoded[index++].code - 63
-                value = value or ((byte and 0x1f) shl shift)
-                shift += 5
-            } while (byte >= 0x20)
-            latitude += if ((value and 1) != 0) (value shr 1).inv() else value shr 1
-
-            shift = 0
-            value = 0
-            do {
-                if (index >= encoded.length) return result
-                byte = encoded[index++].code - 63
-                value = value or ((byte and 0x1f) shl shift)
-                shift += 5
-            } while (byte >= 0x20)
-            longitude += if ((value and 1) != 0) (value shr 1).inv() else value shr 1
-            result.add(latitude / 1_000_000.0 to longitude / 1_000_000.0)
-        }
-        return result
     }
 
     suspend fun fetchCurrentWeather(lat: Double, lon: Double): LiveWeatherReading? = withContext(Dispatchers.IO) {
