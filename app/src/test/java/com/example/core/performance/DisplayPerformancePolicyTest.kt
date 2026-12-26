@@ -15,7 +15,17 @@ class DisplayPerformancePolicyTest {
         val result = decide(PerformanceProfile.ADAPTIVE)
         assertEquals(0, result.requestedModeId)
         assertEquals(120f, result.requestedHz, .01f)
-        assertEquals(60, result.mapFps)
+        assertEquals(120, result.mapFps)
+    }
+
+    @Test fun adaptiveHighRefreshRequiresThermalEvidenceAndRespectsLimits() {
+        assertEquals(60, decide(PerformanceProfile.ADAPTIVE, thermal = -1).mapFps)
+        assertEquals(60, decide(PerformanceProfile.ADAPTIVE, reduced = true).mapFps)
+        assertEquals(30, decide(PerformanceProfile.ADAPTIVE, thermal = 2).mapFps)
+        assertEquals(30, decide(PerformanceProfile.ADAPTIVE, saver = true).mapFps)
+        val constrained = DisplayPerformancePolicy.decide(PerformanceProfile.ADAPTIVE,
+            current, modes, false, false, 0, false, deviceConstrained = true)
+        assertEquals(30, constrained.mapFps)
     }
 
     @Test fun fractionalDisplayRatesDoNotLoseNominalFrame() {
