@@ -1,0 +1,432 @@
+package com.example.navigation.google
+
+import android.Manifest
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import com.example.BuildConfig
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.maps.GoogleMap
+import com.google.android.libraries.navigation.NavigationApi
+import com.google.android.libraries.navigation.NavigationView
+import com.google.android.libraries.navigation.Navigator
+import com.google.android.libraries.navigation.RoutingOptions
+import com.google.android.libraries.navigation.Waypoint
+
+/** First Google-powered route experience; native journeys remain paused on return. */
+class GoogleNavigationActivity : ComponentActivity() {
+    private val session = GoogleNavigationSession()
+    private val lease = Any()
+    private var ownsLease = false
+    private var navigator: Navigator? = null
+    private var navigationView: NavigationView? = null
+    private lateinit var mapContainer: FrameLayout
+    private lateinit var status: TextView
+    private lateinit var action: Button
+    private lateinit var stop: Button
+    private var started = false
+    private var resumed = false
+    private var notificationPrompted = false
+    private var initialRequestMade = false
+    private var permissionRequestInFlight = false
+    private var resumePreparation = false
+    private var savedMapState: Bundle? = null
+    private var latitude = Double.NaN
+    private var longitude = Double.NaN
+    private var arrivalListener: Navigator.ArrivalListener? = null
+    private var routeListener: Navigator.RouteChangedListener? = null
+
+    private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        permissionRequestInFlight = false
+        if (hasFineLocation()) {
+            resumePreparation = true
+            if (resumed) { resumePreparation = false; prepareRoute() }
+        } else showFailure("Precise location is required. Enable it in Android app permissions, then retry.")
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        latitude = intent.getDoubleExtra(LATITUDE, Double.NaN)
+        longitude = intent.getDoubleExtra(LONGITUDE, Double.NaN)
+        savedMapState = savedInstanceState?.getBundle(MAP_STATE)
+        buildUi()
+        ownsLease = GoogleNavigationLease.acquire(lease)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = requestExit()
+        })
+        if (!ownsLease) {
+            showFailure("Another Google navigation session is already open.")
+            action.isEnabled = false
+        } else if (!GoogleNavigationSession.validDestination(latitude, longitude)) {
+            showFailure("This destination has no valid coordinates. Return to Maps and choose another place.")
+            action.isEnabled = false
+        }
+    }
+
+    private fun buildUi() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.BLACK)
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+        }
+        header.addView(TextView(this).apply {
+            text = intent.getStringExtra(TITLE).orEmpty().ifBlank { "Google navigation" }
+            setTextColor(Color.rgb(0, 217, 245))
+            textSize = 18f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        status = TextView(this).apply {
+            text = "Preparing Google navigation…"
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            setPadding(0, dp(4), 0, dp(4))
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        header.addView(status)
+        root.addView(header)
+        mapContainer = FrameLayout(this)
+        root.addView(mapContainer, LinearLayout.LayoutParams(-1, 0, 1f))
+        val buttons = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(6), dp(4), dp(6), dp(4))
+        }
+        action = Button(this).apply {
+            text = "Retry"
+            isEnabled = false
+            setOnClickListener {
+                if (session.phase == GoogleNavigationSession.Phase.READY) startGuidance()
+                else prepareRoute()
+            }
+        }
+        stop = Button(this).apply {
+            text = "Stop"
+            isEnabled = false
+            setOnClickListener {
+                stopGuidance()
+                status.text = "Google navigation stopped."
+            }
+        }
+        buttons.addView(action, LinearLayout.LayoutParams(0, dp(52), 1f))
+        buttons.addView(stop, LinearLayout.LayoutParams(0, dp(52), 1f))
+        buttons.addView(Button(this).apply {
+            text = "Maps"
+            contentDescription = "End Google navigation and return to Maps"
+            setOnClickListener { requestExit() }
+        }, LinearLayout.LayoutParams(0, dp(52), 1f))
+        buttons.addView(Button(this).apply {
+            text = "Legal"
+            contentDescription = "Google navigation legal notices"
+            setOnClickListener { showLegalNotices() }
+        }, LinearLayout.LayoutParams(0, dp(52), 1f))
+        root.addView(buttons)
+        setContentView(root)
+        ViewCompat.requestApplyInsets(root)
+    }
+
+    private fun hasFineLocation() = ContextCompat.checkSelfPermission(
+        this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private fun prepareRoute() {
+        if (!resumed || !ownsLease || permissionRequestInFlight || !GoogleNavigationSession.validDestination(latitude, longitude)) return
+        if (BuildConfig.MAPS_API_KEY.isBlank() || BuildConfig.MAPS_API_KEY == "DEFAULT_API_KEY") {
+            showFailure("Google navigation is not configured in this build. Install a build with the Navigation key.")
+            return
+        }
+        val availability = GoogleApiAvailability.getInstance()
+        val result = availability.isGooglePlayServicesAvailable(this)
+        if (result != ConnectionResult.SUCCESS) {
+            showFailure("Google Play services is missing or needs an update on this device.")
+            if (availability.isUserResolvableError(result)) availability.getErrorDialog(this, result, 701)?.show()
+            return
+        }
+        if (!hasFineLocation()) {
+            permissionRequestInFlight = true
+            permissionRequest.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            return
+        }
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
+                this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            !notificationPrompted) {
+            // Notification denial does not block foreground navigation.
+            permissionRequestInFlight = true
+            notificationPrompted = true
+            permissionRequest.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+            return
+        }
+        val ticket = session.begin() ?: return
+        status.text = "Connecting to Google navigation…"
+        action.isEnabled = false
+        stop.isEnabled = true
+        try {
+            if (navigationView == null) {
+                val view = NavigationView(this)
+                navigationView = view
+                mapContainer.addView(view, FrameLayout.LayoutParams(-1, -1))
+                view.onCreate(savedMapState)
+                savedMapState = null
+                if (started) view.onStart()
+                if (resumed) view.onResume()
+            }
+            val existing = navigator
+            if (existing != null) calculateRoute(existing, ticket)
+            else NavigationApi.getNavigator(this, object : NavigationApi.NavigatorListener {
+                override fun onNavigatorReady(ready: Navigator) {
+                    runOnUiThread {
+                        if (!isCurrent(ticket)) {
+                            // A new screen may already own the singleton; never clear its route.
+                            if (GoogleNavigationLease.isUnowned() ||
+                                (GoogleNavigationLease.owns(lease) && session.phase == GoogleNavigationSession.Phase.STOPPED)) ready.cleanup()
+                            return@runOnUiThread
+                        }
+                        navigator = ready
+                        registerListeners(ready)
+                        try { calculateRoute(ready, ticket) }
+                        catch (_: RuntimeException) {
+                            if (session.fail(ticket)) showFailure("Google could not request this route. Retry or choose another destination.")
+                        }
+                    }
+                }
+                override fun onError(errorCode: Int) {
+                    runOnUiThread {
+                        if (session.fail(ticket) && !isFinishing && !isDestroyed) {
+                            showFailure(when (errorCode) {
+                                NavigationApi.ErrorCode.NOT_AUTHORIZED ->
+                                    "Google rejected this build. Check Navigation SDK enablement, billing, package and signing SHA-1 restrictions."
+                                NavigationApi.ErrorCode.TERMS_NOT_ACCEPTED ->
+                                    "Accept Google's navigation terms to continue."
+                                NavigationApi.ErrorCode.NETWORK_ERROR ->
+                                    "Google navigation could not connect. Check your internet connection and retry."
+                                NavigationApi.ErrorCode.LOCATION_PERMISSION_MISSING ->
+                                    "Precise location permission is required."
+                                else -> "Google navigation could not start (error $errorCode). Retry when ready."
+                            })
+                        }
+                    }
+                }
+            })
+        } catch (_: RuntimeException) {
+            if (session.fail(ticket)) showFailure("Google navigation could not initialise on this device. Retry or return to Maps.")
+        }
+    }
+
+    private fun calculateRoute(ready: Navigator, ticket: Long) {
+        if (!isCurrent(ticket)) return
+        status.text = "Calculating Google route…"
+        val waypoint = Waypoint.builder().setLatLng(latitude, longitude)
+            .setTitle(intent.getStringExtra(TITLE).orEmpty().ifBlank { "Destination" }).build()
+        val options = RoutingOptions().travelMode(RoutingOptions.TravelMode.DRIVING)
+            .avoidTolls(intent.getBooleanExtra(AVOID_TOLLS, false))
+            .avoidHighways(intent.getBooleanExtra(AVOID_HIGHWAYS, false))
+            .avoidFerries(intent.getBooleanExtra(AVOID_FERRIES, false))
+            .locationTimeoutMs(30_000L)
+        ready.setDestination(waypoint, options).setOnResultListener { result ->
+            runOnUiThread {
+                if (!isCurrent(ticket)) return@runOnUiThread
+                if (result == Navigator.RouteStatus.OK && session.routeReady(ticket)) {
+                    status.text = "Google route ready. Tap Start guidance."
+                    action.text = "Start"
+                    action.isEnabled = true
+                    navigationView?.showRouteOverview()
+                } else if (session.fail(ticket)) {
+                    ready.clearDestinations()
+                    showFailure(when (result) {
+                        Navigator.RouteStatus.LOCATION_DISABLED -> "Turn on device location and retry."
+                        Navigator.RouteStatus.LOCATION_UNKNOWN -> "Waiting for a precise location. Move to an open area and retry."
+                        Navigator.RouteStatus.NETWORK_ERROR -> "Route request failed. Check your internet connection and retry."
+                        Navigator.RouteStatus.QUOTA_CHECK_FAILED -> "Google navigation quota check failed. Check your Cloud project quota and billing."
+                        Navigator.RouteStatus.NO_ROUTE_FOUND -> "Google could not find a driving route to this destination."
+                        else -> "Google route unavailable ($result). Retry or choose another destination."
+                    })
+                }
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun startGuidance() {
+        val ready = navigator ?: return
+        if (!resumed || !hasFineLocation()) {
+            showFailure("Precise location permission is required to start guidance.")
+            return
+        }
+        if (!session.start()) return
+        try {
+            ready.setAudioGuidance(Navigator.AudioGuidance.VOICE_ALERTS_AND_GUIDANCE)
+            ready.startGuidance()
+            navigationView?.getMapAsync { map ->
+                if (session.phase == GoogleNavigationSession.Phase.GUIDING && GoogleNavigationLease.owns(lease)) {
+                    map.followMyLocation(GoogleMap.CameraPerspective.TILTED)
+                }
+            }
+            action.isEnabled = false
+            status.text = "Google guidance active · voice on"
+        } catch (_: RuntimeException) {
+            stopGuidance()
+            showFailure("Google guidance could not start. Check device location and retry.")
+        }
+    }
+
+    private fun registerListeners(ready: Navigator) {
+        arrivalListener = Navigator.ArrivalListener { event ->
+            runOnUiThread {
+                if (GoogleNavigationLease.owns(lease) && event.isFinalDestination && session.arrive()) {
+                    ready.stopGuidance()
+                    ready.clearDestinations()
+                    status.text = "Google reports arrival at the destination's road access point."
+                    action.text = "Retry"
+                    action.isEnabled = true
+                    stop.isEnabled = false
+                }
+            }
+        }.also { ready.addArrivalListener(it) }
+        routeListener = Navigator.RouteChangedListener {
+            runOnUiThread {
+                if (GoogleNavigationLease.owns(lease) && session.phase == GoogleNavigationSession.Phase.GUIDING) {
+                    status.text = "Google route updated · guidance active"
+                }
+            }
+        }.also { ready.addRouteChangedListener(it) }
+    }
+
+    private fun isCurrent(ticket: Long) = !isFinishing && !isDestroyed &&
+        GoogleNavigationLease.owns(lease) && session.accepts(ticket)
+
+    private fun showFailure(message: String) {
+        status.text = message
+        action.text = "Retry"
+        action.isEnabled = ownsLease
+        stop.isEnabled = false
+    }
+
+    private fun stopGuidance() {
+        session.stop()
+        if (GoogleNavigationLease.owns(lease)) navigator?.let {
+            it.stopGuidance()
+            it.clearDestinations()
+        }
+        action.text = "Calculate"
+        action.isEnabled = ownsLease
+        stop.isEnabled = false
+    }
+
+    private fun requestExit() {
+        if (session.phase == GoogleNavigationSession.Phase.GUIDING || session.phase == GoogleNavigationSession.Phase.PREPARING) {
+            AlertDialog.Builder(this).setTitle("End Google navigation?")
+                .setMessage("Return to Maps with Google guidance stopped. Your original journey stays paused.")
+                .setPositiveButton("End and return") { _, _ -> stopGuidance(); finish() }
+                .setNegativeButton("Continue", null).show()
+        } else finish()
+    }
+
+    private fun showLegalNotices() {
+        val names = assets.list("google-navigation").orEmpty()
+        val text = names.joinToString("\n\n") { name ->
+            assets.open("google-navigation/$name").bufferedReader().use { it.readText() }
+        }
+        val body = TextView(this).apply {
+            this.text = text
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+            setTextIsSelectable(true)
+        }
+        AlertDialog.Builder(this).setTitle("Google navigation legal notices")
+            .setView(ScrollView(this).apply { addView(body) }).setPositiveButton("Close", null).show()
+    }
+
+    override fun onStart() { super.onStart(); started = true; navigationView?.onStart() }
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        navigationView?.onResume()
+        if (resumePreparation) {
+            resumePreparation = false
+            prepareRoute()
+        } else if (!initialRequestMade && session.phase == GoogleNavigationSession.Phase.IDLE && ownsLease) {
+            initialRequestMade = true
+            prepareRoute()
+        }
+        else if (navigator != null && !hasFineLocation() && session.phase == GoogleNavigationSession.Phase.GUIDING) {
+            stopGuidance()
+            showFailure("Precise location permission was removed. Enable it before resuming.")
+        }
+    }
+    override fun onPause() { resumed = false; navigationView?.onPause(); super.onPause() }
+    override fun onStop() { started = false; navigationView?.onStop(); super.onStop() }
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        navigationView?.onConfigurationChanged(newConfig)
+    }
+    override fun onSaveInstanceState(outState: Bundle) {
+        val mapState = Bundle()
+        navigationView?.onSaveInstanceState(mapState)
+        outState.putBundle(MAP_STATE, mapState)
+        super.onSaveInstanceState(outState)
+    }
+    override fun onTrimMemory(level: Int) { super.onTrimMemory(level); navigationView?.onTrimMemory(level) }
+    override fun onDestroy() {
+        session.close()
+        if (GoogleNavigationLease.owns(lease)) {
+            navigator?.let { ready ->
+                arrivalListener?.let { ready.removeArrivalListener(it) }
+                routeListener?.let { ready.removeRouteChangedListener(it) }
+                ready.stopGuidance()
+                ready.clearDestinations()
+                ready.cleanup()
+            }
+        }
+        navigationView?.onDestroy()
+        navigationView = null
+        navigator = null
+        GoogleNavigationLease.release(lease)
+        super.onDestroy()
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val LATITUDE = "google_destination_latitude"
+        private const val LONGITUDE = "google_destination_longitude"
+        private const val TITLE = "google_destination_title"
+        private const val AVOID_TOLLS = "google_avoid_tolls"
+        private const val AVOID_HIGHWAYS = "google_avoid_highways"
+        private const val AVOID_FERRIES = "google_avoid_ferries"
+        private const val MAP_STATE = "google_map_state"
+
+        fun createIntent(context: Context, title: String, latitude: Double?, longitude: Double?,
+                         avoidTolls: Boolean, avoidHighways: Boolean, avoidFerries: Boolean): Intent? {
+            if (!GoogleNavigationSession.validDestination(latitude, longitude)) return null
+            return Intent(context, GoogleNavigationActivity::class.java)
+                .putExtra(TITLE, title).putExtra(LATITUDE, latitude!!).putExtra(LONGITUDE, longitude!!)
+                .putExtra(AVOID_TOLLS, avoidTolls).putExtra(AVOID_HIGHWAYS, avoidHighways).putExtra(AVOID_FERRIES, avoidFerries)
+        }
+    }
+}
