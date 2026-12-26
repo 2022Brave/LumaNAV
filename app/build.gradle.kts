@@ -23,6 +23,9 @@ android {
     applicationId = "com.lumanav.navigation"
     minSdk = 24
     targetSdk = 36
+    // Unit-test manifests do not receive the Secrets plugin's variant values.
+    // Real APK variants are overwritten by the plugin; CI verifies the result.
+    manifestPlaceholders["MAPS_API_KEY"] = "DEFAULT_API_KEY"
     val otaVersionCode = providers.environmentVariable("LUMANAV_VERSION_CODE").orNull?.toIntOrNull() ?: 1
     versionCode = otaVersionCode.coerceAtLeast(1)
     versionName = providers.environmentVariable("LUMANAV_VERSION_NAME").orNull
