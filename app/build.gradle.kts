@@ -1,4 +1,5 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import java.util.zip.ZipFile
 
 plugins {
   alias(libs.plugins.android.application)
@@ -65,6 +66,7 @@ android {
     }
   }
   compileOptions {
+    isCoreLibraryDesugaringEnabled = true
     sourceCompatibility = JavaVersion.VERSION_11
     targetCompatibility = JavaVersion.VERSION_11
   }
@@ -79,19 +81,51 @@ android {
   }
 }
 
-// Configure the Secrets Gradle Plugin to use .env and .env.example files
-// to match the convention used in Web projects.
+// Real keys are supplied locally or by CI and never checked in.
 secrets {
-  propertiesFileName = ".env"
-  defaultPropertiesFileName = ".env.example"
+  propertiesFileName = "secrets.properties"
+  defaultPropertiesFileName = "local.defaults.properties"
   ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
 
+// Package the exact vendor notices from the pinned SDK, rather than copying
+// notices from a different SDK version. Resolves only at task execution time.
+val navigationNotices by configurations.creating { isTransitive = false }
+dependencies {
+  navigationNotices("com.google.android.libraries.navigation:navigation:7.9.1@aar")
+}
+val generatedNavigationNotices = layout.buildDirectory.dir("generated/navigationNotices")
+val collectNavigationNotices = tasks.register("collectNavigationNotices") {
+  inputs.files(navigationNotices)
+  outputs.dir(generatedNavigationNotices)
+  doLast {
+    val destination = generatedNavigationNotices.get().dir("google-navigation").asFile
+    destination.deleteRecursively()
+    destination.mkdirs()
+    ZipFile(navigationNotices.singleFile).use { archive ->
+      val entries = archive.entries().asSequence().filter { !it.isDirectory }.toList()
+      val notices = entries.filter {
+        it.name.substringAfterLast('/').uppercase() in setOf("NOTICE", "NOTICE.TXT", "LICENSES.TXT", "LICENSE.TXT")
+      }
+      check(notices.isNotEmpty()) { "Navigation SDK attribution files missing from AAR; inspect vendor packaging before release." }
+      notices.forEachIndexed { index, entry ->
+        archive.getInputStream(entry).use { input ->
+          destination.resolve("${index}-${entry.name.substringAfterLast('/')}").outputStream().use { input.copyTo(it) }
+        }
+      }
+    }
+  }
+}
+android.sourceSets.getByName("main").assets.srcDir(generatedNavigationNotices)
+tasks.named("preBuild").configure { dependsOn(collectNavigationNotices) }
+
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {
+  coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
+  implementation("com.google.android.libraries.navigation:navigation:7.9.1")
   implementation(platform(libs.androidx.compose.bom))
   implementation(platform(libs.firebase.bom))
   // implementation(libs.accompanist.permissions)
@@ -156,3 +190,9 @@ dependencies {
   // "ksp"(libs.androidx.room.compiler)
   // "ksp"(libs.moshi.kotlin.codegen)
 }
+
+// Navigation SDK supplies its own Google map implementation.
+configurations.configureEach {
+  exclude(group = "com.google.android.gms", module = "play-services-maps")
+}
+

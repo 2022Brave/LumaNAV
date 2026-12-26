@@ -149,6 +149,7 @@ fun MapsScreen(
     onSelectMarker: (MapPlaceMarker) -> Unit,
     onSelectRoute: (String) -> Unit,
     onToggleNavigation: () -> Unit,
+    onStartGoogleNavigation: (DestinationCandidate) -> Unit = {},
     onToggleTraffic: () -> Unit,
     onToggleSatellite: () -> Unit,
     onMapFullscreenChanged: (Boolean) -> Unit = {},
@@ -227,6 +228,19 @@ fun MapsScreen(
     val activeMapStyle = mapStyles[mapStyleIndex]
     val accent = LocalAuvionyxPalette.current.accentPrimary
     val reducedMotion = LocalAuvionyxMotion.current.reducedMotion
+    val googleNavigationButton: @Composable (Modifier) -> Unit = { buttonModifier ->
+        val destination = mapsPulse.confirmedDestination
+        if (destination?.latitude != null && destination.longitude != null &&
+            !mapsPulse.isExternalGoogleMapsSyncActive) {
+            GlassActionButton(
+                label = "Google navigation",
+                onClick = { onStartGoogleNavigation(destination) },
+                icon = Icons.Outlined.Navigation,
+                accent = accent,
+                modifier = buttonModifier.testTag("maps_google_navigation")
+            )
+        }
+    }
     val locationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) {
@@ -240,6 +254,7 @@ fun MapsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            googleNavigationButton(Modifier.fillMaxWidth())
             if (!drivingRestricted && !mapsPulse.routeRequested && !mapsPulse.isNavigating) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { importGpx.launch(arrayOf("*/*")) }) { Text("Import GPX reference", color = accent) }
@@ -805,6 +820,7 @@ fun MapsScreen(
                 shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, accent.copy(alpha = 0.55f))
             ) { Text("EXIT FULLSCREEN", color = accent, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.labelSmall) }
+            googleNavigationButton(Modifier.align(Alignment.BottomStart).padding(14.dp))
         }
     } else if (isLandscapeWide) {
         Row(
@@ -851,6 +867,7 @@ fun MapsScreen(
         Box(modifier = modifier.fillMaxSize()) {
             mapSlot(Unit)
             if (mapFullscreen) {
+            googleNavigationButton(Modifier.align(Alignment.BottomCenter).padding(bottom = 70.dp))
             if (mapsPulse.isNavigating && !searchActive) {
                 GuidanceBanner(settings, telemetry, mapsPulse,
                     resolveCockpitDisplay(settings, telemetry, mapsPulse), true,
@@ -1034,3 +1051,4 @@ fun MapsScreen(
         }
     }
 }
+

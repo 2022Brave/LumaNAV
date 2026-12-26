@@ -16,6 +16,7 @@ on:
       - "*.gradle.kts"
       - "gradle.properties"
       - "settings.gradle.kts"
+      - "local.defaults.properties"
   pull_request:
     branches:
       - development
@@ -165,6 +166,27 @@ jobs:
           print(f"Validated {len(mesh['triangles'])} Blender triangles and GLB 2.0")
           PY
 
+      - name: Configure Google Navigation key
+        shell: bash
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+          EXTERNAL_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$MAPS_API_KEY" ]]; then
+            # Google API keys contain only these characters; reject line/property injection.
+            if [[ ! "$MAPS_API_KEY" =~ ^[A-Za-z0-9_-]+$ ]]; then
+              echo "::error::MAPS_API_KEY has an invalid format."
+              exit 1
+            fi
+            umask 077
+            printf 'MAPS_API_KEY=%s\n' "$MAPS_API_KEY" > secrets.properties
+            echo "Google Navigation key configured without logging its value."
+          elif [[ "$EXTERNAL_PR" != "true" ]]; then
+            echo "::error::Add the MAPS_API_KEY repository Actions secret before building this branch."
+            exit 1
+          fi
+
       - name: Compile debug APK
         shell: bash
         run: |
@@ -187,7 +209,7 @@ jobs:
           fi
           export LUMANAV_VERSION_NAME="$VERSION_NAME"
           echo "LUMANAV_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
-          ./gradlew --no-daemon :app:assembleDebug
+          ./gradlew --no-daemon --no-configuration-cache :app:assembleDebug
 
       - name: Verify APK signature and certificate fingerprint
         shell: bash
@@ -232,7 +254,31 @@ jobs:
           retention-days: 14
 
       - name: Run unit tests
-        run: ./gradlew --no-daemon :app:testDebugUnitTest
+        run: ./gradlew --no-daemon --no-configuration-cache :app:testDebugUnitTest
+
+      - name: Verify packaged Google Navigation configuration
+        shell: bash
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, subprocess, zipfile
+          key = os.environ.get("MAPS_API_KEY", "")
+          apk = "app/build/outputs/apk/debug/app-debug.apk"
+          if key:
+              aapt = str(pathlib.Path(os.environ["ANDROID_HOME"]) / "build-tools/36.0.0/aapt")
+              manifest = subprocess.run([aapt, "dump", "xmltree", apk, "AndroidManifest.xml"],
+                                        check=True, capture_output=True, text=True).stdout
+              assert 'com.google.android.geo.API_KEY' in manifest, "Missing Google API metadata"
+              assert key in manifest, "APK does not contain the injected Google Navigation key"
+          with zipfile.ZipFile(apk) as package:
+              assert not any(name.endswith("secrets.properties") for name in package.namelist())
+          print("Google Navigation configuration verified; key value withheld.")
+          PY
+
+      - name: Remove local Google key file
+        if: always()
+        run: rm -f secrets.properties
 
 
       # Publish every fully tested build from the active development branch.
@@ -306,3 +352,4 @@ jobs:
           path: app/build/reports/tests/testDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 14
+

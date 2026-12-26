@@ -570,6 +570,7 @@ private fun ModuleContentRouter(
     onMapsFullscreenChanged: (Boolean) -> Unit,
     onMusicChromeInteraction: () -> Unit,
 ) {
+    val context = LocalContext.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val mediaState by viewModel.mediaState.collectAsStateWithLifecycle()
     val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
@@ -626,6 +627,20 @@ private fun ModuleContentRouter(
                 onSelectMarker = { viewModel.selectMarker(it) },
                 onSelectRoute = { viewModel.selectRoute(it) },
                 onToggleNavigation = { viewModel.toggleNavigation() },
+                onStartGoogleNavigation = { destination ->
+                    val launch = com.example.navigation.google.GoogleNavigationActivity.createIntent(
+                        context, destination.name, destination.latitude, destination.longitude,
+                        settings.routingPreferences.avoidTolls,
+                        settings.routingPreferences.avoidHighways,
+                        settings.routingPreferences.avoidFerries
+                    )
+                    if (launch != null) {
+                        // Pause the native engine before Google acquires guidance ownership.
+                        // Return to Maps leaves the original journey paused for explicit resumption.
+                        if (mapsPulse.routeRequested || mapsPulse.isNavigating) viewModel.toggleNavigation()
+                        context.startActivity(launch)
+                    }
+                },
                 onToggleTraffic = { viewModel.setTrafficOverlay(!settings.showTrafficOverlay) },
                 onToggleSatellite = { viewModel.setSatelliteGrid(!settings.showSatelliteGrid) },
                 onMapFullscreenChanged = onMapsFullscreenChanged
@@ -798,3 +813,4 @@ private fun SmartphoneBottomNavBar(
     }
 }
 }
+
