@@ -1,5 +1,11 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 import java.util.zip.ZipFile
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.TaskAction
 
 plugins {
   alias(libs.plugins.android.application)
@@ -96,15 +102,15 @@ val navigationNotices by configurations.creating { isTransitive = false }
 dependencies {
   navigationNotices("com.google.android.libraries.navigation:navigation:7.9.1@aar")
 }
-val generatedNavigationNotices = layout.buildDirectory.dir("generated/navigationNotices")
-val collectNavigationNotices = tasks.register("collectNavigationNotices") {
-  inputs.files(navigationNotices)
-  outputs.dir(generatedNavigationNotices)
-  doLast {
-    val destination = generatedNavigationNotices.get().dir("google-navigation").asFile
+abstract class CollectNavigationNotices : DefaultTask() {
+  @get:InputFiles abstract val sdkArchives: ConfigurableFileCollection
+  @get:OutputDirectory abstract val outputDirectory: DirectoryProperty
+
+  @TaskAction fun collect() {
+    val destination = outputDirectory.get().dir("google-navigation").asFile
     destination.deleteRecursively()
     destination.mkdirs()
-    ZipFile(navigationNotices.singleFile).use { archive ->
+    ZipFile(sdkArchives.singleFile).use { archive ->
       val entries = archive.entries().asSequence().filter { !it.isDirectory }.toList()
       val notices = entries.filter {
         it.name.substringAfterLast('/').uppercase() in setOf("NOTICE", "NOTICE.TXT", "LICENSES.TXT", "LICENSE.TXT")
@@ -118,8 +124,13 @@ val collectNavigationNotices = tasks.register("collectNavigationNotices") {
     }
   }
 }
-android.sourceSets.getByName("main").assets.srcDir(generatedNavigationNotices)
-tasks.named("preBuild").configure { dependsOn(collectNavigationNotices) }
+val collectNavigationNotices = tasks.register<CollectNavigationNotices>("collectNavigationNotices") {
+  sdkArchives.from(navigationNotices)
+  outputDirectory.set(layout.buildDirectory.dir("generated/navigationNotices"))
+}
+androidComponents.onVariants { variant ->
+  variant.sources.assets?.addGeneratedSourceDirectory(collectNavigationNotices) { it.outputDirectory }
+}
 
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
