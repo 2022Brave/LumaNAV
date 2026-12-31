@@ -657,9 +657,7 @@ private fun ModuleContentRouter(
                         settings.routingPreferences.avoidFerries
                     )
                     if (launch != null) {
-                        // Pause the native engine before Google acquires guidance ownership.
-                        // Return to Maps leaves the original journey paused for explicit resumption.
-                        if (mapsPulse.routeRequested || mapsPulse.isNavigating) viewModel.toggleNavigation()
+                        // The SDK Activity pauses native guidance only after acquiring its lease.
                         context.startActivity(launch)
                     }
                 },

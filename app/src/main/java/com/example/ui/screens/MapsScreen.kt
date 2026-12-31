@@ -228,9 +228,36 @@ fun MapsScreen(
     val activeMapStyle = mapStyles[mapStyleIndex]
     val accent = LocalAuvionyxPalette.current.accentPrimary
     val reducedMotion = LocalAuvionyxMotion.current.reducedMotion
+    val googleSessionActive by com.example.navigation.google.GoogleNavigationLease.active.collectAsState()
+    val recoveredGoogleTrip = remember(context, googleSessionActive) {
+        if (googleSessionActive) null else com.example.navigation.google.GoogleTripRecovery(context).read()
+    }
     val googleNavigationButton: @Composable (Modifier) -> Unit = { buttonModifier ->
         val destination = mapsPulse.confirmedDestination
-        if (destination?.latitude != null && destination.longitude != null &&
+        val recovered = recoveredGoogleTrip?.takeIf {
+            it.isValid(System.currentTimeMillis()) &&
+                (destination == null || (destination.latitude == it.latitude && destination.longitude == it.longitude))
+        }
+        if (googleSessionActive) {
+            GlassActionButton(
+                label = "Return to Google navigation",
+                onClick = { context.startActivity(com.example.navigation.google.GoogleNavigationActivity.returnToActiveIntent(context)) },
+                icon = Icons.Outlined.Navigation, accent = accent,
+                modifier = buttonModifier.testTag("maps_google_navigation_active")
+            )
+        } else if (recovered != null && !mapsPulse.isExternalGoogleMapsSyncActive && !drivingRestricted) {
+            GlassActionButton(
+                label = "Recalculate saved Google trip",
+                onClick = {
+                    if (recovered.isValid(System.currentTimeMillis())) {
+                        com.example.navigation.google.GoogleNavigationActivity.recoveryIntent(context, recovered)
+                            ?.let { context.startActivity(it) }
+                    }
+                },
+                icon = Icons.Outlined.Navigation, accent = accent,
+                modifier = buttonModifier.testTag("maps_google_navigation_recovery")
+            )
+        } else if (destination?.latitude != null && destination.longitude != null &&
             !mapsPulse.isExternalGoogleMapsSyncActive) {
             GlassActionButton(
                 label = "Google navigation",

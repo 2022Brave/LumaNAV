@@ -379,7 +379,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
                 map.isNavigating && !map.isExternalGoogleMapsSyncActive })
     }
 
-    internal fun canSearchFromHost(): Boolean = stoppedWithTrustedFix(SystemClock.elapsedRealtime())
+    internal fun canSearchFromHost(): Boolean = com.example.navigation.google.GoogleNavigationLease.isUnowned() &&
+        stoppedWithTrustedFix(SystemClock.elapsedRealtime())
 
     /** Separate read-only host lookup. Does not auto-confirm a single match or change phone route. */
     internal suspend fun searchFromHost(query: String): List<DestinationCandidate> {
@@ -555,6 +556,8 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun applyGoogleMapsLiveNavigation(liveNav: GoogleMapsLiveNavigation?) {
+        // Embedded SDK owns guidance, not the notification-derived external bridge.
+        if (!com.example.navigation.google.GoogleNavigationLease.isUnowned()) return
         val currentRoute = _mapsPulse.value
         // Explicit third-party turn notifications take precedence over native guidance.
         // A summary-only notification cannot interrupt a native journey. The stored
@@ -1318,6 +1321,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun selectRoute(routeId: String) {
+        if (!com.example.navigation.google.GoogleNavigationLease.isUnowned()) return
         val state = _mapsPulse.value
         if (state.isExternalGoogleMapsSyncActive || state.hasArrived || !state.isNavigating ||
             routeJob?.isActive == true || state.routes.none { it.id == routeId && !it.isSelected }) return
@@ -1358,7 +1362,36 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         cancelDestinationLookup()
     }
 
+    /** Idempotent hand-off: no toggle, no stale route or manoeuvre, no implicit resumption. */
+    internal fun pauseNativeGuidance() {
+        if (_mapsPulse.value.isExternalGoogleMapsSyncActive) {
+            externalSyncLossJob?.cancel()
+            externalSyncLossJob = null
+            finishExternalNavigation()
+        }
+        val state = _mapsPulse.value
+        if (!state.routeRequested && !state.isNavigating) return
+        clearRouteOffer()
+        cancelDestinationLookup()
+        routeJob?.cancel()
+        routeJob = null
+        retryExistingRoute = false
+        offRouteGuard.reset()
+        navigationProgress = null
+        preparedRoute = null
+        clearRoadLimits()
+        _mapsPulse.update { it.copy(isNavigating = false, routeRequested = false,
+            routeOffline = false, routePolylineGeo = emptyList(), routeProgressFraction = 0.0,
+            routes = emptyList(), navigationSourceLabel = "Guidance paused") }
+        _telemetry.update { it.copy(nextTurnDistanceLabel = "--", nextTurnRoad = "",
+            nextTurnInstruction = "Guidance paused", nextTurnLanes = emptyList(),
+            remainingDistanceKm = 0f, remainingMinutes = 0, etaTimeLabel = "--:--",
+            journeyProgress = 0f) }
+        saveJourney(JourneyPhase.PAUSED)
+    }
+
     fun toggleNavigation() {
+        if (!com.example.navigation.google.GoogleNavigationLease.isUnowned()) return
         val state = _mapsPulse.value
         if (state.isExternalGoogleMapsSyncActive) return
         if (state.hasArrived) {
@@ -1367,15 +1400,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
         }
         val destination = state.confirmedDestination ?: return
         if (state.isNavigating || state.routeRequested) {
-            clearRouteOffer()
-            routeJob?.cancel()
-            routeJob = null
-            retryExistingRoute = false
-            offRouteGuard.reset()
-            navigationProgress?.invalidateFix()
-            _mapsPulse.update { it.copy(isNavigating = false, routeRequested = false, routeOffline = false, navigationSourceLabel = "Guidance paused") }
-            _telemetry.update { it.copy(nextTurnLanes = emptyList()) }
-            saveJourney(JourneyPhase.PAUSED)
+            pauseNativeGuidance()
         } else {
             routeRetry.reset()
             retryExistingRoute = false
@@ -1418,6 +1443,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun confirmDestinationCandidate(candidate: DestinationCandidate) {
+        if (!com.example.navigation.google.GoogleNavigationLease.isUnowned()) return
         if (!JourneyCheckpoint.isValidDestination(candidate)) return
         cancelDestinationLookup()
         clearRouteOffer()
@@ -1503,6 +1529,7 @@ class AuvionyxViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun computeOsrmRouteToDestination(candidate: DestinationCandidate) {
+        if (!com.example.navigation.google.GoogleNavigationLease.isUnowned()) return
         val endLat = candidate.latitude
         val endLon = candidate.longitude
         if (endLat == null || endLon == null) {

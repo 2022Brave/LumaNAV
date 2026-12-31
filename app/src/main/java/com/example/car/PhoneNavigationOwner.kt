@@ -50,6 +50,8 @@ internal object PhoneNavigationOwner : ViewModelStoreOwner {
     }
     fun confirm(candidate: com.example.data.model.DestinationCandidate): Boolean =
         locationAuthorized() && owner?.confirmFromHost(candidate) == true
+    /** Called only after the SDK Activity has successfully acquired its guidance lease. */
+    fun pauseForGoogleNavigation() { owner?.pauseNativeGuidance() }
     fun stopNative() {
         val vm = owner ?: return
         val state = vm.mapsPulse.value

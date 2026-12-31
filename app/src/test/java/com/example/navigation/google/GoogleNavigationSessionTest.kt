@@ -58,6 +58,40 @@ class GoogleNavigationSessionTest {
         assertNull(session.begin())
     }
 
+    @Test fun lateFailureCannotInvalidateReadyOrGuidingRoute() {
+        val session = GoogleNavigationSession()
+        val ticket = session.begin()!!
+        assertTrue(session.routeReady(ticket))
+        assertFalse(session.acceptsPreparation(ticket))
+        assertFalse(session.fail(ticket))
+        assertNull(session.begin())
+        assertTrue(session.start())
+        assertFalse(session.fail(ticket))
+        assertEquals(GoogleNavigationSession.Phase.GUIDING, session.phase)
+    }
+
+    @Test fun timedOutRequestRejectsEveryCallbackBeforeRetry() {
+        val session = GoogleNavigationSession()
+        val ticket = session.begin()!!
+        assertTrue(session.fail(ticket))
+        assertFalse(session.accepts(ticket))
+        assertFalse(session.fail(ticket))
+        assertFalse(session.routeReady(ticket))
+        assertFalse(session.start())
+        assertNotNull(session.begin())
+    }
+
+    @Test fun recoveryInputRejectsExpiredFutureInvalidAndOversizeData() {
+        val now = 1_800_000_000_000L
+        val input = GoogleTripInput("Destination", 28.0, 77.0, true, false, false, now)
+        assertTrue(input.isValid(now))
+        assertTrue(input.copy(savedAt = now - GoogleTripInput.MAX_AGE_MS).isValid(now))
+        assertFalse(input.copy(savedAt = now - GoogleTripInput.MAX_AGE_MS - 1).isValid(now))
+        assertFalse(input.copy(savedAt = now + 1).isValid(now))
+        assertFalse(input.copy(latitude = Double.NaN).isValid(now))
+        assertFalse(input.copy(title = "x".repeat(513)).isValid(now))
+    }
+
     @Test fun rejectMissingNonFiniteAndOutOfRangeCoordinates() {
         assertFalse(GoogleNavigationSession.validDestination(null, 77.0))
         assertFalse(GoogleNavigationSession.validDestination(28.0, null))
@@ -74,11 +108,14 @@ class GoogleNavigationSessionTest {
         val current = Any()
         try {
             assertTrue(GoogleNavigationLease.acquire(previous))
+            assertTrue(GoogleNavigationLease.active.value)
             assertFalse(GoogleNavigationLease.acquire(current))
             GoogleNavigationLease.release(previous)
+            assertFalse(GoogleNavigationLease.active.value)
             assertTrue(GoogleNavigationLease.acquire(current))
             GoogleNavigationLease.release(previous)
             assertTrue(GoogleNavigationLease.owns(current))
+            assertTrue(GoogleNavigationLease.active.value)
         } finally {
             GoogleNavigationLease.release(previous)
             GoogleNavigationLease.release(current)
