@@ -422,37 +422,29 @@ fun SettingsScreen(
         item {
             ExpandableGlassPanel(
                 title = "Optional Car Launcher",
-                subtitle = "Optional Android Home launcher integration",
+                subtitle = "Home preview and Android launcher selection",
                 expanded = launcherSyncExpanded,
                 onToggle = { launcherSyncExpanded = !launcherSyncExpanded }
             ) {
-                Surface(
-                    color = IceBlue.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, IceBlue.copy(alpha = 0.4f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "Native Requirement Note: Replacing the Android Home Launcher requires declaring CATEGORY_HOME / ROLE_HOME in AndroidManifest & user selection in Android System Settings. ",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = IceBlue,
-                        modifier = Modifier.padding(10.dp)
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                SettingsToggleRow(
-                    title = "Optional Car Home Launcher Mode",
-                    subtitle = "Remain optional; boot directly into LumaNAV Drive when enabled",
-                    checked = settings.optionalCarLauncherEnabled,
-                    testTag = "settings_launcher_toggle",
-                    onCheckedChange = onSetOptionalLauncher
+                Text(
+                    "Preview LumaNAV Home without replacing your launcher. To change the default, use Android's Home settings while parked.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
                 )
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = {
-                        runCatching {
-                            context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
-                        }
+                        com.example.launcher.LumaHomeActivity.openPreview(context)
+                    },
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(Icons.Outlined.Home, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Open LumaNAV Home")
+                }
+                Button(
+                    onClick = {
+                        com.example.launcher.LumaHomeActivity.openHomeSettings(context)
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = GlassWhite.copy(alpha = 0.12f),
@@ -460,9 +452,7 @@ fun SettingsScreen(
                     ),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Icon(Icons.Outlined.Home, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Open Android Default Home Settings")
+                    Text("Choose or restore default Home")
                 }
 
 

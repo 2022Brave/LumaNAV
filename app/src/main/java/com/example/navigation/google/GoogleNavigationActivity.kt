@@ -9,6 +9,8 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -55,6 +57,20 @@ class GoogleNavigationActivity : ComponentActivity() {
     private var longitude = Double.NaN
     private var arrivalListener: Navigator.ArrivalListener? = null
     private var routeListener: Navigator.RouteChangedListener? = null
+    private val validation by lazy { GoogleValidationMonitor(this) }
+    private val validationHandler = Handler(Looper.getMainLooper())
+    private var validationDialog: AlertDialog? = null
+    private var validationText: TextView? = null
+    private var mapLoaded = false
+    private var mapReady = false
+    private var disclosureDialog: AlertDialog? = null
+    private val validationTick = object : Runnable {
+        override fun run() {
+            if (!resumed || validationDialog?.isShowing != true) return
+            updateValidationText()
+            validationHandler.postDelayed(this, 1000L)
+        }
+    }
 
     private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         permissionRequestInFlight = false
@@ -144,9 +160,9 @@ class GoogleNavigationActivity : ComponentActivity() {
             setOnClickListener { requestExit() }
         }, LinearLayout.LayoutParams(0, dp(52), 1f))
         buttons.addView(Button(this).apply {
-            text = "Legal"
-            contentDescription = "Google navigation legal notices"
-            setOnClickListener { showLegalNotices() }
+            text = "Checks"
+            contentDescription = "Check Google map and GPS status"
+            setOnClickListener { showValidation() }
         }, LinearLayout.LayoutParams(0, dp(52), 1f))
         root.addView(buttons)
         setContentView(root)
@@ -158,6 +174,16 @@ class GoogleNavigationActivity : ComponentActivity() {
 
     private fun prepareRoute() {
         if (!resumed || !ownsLease || permissionRequestInFlight || !GoogleNavigationSession.validDestination(latitude, longitude)) return
+        if (!GoogleNavigationDisclosure.acknowledged(this)) {
+            if (disclosureDialog?.isShowing != true) {
+                disclosureDialog = GoogleNavigationDisclosure.showIfNeeded(this) {
+                    disclosureDialog = null
+                    resumePreparation = true
+                    if (resumed) { resumePreparation = false; prepareRoute() }
+                }
+            }
+            return
+        }
         if (BuildConfig.MAPS_API_KEY.isBlank() || BuildConfig.MAPS_API_KEY == "DEFAULT_API_KEY") {
             showFailure("Google navigation is not configured in this build. Install a build with the Navigation key.")
             return
@@ -196,6 +222,22 @@ class GoogleNavigationActivity : ComponentActivity() {
                 savedMapState = null
                 if (started) view.onStart()
                 if (resumed) view.onResume()
+                // Diagnostics are best-effort and must never abort route preparation.
+                runCatching {
+                    view.getMapAsync { map ->
+                        if (navigationView === view && !isDestroyed && !isFinishing) {
+                            mapReady = true
+                            runCatching {
+                                map.setOnMapLoadedCallback {
+                                    if (navigationView === view && !isDestroyed && !isFinishing) {
+                                        mapLoaded = true
+                                        updateValidationText()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
             val existing = navigator
             if (existing != null) calculateRoute(existing, ticket)
@@ -348,6 +390,62 @@ class GoogleNavigationActivity : ComponentActivity() {
         } else finish()
     }
 
+    private fun updateValidationText() {
+        val route = when (session.phase) {
+            GoogleNavigationSession.Phase.READY -> "Route ready"
+            GoogleNavigationSession.Phase.GUIDING -> "Guidance active"
+            GoogleNavigationSession.Phase.ARRIVED -> "Arrival reported"
+            GoogleNavigationSession.Phase.PREPARING -> "Preparing route"
+            GoogleNavigationSession.Phase.FAILED -> "Route failed"
+            else -> session.phase.name.lowercase()
+        }
+        val mapState = when {
+            mapLoaded -> "Loaded callback received during this screen"
+            mapReady -> "Map object ready; complete rendering not yet confirmed"
+            else -> "Not yet confirmed"
+        }
+        val gms = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(this)
+        val configured = BuildConfig.MAPS_API_KEY.isNotBlank() && BuildConfig.MAPS_API_KEY != "DEFAULT_API_KEY"
+        validationText?.text = "Build key: ${if (configured) "Configured (authorization not implied)" else "Missing or placeholder"}\n" +
+            "Google Play services: ${if (gms == ConnectionResult.SUCCESS) "Available" else "Unavailable (code $gms)"}\n\n" +
+            "Google map rendering: $mapState\n\n" +
+            "Android GPS: ${validation.describe()}\n\n" +
+            "Destination: ${if (GoogleNavigationSession.validDestination(latitude, longitude)) "Valid coordinates" else "Invalid"}\n" +
+            "Search source: existing LumaNAV search or saved place (Google Places is not connected).\n\n" +
+            "Google route: $route\n" +
+            "Screen status: ${status.text}\n\n" +
+            "These checks do not confirm Google SDK GPS accuracy or commercial eligibility."
+    }
+
+    private fun showValidation() {
+        if (session.phase == GoogleNavigationSession.Phase.GUIDING) {
+            android.widget.Toast.makeText(this, "Open checks after ending guidance, while parked.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (validationDialog?.isShowing == true) return
+        val body = TextView(this).apply {
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        validationText = body
+        val dialog = AlertDialog.Builder(this).setTitle("Navigation checks")
+            .setView(ScrollView(this).apply { addView(body) })
+            .setNeutralButton("Legal notices") { _, _ -> showLegalNotices() }
+            .setPositiveButton("Close", null).create()
+        validationDialog = dialog
+        dialog.setOnDismissListener {
+            validationHandler.removeCallbacks(validationTick)
+            validation.stop()
+            validationText = null
+            validationDialog = null
+        }
+        dialog.show()
+        if (resumed) {
+            validation.start()
+            validationHandler.removeCallbacks(validationTick)
+            validationTick.run()
+        }
+    }
+
     private fun showLegalNotices() {
         val names = assets.list("google-navigation").orEmpty()
         val text = names.joinToString("\n\n") { name ->
@@ -367,6 +465,11 @@ class GoogleNavigationActivity : ComponentActivity() {
         super.onResume()
         resumed = true
         navigationView?.onResume()
+        if (validationDialog?.isShowing == true) {
+            validation.start()
+            validationHandler.removeCallbacks(validationTick)
+            validationTick.run()
+        }
         if (resumePreparation) {
             resumePreparation = false
             prepareRoute()
@@ -379,7 +482,13 @@ class GoogleNavigationActivity : ComponentActivity() {
             showFailure("Precise location permission was removed. Enable it before resuming.")
         }
     }
-    override fun onPause() { resumed = false; navigationView?.onPause(); super.onPause() }
+    override fun onPause() {
+        resumed = false
+        validationHandler.removeCallbacks(validationTick)
+        validation.stop()
+        navigationView?.onPause()
+        super.onPause()
+    }
     override fun onStop() { started = false; navigationView?.onStop(); super.onStop() }
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -393,6 +502,10 @@ class GoogleNavigationActivity : ComponentActivity() {
     }
     override fun onTrimMemory(level: Int) { super.onTrimMemory(level); navigationView?.onTrimMemory(level) }
     override fun onDestroy() {
+        disclosureDialog?.dismiss()
+        validationDialog?.dismiss()
+        validationHandler.removeCallbacks(validationTick)
+        validation.stop()
         session.close()
         if (GoogleNavigationLease.owns(lease)) {
             navigator?.let { ready ->
