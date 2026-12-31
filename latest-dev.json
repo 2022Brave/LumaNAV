@@ -1,9 +1,9 @@
 {
-  "versionCode": 179869297,
-  "versionName": "3.5.3",
-  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-52904758429/LumaNAV-dev-3.5.3.apk",
-  "notes": "# What's New in This Update\n\n- Add read-only Bluetooth Classic OBD-II reader probe (v3.5.3)\n\n- Add LumaNAV Home and parked navigation diagnostics (v3.5.2)\n\n- Adapt Drive to head units and tablets (v3.5.1)\n\n- Add Google Navigation SDK routing test experience (v3.5.0) (#102)\n* Add opt-in Google Navigation SDK route experience and secure CI key injection (v3.5.0)\n\n* Register generated SDK notices through Android variant sources\n\n* Provide a nonfunctional API placeholder for unit-test manifests\n- Validate complete provider routes and distinguish road endpoint arrival (v3.4.15) (#100)\n* Validate complete provider routes and distinguish road endpoint arrival (v3.4.15)\n\n* Use strict route decoding for Valhalla road attributes\n- Recover degraded notification snapshots and reject ambiguous guidance (v3.4.14) (#99)\n\n- Recover Android Auto host surfaces and isolate session callbacks (v3.4.13) (#98)\n\n- Guard tight route folds and direction evidence near junctions (v3.4.12) (#97)\n\n- Guard GPS provider transitions and recover cached network fixes (v3.4.11) (#96)\n\n- Support Palm Bay API 28 GPS and adaptive device workload (v3.4.10)",
-  "commit": "f040b71af0104ffc6709a7c211ed7a3559e6f8f2",
+  "versionCode": 179873215,
+  "versionName": "3.5.4",
+  "apkUrl": "https://github.com/2022Brave/LumaNAV/releases/download/dev-52993742216/LumaNAV-dev-3.5.4.apk",
+  "notes": "# What's New in This Update\n\n- v3.5.4: Google guidance ownership, explicit recovery and design authenticity\nCI #890 verified signed APK and regression tests; preserves provider surfaces pending native integration.\n- Add read-only Bluetooth Classic OBD-II reader probe (v3.5.3)\n\n- Add LumaNAV Home and parked navigation diagnostics (v3.5.2)\n\n- Adapt Drive to head units and tablets (v3.5.1)\n\n- Add Google Navigation SDK routing test experience (v3.5.0) (#102)\n* Add opt-in Google Navigation SDK route experience and secure CI key injection (v3.5.0)\n\n* Register generated SDK notices through Android variant sources\n\n* Provide a nonfunctional API placeholder for unit-test manifests\n- Validate complete provider routes and distinguish road endpoint arrival (v3.4.15) (#100)\n* Validate complete provider routes and distinguish road endpoint arrival (v3.4.15)\n\n* Use strict route decoding for Valhalla road attributes\n- Recover degraded notification snapshots and reject ambiguous guidance (v3.4.14) (#99)\n\n- Recover Android Auto host surfaces and isolate session callbacks (v3.4.13) (#98)\n\n- Guard tight route folds and direction evidence near junctions (v3.4.12) (#97)\n\n- Guard GPS provider transitions and recover cached network fixes (v3.4.11) (#96)",
+  "commit": "6a3af4c45f5318acad8a9527bf6b47d3bb14d693",
   "channel": "development",
-  "buildNumber": "889"
+  "buildNumber": "891"
 }
