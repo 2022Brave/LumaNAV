@@ -3,7 +3,7 @@ package com.example.core.performance
 import kotlin.math.roundToInt
 
 enum class PerformanceProfile(val label: String, val description: String) {
-    ADAPTIVE("Intelligent adaptive", "High refresh at the current resolution; independent map FPS budget, reduced workload in AOD, battery saver or heat."),
+    ADAPTIVE("Intelligent adaptive", "High refresh at the current resolution when cool; workload adapts to heat, memory and power."),
     MAXIMUM("Maximum performance", "Request the fastest available display mode, preferring more pixels at equal refresh."),
     BALANCED("Balanced", "Prefer up to 60 Hz for sustained journeys."),
     EFFICIENCY("Efficiency", "Prefer up to 60 Hz, cap map rendering at 30 FPS and reduce motion.");
@@ -77,6 +77,7 @@ object DisplayPerformancePolicy {
             thermalStatus >= 4 -> 20
             lowWorkload -> 30
             maximum -> Int.MAX_VALUE
+            profile == PerformanceProfile.ADAPTIVE && thermalStatus in 0..1 && !systemReducedMotion -> 120
             else -> 60
         }
         val mapFps = minOf(selected.hz.roundToInt().coerceAtLeast(1), mapBudget)

@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.core.cockpit.AdaptiveDashboardLayout
 import com.example.core.cockpit.LocalCockpitAdaptation
 import com.example.core.cockpit.ProjectionGuidancePolicy
 import com.example.core.performance.LocalDisplayPerformance
@@ -74,6 +75,7 @@ internal fun DriveLayoutGallery(
         mapSlot(wide to (dock + if (showMedia) 104 else 12))
         BoxWithConstraints(Modifier.fillMaxSize().displayCutoutPadding().statusBarsPadding()
             .navigationBarsPadding().padding(bottom = dock.dp).padding(8.dp)) {
+            val expandedWindow = AdaptiveDashboardLayout.isExpanded(maxWidth.value, maxHeight.value)
             val compact = maxHeight < 340.dp || maxWidth < 340.dp
             val canExpandMedia = !restricted && !compact && !mapsPulse.isNavigating
             val expanded = canExpandMedia && mediaExpanded
@@ -83,7 +85,10 @@ internal fun DriveLayoutGallery(
                 label = "driveMedia"
             )
             val size = if (compact) 74.dp else 92.dp
-            GalleryPanel(Modifier.align(Alignment.TopStart).width(size)
+            // On a large window, keep the central map clear and distribute controls
+            // across opposite corners. Compact head units retain the existing layout.
+            val speedAlignment = if (expandedWindow) Alignment.BottomEnd else Alignment.TopStart
+            GalleryPanel(Modifier.align(speedAlignment).width(size)
                 .height(size + if (resolved.speedLimitDisplay != null) 20.dp else 0.dp)
                 .lumaContinuityChrome(continuity, wide), glass = true, radius = 18.dp) {
                 GallerySpeed(resolved, telemetry, liveSpeed, speedAccent,
@@ -92,14 +97,16 @@ internal fun DriveLayoutGallery(
             }
             GuidanceBanner(settings, telemetry, mapsPulse, resolved, compact,
                 { onSelectModule(AuvionyxModule.MAPS) },
-                Modifier.align(Alignment.TopStart).padding(start = size + 6.dp, end = 52.dp)
-                    .widthIn(max = 380.dp).lumaContinuityChrome(continuity, wide))
+                (if (expandedWindow) Modifier.align(Alignment.TopStart).widthIn(max = 480.dp)
+                 else Modifier.align(Alignment.TopStart).padding(start = size + 6.dp, end = 52.dp)
+                    .widthIn(max = 380.dp)).lumaContinuityChrome(continuity, wide))
             if (showMedia) DriveMediaIsland(
                 state = mediaState, accent = ElectricCyan, expanded = expanded,
                 canExpand = canExpandMedia, onExpand = { mediaExpanded = !mediaExpanded },
                 onOpenMusic = { onSelectModule(AuvionyxModule.MUSIC) },
                 onPrevious = onPrevious, onPlayPause = onPlayPause, onNext = onNext,
-                modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = 410.dp).fillMaxWidth().height(mediaHeight)
+                modifier = Modifier.align(if (expandedWindow) Alignment.BottomStart else Alignment.BottomCenter)
+                    .widthIn(max = if (expandedWindow) 440.dp else 410.dp).fillMaxWidth().height(mediaHeight)
             )
         }
     }

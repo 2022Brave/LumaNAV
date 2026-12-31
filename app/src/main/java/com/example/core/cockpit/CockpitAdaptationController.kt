@@ -50,7 +50,7 @@ fun rememberCockpitAdaptation(autoLight: Boolean, focus: Boolean, fresh: Boolean
         }
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-            val sensor = if (autoLight) manager?.getDefaultSensor(Sensor.TYPE_LIGHT) else null
+            val sensor = if (autoLight) runCatching { manager?.getDefaultSensor(Sensor.TYPE_LIGHT) }.getOrNull() else null
             var lux: Float? = null
             val listener = object : SensorEventListener {
                 override fun onSensorChanged(event: SensorEvent) { lux = event.values.firstOrNull()?.takeIf { it.isFinite() && it >= 0f } }
@@ -68,7 +68,7 @@ fun rememberCockpitAdaptation(autoLight: Boolean, focus: Boolean, fresh: Boolean
                     delay(1_000L)
                 }
             } finally {
-                if (registered) manager?.unregisterListener(listener)
+                if (registered) runCatching { manager?.unregisterListener(listener) }
                 // A foreground gap must not count as confirmed stationary time.
                 drivingPolicy.update(focus, false, 0, SystemClock.elapsedRealtime())
             }
