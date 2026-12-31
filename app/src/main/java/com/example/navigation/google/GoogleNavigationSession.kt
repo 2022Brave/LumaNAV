@@ -1,5 +1,8 @@
 package com.example.navigation.google
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
 /** Main-thread request ownership: late SDK callbacks must not restart a stopped trip. */
 internal class GoogleNavigationSession {
     enum class Phase { IDLE, PREPARING, READY, GUIDING, ARRIVED, FAILED, STOPPED, CLOSED }
@@ -8,15 +11,17 @@ internal class GoogleNavigationSession {
     private var generation = 0L
 
     fun begin(): Long? {
-        if (phase == Phase.CLOSED || phase == Phase.GUIDING || phase == Phase.PREPARING) return null
+        if (phase == Phase.CLOSED || phase == Phase.GUIDING || phase == Phase.PREPARING || phase == Phase.READY) return null
         phase = Phase.PREPARING
         return ++generation
     }
 
     fun accepts(ticket: Long) = phase != Phase.CLOSED && ticket == generation
 
+    fun acceptsPreparation(ticket: Long) = accepts(ticket) && phase == Phase.PREPARING
+
     fun routeReady(ticket: Long): Boolean {
-        if (!accepts(ticket) || phase != Phase.PREPARING) return false
+        if (!acceptsPreparation(ticket)) return false
         phase = Phase.READY
         return true
     }
@@ -28,7 +33,8 @@ internal class GoogleNavigationSession {
     }
 
     fun fail(ticket: Long): Boolean {
-        if (!accepts(ticket)) return false
+        if (!acceptsPreparation(ticket)) return false
+        ++generation
         phase = Phase.FAILED
         return true
     }
@@ -60,12 +66,20 @@ internal class GoogleNavigationSession {
 /** Holds only an opaque token, never an Activity. Navigator is a process singleton. */
 internal object GoogleNavigationLease {
     private var owner: Any? = null
+    private val _active = MutableStateFlow(false)
+    val active = _active.asStateFlow()
     fun acquire(token: Any): Boolean {
         if (owner != null && owner !== token) return false
         owner = token
+        _active.value = true
         return true
     }
     fun owns(token: Any) = owner === token
     fun isUnowned() = owner == null
-    fun release(token: Any) { if (owner === token) owner = null }
+    fun release(token: Any) {
+        if (owner === token) {
+            owner = null
+            _active.value = false
+        }
+    }
 }
