@@ -33,7 +33,46 @@ private fun longitudeDelta(delta: Double) = ((delta + 540.0) % 360.0) - 180.0
  * crossings rather than jumping to a distant part of the journey. Still return
  * the global match if the local corridor is not close to the GPS observation.
  */
-class PreparedRoute internal constructor(private val route: List<Pair<Double, Double>>) {
+class PreparedRoute internal constructor(private val route: List<Pair<Double, Double>>,
+    private val pruneGlobalSearch: Boolean = true) {
+    /** Route-order blocks bound the same local-plane geometry used by candidateAt.
+     * They accelerate the global fallback without dropping any plausible candidate. */
+    private data class SegmentBlock(val start: Int, val endExclusive: Int,
+        val minLat: Double, val maxLat: Double, val minLon: Double, val maxLon: Double) {
+        fun lowerBoundMeters(latitude: Double, longitude: Double, cosLat: Double): Double {
+            val dy = when {
+                latitude < minLat -> minLat - latitude
+                latitude > maxLat -> latitude - maxLat
+                else -> 0.0
+            }
+            // A block crossing the date line (or spanning a hemisphere) uses
+            // latitude only. For ordinary blocks, circular longitude distance
+            // to the bounding interval is a conservative lower bound even when
+            // the observation wraps at +/-180 degrees.
+            val dx = when {
+                maxLon - minLon >= 180.0 || longitude in minLon..maxLon -> 0.0
+                else -> minOf(abs(longitudeDelta(minLon - longitude)),
+                    abs(longitudeDelta(maxLon - longitude))) * cosLat
+            }
+            return Math.toRadians(sqrt(dx * dx + dy * dy)) * 6_371_000.0
+        }
+    }
+    private val blocks: List<SegmentBlock> = if (!pruneGlobalSearch || route.lastIndex < 64)
+        emptyList() else buildList {
+        for (start in 0 until route.lastIndex step 32) {
+            val endExclusive = minOf(start + 32, route.lastIndex)
+            var minLat = route[start].first
+            var maxLat = minLat
+            var minLon = route[start].second
+            var maxLon = minLon
+            for (vertex in start + 1..endExclusive) {
+                val (lat, lon) = route[vertex]
+                minLat = minOf(minLat, lat); maxLat = maxOf(maxLat, lat)
+                minLon = minOf(minLon, lon); maxLon = maxOf(maxLon, lon)
+            }
+            add(SegmentBlock(start, endExclusive, minLat, maxLat, minLon, maxLon))
+        }
+    }
     private val cumulative = DoubleArray(route.size)
     private val segmentLatRadians = DoubleArray(route.size - 1)
     private val segmentLonRadians = DoubleArray(route.size - 1)
@@ -160,12 +199,12 @@ class PreparedRoute internal constructor(private val route: List<Pair<Double, Do
         }
         var best: RouteMatch? = null
         var local: RouteMatch? = null
+        // Direction is only a tie-breaker for nearby plausible segments;
+        // it cannot hide the actual geometric distance from the route.
+        fun score(m: RouteMatch): Double = m.distanceToRouteMeters +
+            (m.headingErrorDegrees?.let { (it / 90.0).coerceIn(0.0, 2.0) * 5.0 } ?: 0.0)
         fun better(candidate: RouteMatch, old: RouteMatch?): Boolean {
             if (old == null) return true
-            // Direction is only a tie-breaker for nearby plausible segments;
-            // it cannot hide the actual geometric distance from the route.
-            fun score(m: RouteMatch): Double = m.distanceToRouteMeters +
-                (m.headingErrorDegrees?.let { (it / 90.0).coerceIn(0.0, 2.0) * 5.0 } ?: 0.0)
             if (score(candidate) < score(old) - 0.01) return true
             return preferred != null && abs(score(candidate) - score(old)) <= 0.01 &&
                 abs(candidate.progressFraction - preferred) < abs(old.progressFraction - preferred)
@@ -209,10 +248,26 @@ class PreparedRoute internal constructor(private val route: List<Pair<Double, Do
             local?.takeIf { it.distanceToRouteMeters <= 7.98 &&
                 (it.headingErrorDegrees == null || it.headingErrorDegrees <= 60.0) }?.let { return withCorridorEvidence(withAmbiguity(it)) }
         }
-        for (i in 0 until route.lastIndex) {
-            val candidate = candidateAt(i) ?: continue
-            if (better(candidate, best)) best = candidate
-            if (allowedFraction != null && candidate.progressFraction in allowedFraction && better(candidate, local)) local = candidate
+        fun scan(start: Int, endExclusive: Int) {
+            for (i in start until endExclusive) {
+                val candidate = candidateAt(i) ?: continue
+                if (better(candidate, best)) best = candidate
+                if (allowedFraction != null && candidate.progressFraction in allowedFraction && better(candidate, local)) local = candidate
+            }
+        }
+        if (blocks.isEmpty()) scan(0, route.lastIndex)
+        else for (block in blocks) {
+            val lowerBound = block.lowerBoundMeters(latitude, longitude, cosLat)
+            // Both global and progress-window winners must be preserved.
+            // Heading cost is nonnegative; include the tie epsilon and extra
+            // floating-point slack before excluding any block. Keep route order
+            // so preferred-progress and exact tie behavior remain deterministic.
+            val canImproveGlobal = best?.let { lowerBound <= score(it) + 0.02 } ?: true
+            val inWindow = allowedFraction != null &&
+                cumulative[block.endExclusive] / lengthMeters + 1e-12 >= allowedFraction.start &&
+                cumulative[block.start] / lengthMeters - 1e-12 <= allowedFraction.endInclusive
+            val canImproveLocal = inWindow && (local?.let { lowerBound <= score(it) + 0.02 } ?: true)
+            if (canImproveGlobal || canImproveLocal) scan(block.start, block.endExclusive)
         }
         val global = best ?: return null
         val selected = local?.takeIf {

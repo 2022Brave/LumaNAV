@@ -130,6 +130,9 @@ import com.example.ui.theme.ObsidianBlack
 import com.example.ui.theme.TextSecondary
 import com.example.viewmodel.AuvionyxViewModel
 import com.example.widget.LumaNavWidgetProvider
+import com.example.navigation.google.GoogleNavigationDisclosure
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -249,7 +252,8 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
 
     val lifecycleOwner = LocalLifecycleOwner.current
     var dismissedUpdateVersion by remember { mutableStateOf<Int?>(null) }
-    val updateDialogVisible = !cockpit.drivingRestricted && updateState.updateAvailable &&
+    var googleNoticeAcknowledged by remember { mutableStateOf(GoogleNavigationDisclosure.acknowledged(context)) }
+    val updateDialogVisible = googleNoticeAcknowledged && !cockpit.drivingRestricted && updateState.updateAvailable &&
         dismissedUpdateVersion != updateState.latestCode
     var lastInteractionTimeMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var pointerDown by remember { mutableStateOf(false) }
@@ -325,14 +329,15 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshPermissionsAndGps()
+                googleNoticeAcknowledged = GoogleNavigationDisclosure.acknowledged(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(showBootSplash) {
-        if (!showBootSplash && !permissions.locationGranted && !askedInitialLocation) {
+    LaunchedEffect(showBootSplash, googleNoticeAcknowledged) {
+        if (!showBootSplash && googleNoticeAcknowledged && !permissions.locationGranted && !askedInitialLocation) {
             askedInitialLocation = true
             startupLocationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
         }
@@ -373,6 +378,23 @@ fun AuvionyxRootApp(viewModel: AuvionyxViewModel) {
             return@AuvionyxTheme
         }
 
+        if (!googleNoticeAcknowledged) {
+            AlertDialog(
+                onDismissRequest = {},
+                properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+                title = { Text("Google navigation information") },
+                text = { Text(GoogleNavigationDisclosure.MESSAGE) },
+                confirmButton = {
+                    Button(onClick = {
+                        GoogleNavigationDisclosure.acknowledge(context)
+                        googleNoticeAcknowledged = true
+                    }) { Text("Continue") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { GoogleNavigationDisclosure.openTerms(context) }) { Text("View terms") }
+                }
+            )
+        }
         if (updateDialogVisible) {
             com.example.ui.components.UpdateReleaseDialog(
                 state = updateState,
