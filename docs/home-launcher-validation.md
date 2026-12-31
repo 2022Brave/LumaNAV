@@ -22,8 +22,9 @@
 - Media controls use the existing MediaSession bridge with explicit permission
   and supported transport actions. No media polling when Home is backgrounded.
 - Vehicle page shows Bluetooth presence, permission, enabled state and actual
-  paired-device names only. It does not open an RFCOMM socket, send OBD commands
-  or invent telemetry. Select and validate a real reader before adding transport.
+  paired-device names. v3.5.3 adds an experimental, explicit one-shot Classic
+  ELM/OBD-II probe; see [reader validation](obd-reader-probe.md). It never
+  invents telemetry and does not poll in the background.
 - Home requests no location permission, displays GPS provider enablement only,
   and does not collect GPS coordinates. Main still owns native navigation.
 

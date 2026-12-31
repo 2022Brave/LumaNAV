@@ -3,6 +3,7 @@ package com.example.launcher
 import android.Manifest
 import android.app.role.RoleManager
 import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothDevice
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -51,6 +52,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.MainActivity
+import com.example.obd.ClassicObdProbe
+import com.example.obd.ObdMetric
+import com.example.obd.ObdSnapshot
+import com.example.obd.ProbeFailure
 import com.example.data.media.MediaSessionBridge
 import com.example.data.model.AuvionyxModule
 import com.example.navigation.google.GoogleNavigationActivity
@@ -59,6 +64,10 @@ import com.example.navigation.google.GoogleNavigationLease
 import com.example.ui.theme.readableCockpitAccent
 import com.example.widget.LumaNavWidgetProvider
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import java.util.Locale
 import kotlinx.coroutines.launch
 import java.util.Date
 
@@ -68,6 +77,7 @@ private enum class HomeStyle(val label: String) {
 }
 private enum class Page { HOME, APPS, CAMERAS, VEHICLE, APPEARANCE }
 private data class Launchable(val label: String, val component: ComponentName)
+private data class PairedReader(val device: BluetoothDevice, val label: String, val classic: Boolean)
 private data class HomeMedia(val title: String, val artist: String, val playing: Boolean, val accent: Int)
 private data class HomeTile(val title: String, val detail: String, val icon: ImageVector, val hue: Color, val action: () -> Unit)
 
@@ -85,7 +95,13 @@ class LumaHomeActivity : ComponentActivity() {
     private var style by mutableStateOf(HomeStyle.GLASS)
     private var homeSelected by mutableStateOf(false)
     private var btState by mutableStateOf("")
-    private var pairedDevices by mutableStateOf<List<String>>(emptyList())
+    private var pairedDevices by mutableStateOf<List<PairedReader>>(emptyList())
+    private var selectedReader by mutableStateOf<PairedReader?>(null)
+    private var obdSnapshot by mutableStateOf<ObdSnapshot?>(null)
+    private var probeMessage by mutableStateOf("")
+    private var probeRunning by mutableStateOf(false)
+    private var probeJob: Job? = null
+    private var probeGeneration = 0L
     private var canAskBluetooth by mutableStateOf(false)
     private var disclosure: android.app.AlertDialog? = null
 
@@ -125,7 +141,7 @@ class LumaHomeActivity : ComponentActivity() {
             }
         }
         setContent {
-            BackHandler(enabled = page != Page.HOME) { page = Page.HOME }
+            BackHandler(enabled = page != Page.HOME) { goHome() }
             val primary = when (style) {
                 HomeStyle.RETRO -> Color(0xFFFFC06B)
                 HomeStyle.MINIMAL -> Color(0xFFE0E5EB)
@@ -150,7 +166,7 @@ class LumaHomeActivity : ComponentActivity() {
                             Footer(primary)
                         } else {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(onClick = { page = Page.HOME }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                TextButton(onClick = { goHome() }, modifier = Modifier.heightIn(min = 48.dp)) {
                                     Icon(Icons.Outlined.ArrowBack, contentDescription = null)
                                     Spacer(Modifier.width(8.dp)); Text("Home")
                                 }
@@ -183,6 +199,16 @@ class LumaHomeActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        goHome()
+    }
+
+    override fun onPause() {
+        cancelProbe(clearSelection = false)
+        super.onPause()
+    }
+
+    private fun goHome() {
+        cancelProbe(clearSelection = true)
         page = Page.HOME
     }
 
@@ -218,7 +244,7 @@ class LumaHomeActivity : ComponentActivity() {
             HomeTile("Music & audio", media?.title ?: "Open music", Icons.Outlined.MusicNote, Color(0xFFD6A6FF)) {
                 openModule(AuvionyxModule.MUSIC)
             },
-            HomeTile("Vehicle status", "OBD connection setup", Icons.Outlined.DirectionsCar, Color(0xFF6DDADB)) {
+            HomeTile("Vehicle status", "OBD-II reader test", Icons.Outlined.DirectionsCar, Color(0xFF6DDADB)) {
                 refreshVehicle(); page = Page.VEHICLE
             },
             HomeTile("Park & cameras", if (cameraApp == null) "Choose installed app" else "Open chosen app",
@@ -346,18 +372,103 @@ class LumaHomeActivity : ComponentActivity() {
     @Composable private fun VehiclePanel(modifier: Modifier) {
         Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(btState, style = MaterialTheme.typography.titleMedium)
-            Text("OBD-II readings are not available yet. Pair your reader in Android settings. Paired does not mean connected to the vehicle.")
+            Text("Experimental read-only test for paired Bluetooth Classic ELM-compatible readers. " +
+                "Connect only to your own OBD adapter while safely parked. BLE-only readers need a separate transport.")
             if (canAskBluetooth) Button(onClick = { bluetoothRequest.launch(Manifest.permission.BLUETOOTH_CONNECT) }) {
                 Text("Allow Bluetooth access")
             }
             if (pairedDevices.isNotEmpty()) {
                 Text("Paired Bluetooth devices", style = MaterialTheme.typography.titleSmall)
-                pairedDevices.forEach { Text(it, modifier = Modifier.padding(vertical = 4.dp)) }
+                pairedDevices.forEach { reader ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = reader.classic && !probeRunning) {
+                        selectedReader = reader
+                        obdSnapshot = null
+                        probeMessage = ""
+                    }, verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = selectedReader?.device == reader.device, onClick = null, enabled = reader.classic && !probeRunning)
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text(reader.label)
+                            Text(if (reader.classic) "Bluetooth Classic capable" else "Classic transport not confirmed",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
             }
-            OutlinedButton(onClick = { if (!launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))) toast("Bluetooth settings unavailable") }) {
-                Text("Bluetooth settings")
+            selectedReader?.let { reader ->
+                Text("Selected: ${reader.label}", style = MaterialTheme.typography.titleSmall)
+                if (probeRunning) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    OutlinedButton(onClick = { cancelProbe(clearSelection = false) }) { Text("Cancel test") }
+                } else {
+                    Button(onClick = { runProbe(reader) }) { Text("Read OBD-II snapshot") }
+                }
             }
-            TextButton(onClick = { refreshVehicle() }) { Text("Refresh") }
+            if (probeMessage.isNotBlank()) Text(probeMessage)
+            obdSnapshot?.let { snapshot ->
+                Text("ECU snapshot · not live", style = MaterialTheme.typography.titleMedium)
+                ObdMetric.entries.forEach { metric ->
+                    val value = snapshot.readings[metric]
+                    val result = when {
+                        value != null -> String.format(Locale.getDefault(), "%.1f %s", value, metric.unit)
+                        metric.pid in snapshot.advertised -> "No valid reply"
+                        else -> "Not advertised"
+                    }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(metric.label, modifier = Modifier.weight(1f))
+                        Text(result, modifier = Modifier.padding(start = 8.dp), fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Text("These are unverified ECU-reported values, not substitutes for vehicle instruments. No telemetry is saved.",
+                    style = MaterialTheme.typography.bodySmall)
+            }
+            OutlinedButton(enabled = !probeRunning, onClick = {
+                if (!launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))) toast("Bluetooth settings unavailable")
+            }) { Text("Bluetooth settings") }
+            TextButton(enabled = !probeRunning, onClick = { refreshVehicle() }) { Text("Refresh paired devices") }
+        }
+    }
+
+    private fun cancelProbe(clearSelection: Boolean) {
+        ++probeGeneration
+        probeJob?.cancel()
+        probeJob = null
+        probeRunning = false
+        obdSnapshot = null
+        probeMessage = ""
+        if (clearSelection) selectedReader = null
+    }
+
+    private fun runProbe(reader: PairedReader) {
+        if (probeRunning || page != Page.VEHICLE || !reader.classic ||
+            !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
+            reader.device != selectedReader?.device) return
+        if (Build.VERSION.SDK_INT >= 31 && ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+            != PackageManager.PERMISSION_GRANTED) { refreshVehicle(); return }
+        val ticket = ++probeGeneration
+        obdSnapshot = null
+        probeRunning = true
+        probeMessage = "Connecting and requesting supported read-only PIDs…"
+        probeJob = lifecycleScope.launch {
+            try {
+                val snapshot = ClassicObdProbe.read(reader.device)
+                if (ticket == probeGeneration && page == Page.VEHICLE) {
+                    obdSnapshot = snapshot
+                    probeMessage = if (snapshot.readings.isEmpty()) "Adapter replied; no usable readings were returned."
+                        else "Test completed. ${snapshot.readings.size} readings received."
+                }
+            } catch (_: TimeoutCancellationException) {
+                if (ticket == probeGeneration) probeMessage = "Reader timed out. Check pairing, vehicle readiness and adapter compatibility."
+            } catch (cancelled: CancellationException) { throw cancelled
+            } catch (_: SecurityException) {
+                if (ticket == probeGeneration) probeMessage = "Bluetooth permission denied or removed."
+            } catch (failure: ProbeFailure) {
+                if (ticket == probeGeneration) probeMessage = failure.stage.failureMessage
+            } catch (_: Exception) {
+                if (ticket == probeGeneration) probeMessage = "No valid ELM/OBD response. Check the reader, pairing and vehicle connection."
+            } finally {
+                if (ticket == probeGeneration) { probeRunning = false; probeJob = null }
+            }
         }
     }
 
@@ -416,10 +527,18 @@ class LumaHomeActivity : ComponentActivity() {
             else -> runCatching {
                 if (!adapter.isEnabled) "Bluetooth off"
                 else {
-                    pairedDevices = adapter.bondedDevices.orEmpty().map { it.name ?: "Unnamed Bluetooth device" }.sorted()
+                    pairedDevices = adapter.bondedDevices.orEmpty().map { device ->
+                        val classic = device.type == BluetoothDevice.DEVICE_TYPE_CLASSIC || device.type == BluetoothDevice.DEVICE_TYPE_DUAL
+                        PairedReader(device, device.name ?: "Unnamed Bluetooth device", classic)
+                    }.sortedBy { it.label }
                     "Bluetooth on · ${pairedDevices.size} paired"
                 }
             }.getOrDefault("Bluetooth status unavailable")
+        }
+        if (pairedDevices.none { it.device == selectedReader?.device && it.classic }) {
+            selectedReader = null
+            obdSnapshot = null
+            probeMessage = ""
         }
     }
 
